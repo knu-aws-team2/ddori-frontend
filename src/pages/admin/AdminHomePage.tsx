@@ -1,0 +1,7 @@
+export function AdminHomePage() {
+  return (
+    <main className="p-6">
+      <h1 className="text-2xl font-bold">관리자 화면</h1>
+    </main>
+  )
+}

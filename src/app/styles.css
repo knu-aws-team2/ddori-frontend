@@ -1,0 +1,5 @@
+@import 'tailwindcss';
+
+/* 디자인 토큰은 DESIGN.md 가 정해지면 이 한 곳에 둔다. */
+@theme {
+}
