@@ -1,15 +1,21 @@
-import { screen, within } from '@testing-library/react'
+import { onlineManager, QueryClientProvider } from '@tanstack/react-query'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
+import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { routes } from '@/app/routes'
 import { server } from '@/mocks/node'
 import { childToken } from '@/mocks/token'
 import { resetTrainingMock } from '@/mocks/training'
 import { clearAccessToken, setAccessToken } from '@/shared/api/access-token'
+import { createQueryClient } from '@/shared/lib/query-client'
 import { renderWithProviders } from '@/shared/test/render-with-providers'
 
-afterEach(() => resetTrainingMock())
+afterEach(() => {
+  onlineManager.setOnline(true)
+  resetTrainingMock()
+})
 // /child 아래는 아이만 들어올 수 있어서(RequireRole) 테스트마다 아이 토큰을 넣는다.
 beforeEach(() => setAccessToken(childToken()))
 afterEach(() => clearAccessToken())
@@ -150,6 +156,47 @@ describe('학습 탭 (배지 모으기판)', () => {
       'href',
       '/child/learn/ask',
     )
+  })
+
+  it('모르는 섹션 코드가 와도 오류 없이 기본 배지 아이콘과 섹션 제목으로 보여 준다', async () => {
+    const unknownSection = {
+      id: 99,
+      code: 'SNOW',
+      title: '눈이 많이 올 때',
+      disasterGroup: '폭설',
+      displayOrder: 5,
+      completedLessonCount: 0,
+      totalLessonCount: 1,
+      lessons: [
+        { id: 99, step: 1, title: '눈길 조심하기', status: 'AVAILABLE' },
+      ],
+    }
+    server.use(http.get(SECTIONS, () => HttpResponse.json([unknownSection])))
+
+    const { unmount } = renderWithProviders(routes, {
+      initialEntries: ['/child/learn'],
+    })
+    expect(
+      await screen.findByRole('link', {
+        name: '폭설, 눈이 많이 올 때 배지까지 레슨 3개 남았어요',
+      }),
+    ).toHaveAttribute('href', '/child/learn/sections/SNOW')
+    expect(
+      screen.getByRole('link', { name: '폭설 눈길 조심하기, 시작하기' }),
+    ).toHaveAttribute('href', '/child/learn/lessons/99')
+    unmount()
+
+    renderWithProviders(routes, {
+      initialEntries: ['/child/learn/sections/SNOW'],
+    })
+    expect(
+      await screen.findByRole('heading', { name: '눈이 많이 올 때' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', {
+        name: '레슨 3개를 더 하면 눈이 많이 올 때 배지!',
+      }),
+    ).toBeInTheDocument()
   })
 })
 
@@ -333,12 +380,86 @@ describe('레슨 풀이', () => {
     renderWithProviders(routes, { initialEntries: ['/child/learn/lessons/3'] })
     expect(await screen.findByText('문제를 열지 못했어요')).toBeInTheDocument()
   })
+
+  it('잠긴 레슨(403)은 ApiError를 던져 재시도하지 않고 바로 오류를 보여 준다', async () => {
+    let calls = 0
+    server.use(
+      http.get('/api/children/me/training/lessons/3', () => {
+        calls += 1
+        return HttpResponse.json(
+          { status: 403, title: 'LESSON_LOCKED', code: 'LESSON_LOCKED' },
+          { status: 403 },
+        )
+      }),
+    )
+    const queryClient = createQueryClient()
+    const router = createMemoryRouter(routes, {
+      initialEntries: ['/child/learn/lessons/3'],
+    })
+    const { unmount } = render(
+      <QueryClientProvider client={queryClient}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>,
+    )
+    try {
+      expect(
+        await screen.findByText('문제를 열지 못했어요'),
+      ).toBeInTheDocument()
+      expect(calls).toBe(1)
+    } finally {
+      unmount()
+      queryClient.clear()
+    }
+  })
+})
+
+describe('오프라인 처리', () => {
+  it.each([
+    ['/child/learn', '다시 불러오기', '레슨마다 도장을 찍어 줄게!'],
+    [
+      '/child/learn/sections/EARTHQUAKE',
+      '다시 불러오기',
+      '흔들흔들! 지진에서 살아남기',
+    ],
+    [
+      '/child/learn/lessons/2',
+      '다시 열기',
+      '지진이 나면 엘리베이터를 타고 나가요.',
+    ],
+  ])(
+    '%s 는 기기가 오프라인이면 로딩에서 멈추지 않고 인터넷 안내를 보여 주고, 다시 연결되면 불러온다',
+    async (path, buttonName, loadedText) => {
+      onlineManager.setOnline(false)
+      renderWithProviders(routes, { initialEntries: [path] })
+
+      expect(await screen.findByText('인터넷이 끊겼어요')).toBeInTheDocument()
+      expect(
+        screen.getByRole('button', { name: buttonName }),
+      ).toBeInTheDocument()
+
+      act(() => {
+        onlineManager.setOnline(true)
+      })
+      expect(await screen.findByText(loadedText)).toBeInTheDocument()
+    },
+  )
+
+  it('네트워크 오류가 나면 오프라인 안내를 보여 준다', async () => {
+    server.use(http.get(SECTIONS, () => HttpResponse.error()))
+    renderWithProviders(routes, { initialEntries: ['/child/learn'] })
+
+    expect(await screen.findByText('인터넷이 끊겼어요')).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: '다시 불러오기' }),
+    ).toBeInTheDocument()
+  })
 })
 
 describe('재난 중 잠금', () => {
   it.each([
     '/child/learn?locked=1',
     '/child/learn/sections/EARTHQUAKE?locked=1',
+    '/child/learn/lessons/2?locked=1',
   ])('%s 는 훈련 대신 잠금 카드로 홈에 보낸다', (path) => {
     renderWithProviders(routes, { initialEntries: [path] })
     expect(
@@ -354,5 +475,6 @@ describe('재난 중 잠금', () => {
     expect(
       screen.queryByRole('list', { name: '레슨 목록' }),
     ).not.toBeInTheDocument()
+    expect(screen.queryByText('문제를 가져오고 있어요')).not.toBeInTheDocument()
   })
 })

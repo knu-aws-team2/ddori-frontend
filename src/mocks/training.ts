@@ -1,11 +1,11 @@
 import { http, HttpResponse, type RequestHandler } from 'msw'
 import type {
   ChildBadge,
+  KnownSectionCode,
   LessonCompletion,
   LessonDetail,
   LessonStatus,
   Question,
-  SectionCode,
   TrainingSection,
 } from '@/features/training/types'
 
@@ -15,7 +15,7 @@ import type {
 
 type MockLesson = {
   id: number
-  sectionCode: SectionCode
+  sectionCode: KnownSectionCode
   step: number
   title: string
   questions: Omit<Question, 'id' | 'questionOrder'>[]
@@ -347,7 +347,7 @@ function lessonResponse(lesson: MockLesson): LessonDetail {
 }
 
 const SECTION_BADGES: Record<
-  SectionCode,
+  KnownSectionCode,
   { id: number; code: string; name: string; sectionId: number }
 > = {
   EARTHQUAKE: {
@@ -372,14 +372,14 @@ function newBadgeFor(lesson: MockLesson, alreadyCompleted: boolean) {
 
 /** GET /api/children/me/badges. backend V12 시드와 같은 5종, 진행도는 ChildBadgeService와 같이 계산한다. */
 function badgeResponse(): ChildBadge[] {
-  const doneIn = (code: SectionCode) =>
+  const doneIn = (code: KnownSectionCode) =>
     lessons.filter((l) => l.sectionCode === code && state.completed.has(l.id))
       .length
   const row = (
     id: number,
     code: string,
     name: string,
-    section: { id: number; code: SectionCode } | null,
+    section: { id: number; code: KnownSectionCode } | null,
     required: number,
     done: number,
   ): ChildBadge => {
@@ -403,9 +403,9 @@ function badgeResponse(): ChildBadge[] {
         b.id,
         b.code,
         b.name,
-        { id: b.sectionId, code: code as SectionCode },
+        { id: b.sectionId, code: code as KnownSectionCode },
         3,
-        doneIn(code as SectionCode),
+        doneIn(code as KnownSectionCode),
       ),
     ),
   ]

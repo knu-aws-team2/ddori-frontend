@@ -1,5 +1,5 @@
 import { Link } from 'react-router'
-import { sectionMeta } from '@/features/training/section-meta'
+import { getSectionMeta } from '@/features/training/section-meta'
 import type { SectionProgress } from '@/features/training/section-progress'
 import type { TrainingSection } from '@/features/training/types'
 import { BadgeArt } from '@/features/training/ui/BadgeArt'
@@ -9,7 +9,7 @@ const focusRing =
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink'
 
 function cardLabel(section: TrainingSection, progress: SectionProgress) {
-  const badgeName = sectionMeta[section.code].badge.name
+  const badgeName = getSectionMeta(section.code, section.title).badge.name
   if (progress.earned)
     return `${section.disasterGroup}, ${badgeName} 배지를 받았어요`
   const left = progress.required - progress.stamps

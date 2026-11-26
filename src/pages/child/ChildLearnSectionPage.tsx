@@ -1,6 +1,6 @@
 import { Link, useParams } from 'react-router'
 import { useChildBadges, useTrainingSections } from '@/features/training/api'
-import { sectionMeta } from '@/features/training/section-meta'
+import { getSectionMeta } from '@/features/training/section-meta'
 import {
   badgeOfSection,
   sectionProgress,
@@ -12,6 +12,7 @@ import { LoadError } from '@/features/training/ui/LoadError'
 import { LockedCard } from '@/features/training/ui/LockedCard'
 import { Stamps } from '@/features/training/ui/Stamps'
 import { useLearningLock } from '@/features/training/use-learning-lock'
+import { isApiError } from '@/shared/api/api-error'
 import { Icon } from '@/shared/ui/Icon'
 
 const focusRing =
@@ -41,7 +42,7 @@ function BadgeBanner({
   section: TrainingSection
   progress: SectionProgress
 }) {
-  const name = sectionMeta[section.code].badge.name
+  const name = getSectionMeta(section.code, section.title).badge.name
   const left = progress.required - progress.stamps
   return (
     <section
@@ -140,8 +141,18 @@ function LessonRow({ lesson }: { lesson: LessonSummary }) {
 }
 
 function SectionDetail({ code }: { code: string | undefined }) {
-  const { data, isPending, isError, refetch } = useTrainingSections()
+  const { data, isPending, isError, isPaused, error, refetch } =
+    useTrainingSections()
   const { data: badges } = useChildBadges()
+
+  if (isPending && isPaused) {
+    return (
+      <>
+        <TopBar title="훈련" />
+        <LoadError offline onRetry={() => void refetch()} />
+      </>
+    )
+  }
 
   if (isPending) {
     return (
@@ -166,7 +177,17 @@ function SectionDetail({ code }: { code: string | undefined }) {
     )
   }
 
-  if (isError) return <LoadError onRetry={() => void refetch()} />
+  if (isError) {
+    return (
+      <>
+        <TopBar title="훈련" />
+        <LoadError
+          offline={isApiError(error) && error.kind === 'network'}
+          onRetry={() => void refetch()}
+        />
+      </>
+    )
+  }
 
   const section = data.find((s) => s.code === code)
   if (!section) {

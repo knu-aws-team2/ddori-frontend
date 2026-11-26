@@ -5,18 +5,37 @@ import type {
   LessonDetail,
   TrainingSection,
 } from '@/features/training/types'
+import { ApiError, toApiError } from '@/shared/api/api-error'
 
 // 임시 요청 함수. PR #48의 apiClient(openapi-fetch)가 main에 들어오면 그것으로 바꾼다.
 // 컴포넌트는 아래 hook만 쓰므로 바꿀 곳은 이 파일뿐이다.
 async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(path, {
-    ...init,
-    headers: { 'Content-Type': 'application/json', ...init?.headers },
-  })
-  if (!response.ok) {
-    throw new Error(`요청 실패: ${response.status}`)
+  let response: Response
+  try {
+    response = await fetch(path, {
+      ...init,
+      headers: { 'Content-Type': 'application/json', ...init?.headers },
+    })
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'AbortError') {
+      throw error
+    }
+    throw new ApiError({ kind: 'network' })
   }
-  return (await response.json()) as T
+  if (!response.ok) {
+    let body: unknown
+    try {
+      body = await response.json()
+    } catch {
+      body = undefined
+    }
+    throw toApiError(response.status, body)
+  }
+  try {
+    return (await response.json()) as T
+  } catch {
+    throw new ApiError({ kind: 'unknown', status: response.status })
+  }
 }
 
 const BASE = '/api/children/me/training'

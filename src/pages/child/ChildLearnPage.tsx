@@ -8,6 +8,7 @@ import { LoadError } from '@/features/training/ui/LoadError'
 import { LockedCard } from '@/features/training/ui/LockedCard'
 import { SectionCard } from '@/features/training/ui/SectionCard'
 import { useLearningLock } from '@/features/training/use-learning-lock'
+import { isApiError } from '@/shared/api/api-error'
 import { Bubble } from '@/shared/ui/Bubble'
 import { Header } from '@/shared/ui/Header'
 import { Icon } from '@/shared/ui/Icon'
@@ -44,9 +45,14 @@ function BoardSkeleton() {
 }
 
 function SectionBoard() {
-  const { data, isPending, isError, refetch } = useTrainingSections()
+  const { data, isPending, isError, isPaused, error, refetch } =
+    useTrainingSections()
   // 배지 API가 늦거나 실패해도 판은 섹션 완료 수로 그린다(section-progress).
   const { data: badges } = useChildBadges()
+
+  if (isPending && isPaused) {
+    return <LoadError offline onRetry={() => void refetch()} />
+  }
 
   if (isPending) {
     return (
@@ -57,7 +63,14 @@ function SectionBoard() {
     )
   }
 
-  if (isError) return <LoadError onRetry={() => void refetch()} />
+  if (isError) {
+    return (
+      <LoadError
+        offline={isApiError(error) && error.kind === 'network'}
+        onRetry={() => void refetch()}
+      />
+    )
+  }
 
   if (data.length === 0) {
     return (

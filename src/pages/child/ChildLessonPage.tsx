@@ -15,7 +15,10 @@ import {
   LessonResult,
   LessonResultPending,
 } from '@/features/training/ui/LessonResult'
+import { LockedCard } from '@/features/training/ui/LockedCard'
 import { QuestionCard } from '@/features/training/ui/QuestionCard'
+import { useLearningLock } from '@/features/training/use-learning-lock'
+import { isApiError } from '@/shared/api/api-error'
 import { Button } from '@/shared/ui/Button'
 import { Icon } from '@/shared/ui/Icon'
 
@@ -159,28 +162,65 @@ function Message({
   )
 }
 
+function LessonContent({ id }: { id: number }) {
+  const { data, isPending, isError, isPaused, error, refetch } = useLesson(id)
+
+  if (isPending && isPaused) {
+    return (
+      <Message
+        title="인터넷이 끊겼어요"
+        body="인터넷을 확인하고 다시 눌러 주세요."
+        action={<Button onClick={() => void refetch()}>다시 열기</Button>}
+      />
+    )
+  }
+
+  if (isPending) {
+    return (
+      <p className="pt-24 text-center font-display text-section text-ink-muted">
+        문제를 가져오고 있어요
+      </p>
+    )
+  }
+
+  if (isError) {
+    const offline = isApiError(error) && error.kind === 'network'
+    return (
+      <Message
+        title={offline ? '인터넷이 끊겼어요' : '문제를 열지 못했어요'}
+        body={
+          offline
+            ? '인터넷을 확인하고 다시 눌러 주세요.'
+            : '아직 잠긴 레슨이거나 인터넷이 끊겼어요.'
+        }
+        action={<Button onClick={() => void refetch()}>다시 열기</Button>}
+      />
+    )
+  }
+
+  if (data.questions.length === 0) {
+    return (
+      <Message title="아직 문제가 없어요" body="이 레슨 문제는 곧 생겨요." />
+    )
+  }
+
+  return <LessonPlay key={data.id} lesson={data} />
+}
+
 /** 레슨 풀이(/child/learn/lessons/:lessonId). 탭바 없이 문제에만 집중한다. */
 export function ChildLessonPage() {
   const { lessonId } = useParams()
-  const id = Number(lessonId)
-  const { data, isPending, isError, refetch } = useLesson(id)
+  const locked = useLearningLock()
 
   return (
-    <main className="min-h-dvh pt-2">
-      {isPending ? (
-        <p className="pt-24 text-center font-display text-section text-ink-muted">
-          문제를 가져오고 있어요
-        </p>
-      ) : isError ? (
-        <Message
-          title="문제를 열지 못했어요"
-          body="아직 잠긴 레슨이거나 인터넷이 끊겼어요."
-          action={<Button onClick={() => void refetch()}>다시 열기</Button>}
-        />
-      ) : data.questions.length === 0 ? (
-        <Message title="아직 문제가 없어요" body="이 레슨 문제는 곧 생겨요." />
+    <main className="min-h-dvh pt-2 pb-4">
+      {locked ? (
+        <div className="pt-4">
+          <h1 className="sr-only">훈련 잠금</h1>
+          <LockedCard />
+        </div>
       ) : (
-        <LessonPlay key={data.id} lesson={data} />
+        <LessonContent id={Number(lessonId)} />
       )}
     </main>
   )

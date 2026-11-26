@@ -1,7 +1,8 @@
 // 학습 API 응답 타입. backend README(TRAIN-01~03)의 형식을 옮겼다.
 // PR #48의 schema.d.ts(OpenAPI 생성 타입)가 main에 들어오면 그 타입으로 바꾸고 이 파일은 지운다.
 
-export type SectionCode = 'EARTHQUAKE' | 'WATER' | 'FIRE' | 'HEAT'
+export type KnownSectionCode = 'EARTHQUAKE' | 'WATER' | 'FIRE' | 'HEAT'
+export type SectionCode = string
 export type LessonStatus = 'COMPLETED' | 'AVAILABLE' | 'LOCKED'
 export type QuestionType = 'OX' | 'MULTIPLE_CHOICE' | 'ORDERING'
 
