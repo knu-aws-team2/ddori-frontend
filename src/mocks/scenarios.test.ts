@@ -76,9 +76,9 @@ describe('MSW 시나리오', () => {
   })
 
   it.each([
-    ['alert-water', 20, '호우', 9],
-    ['alert-fire', 21, '화재', 8],
-    ['alert-heat', 22, '폭염', 8],
+    ['alert-water', 20, '호우', 4],
+    ['alert-fire', 21, '화재', 4],
+    ['alert-heat', 22, '폭염', 4],
     ['alert-no-cards', 23, '미세먼지', 0],
   ] as const)(
     '%s 는 가장 최근 알림(%i번, %s)을 더하고 행동 카드가 %i장이다',

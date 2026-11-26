@@ -19,6 +19,7 @@ import {
 } from '@/mocks/db'
 import { listGuardianAlertsFor } from '@/mocks/guardian-alerts'
 import { isMockRegion, mockRegions } from '@/mocks/regions'
+import { shelterHandlers } from '@/mocks/shelters'
 import { sseResponse } from '@/mocks/sse'
 import { childToken, guardianToken } from '@/mocks/token'
 import { trainingHandlers } from '@/mocks/training'
@@ -351,14 +352,15 @@ export const handlers: RequestHandler[] = [
   ...authHandlers,
   ...guardianHandlers,
   ...childHandlers,
+  ...shelterHandlers,
   ...trainingHandlers,
   ...askHandlers,
   ...commonHandlers,
 ]
 
 /**
- * empty 시나리오용. 목록 API 인 지역 목록, 아이 알림 목록, 학습 섹션 목록, 보호자 아이 상태가 빈 배열이다. 인증 규칙은 default 와 같다.
- * 아이 화면(/child)은 알림이 없어 평상시(K-01)가 되고, 학습 탭(/child/learn)은 빈 상태다. 보호자 화면(/guardian)은 대기(P-01)가 된다.
+ * empty 시나리오용. 목록 API 인 지역 목록, 아이 알림 목록, 학습 섹션 목록, 대피소 목록, 보호자 아이 상태가 빈 배열이다. 인증 규칙은 default 와 같다.
+ * 아이 화면(/child)은 알림이 없어 평상시(K-01)가 되고, 학습 탭(/child/learn)과 대피소 탭(/child/shelter)은 빈 상태다. 보호자 화면(/guardian)은 대기(P-01)가 된다.
  */
 export const emptyListHandlers: RequestHandler[] = [
   http.get('/api/regions', ({ request }) => {
@@ -372,6 +374,11 @@ export const emptyListHandlers: RequestHandler[] = [
     return HttpResponse.json([])
   }),
   http.get('/api/children/me/training/sections', ({ request }) => {
+    const auth = authenticateChild(request)
+    if ('error' in auth) return auth.error
+    return HttpResponse.json([])
+  }),
+  http.get('/api/children/me/shelters', ({ request }) => {
     const auth = authenticateChild(request)
     if ('error' in auth) return auth.error
     return HttpResponse.json([])
