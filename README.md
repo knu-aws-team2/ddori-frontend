@@ -67,6 +67,7 @@ TypeScript는 typescript-eslint가 7을 아직 지원하지 않아 6.x에 맞춘
 | `/child/shelter`                     | K-08 대피소                                                        |
 | `/guardian`                          | P-01~P-04 보호자 메인(아이 상태에 따라 한 화면)                    |
 | `/guardian/history`                  | P-05 기록                                                          |
+| `/guardian/shelter`                  | 대피처(K-08과 같은 화면, 보호자 탭)                                |
 | `/guardian/settings`                 | P-06 설정                                                          |
 
 없는 경로는 404 화면, 화면에서 오류가 나면 오류 화면을 보여 준다. `/child`, `/guardian` 아래는 중첩 라우트라 탭 레이아웃과 경로 보호를 부모 라우트에 끼운다.

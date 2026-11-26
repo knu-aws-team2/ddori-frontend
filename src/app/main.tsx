@@ -15,12 +15,17 @@ async function enableMocking(): Promise<void> {
   await startMockWorker(scenario)
 }
 
-void enableMocking().then(() => {
-  createRoot(document.getElementById('root')!).render(
-    <StrictMode>
-      <Providers>
-        <RouterProvider router={router} />
-      </Providers>
-    </StrictMode>,
-  )
-})
+// MSW 를 켜지 못해도(예: 폰에서 http://192.168.x.x 로 열어 Service Worker 를 못 쓸 때) 화면은 그린다.
+void enableMocking()
+  .catch((error: unknown) => {
+    console.error('[MSW] 시작하지 못해 MSW 없이 엽니다.', error)
+  })
+  .finally(() => {
+    createRoot(document.getElementById('root')!).render(
+      <StrictMode>
+        <Providers>
+          <RouterProvider router={router} />
+        </Providers>
+      </StrictMode>,
+    )
+  })
