@@ -155,3 +155,5 @@ API 명세는 backend Swagger가 원본이다. backend를 로컬에서 실행한
 ## 작업 방법
 
 이 레포의 규칙은 [AGENTS.md](AGENTS.md)에 있다.
+
+PR과 `main` push 때 GitHub Actions CI(`.github/workflows/ci.yml`)가 `npm ci`, `typecheck`, `lint`, `test`, `build` 를 돌린다. 브랜치 보호 규칙이 없으므로 머지하는 사람이 PR의 Checks가 모두 통과했는지 직접 확인한다.
