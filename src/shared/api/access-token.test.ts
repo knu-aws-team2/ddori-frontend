@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   ACCESS_TOKEN_STORAGE_KEY,
   clearAccessToken,
@@ -8,6 +8,12 @@ import {
 } from '@/shared/api/access-token'
 
 describe('access token 저장소', () => {
+  // 메모리 값이 남아 뒤 테스트에 번지지 않게, 저장소 모의가 풀린 뒤에도 비운다.
+  afterEach(() => {
+    vi.restoreAllMocks()
+    clearAccessToken()
+  })
+
   it('localStorage 에 저장해 다시 읽는다', () => {
     setAccessToken('token-1')
     expect(localStorage.getItem(ACCESS_TOKEN_STORAGE_KEY)).toBe('token-1')
