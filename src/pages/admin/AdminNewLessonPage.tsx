@@ -451,109 +451,115 @@ function NewLessonWorkspace({ sectionId }: { sectionId: number }) {
         </div>
       </div>
 
-      <LessonSetupPanel
-        sectionId={sectionId}
-        disasterGroup={section?.disasterGroup ?? null}
-        topic={topic}
-        topicError={topicError}
-        topicRef={topicRef}
-        onTopicChange={changeTopic}
-        onPickTopic={pickTopic}
-        title={title}
-        titleError={titleError}
-        titleRef={titleRef}
-        onTitleChange={changeTitle}
-        counts={counts}
-        onCountChange={changeCount}
-        generating={generating}
-        hasCandidates={review.candidates.length > 0}
-        onGenerate={() => void handleGenerate()}
-        generateError={generateError}
-        lastBatch={review.lastBatch}
-      />
-
-      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_396px]">
-        <section
-          aria-labelledby="candidates-heading"
-          className="flex min-w-0 flex-col gap-4"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2
-              id="candidates-heading"
-              className="text-title-sm font-bold text-ink tabular-nums"
-            >
-              생성된 문제 후보 {review.candidates.length}개
-            </h2>
-            {review.lastDiscarded ? (
-              <p
-                role="status"
-                className="flex items-center gap-2 text-meta text-ink-muted"
-              >
-                후보를 버렸어요.
-                <button
-                  type="button"
-                  onClick={() => dispatch({ type: 'undoDiscard' })}
-                  className={`min-h-8 cursor-pointer rounded-sm px-1 font-bold text-ink underline underline-offset-2 ${focusRing}`}
-                >
-                  되돌리기
-                </button>
-              </p>
-            ) : null}
-          </div>
-
-          {generating ? <GeneratingCard onCancel={cancelGenerate} /> : null}
-
-          {review.candidates.length === 0 && !generating ? (
-            <div
-              className={`${panel} flex flex-col items-center px-6 py-14 text-center`}
-            >
-              <span className="flex size-11 items-center justify-center rounded-full bg-surface-sunken text-ink-muted">
-                <Icon name="sparkle" size={20} />
-              </span>
-              <p className="mt-3 text-body-sm font-bold text-ink">
-                아직 만든 후보가 없어요
-              </p>
-              <p className="mt-1 text-meta text-ink-muted">
-                주제와 문제 수를 정하고 AI 문제 후보 만들기를 눌러 주세요.
-                후보는 저장되지 않고, 수락한 4문제만 레슨으로 저장돼요.
-              </p>
-            </div>
-          ) : null}
-
-          {review.candidates.map((candidate) => (
-            <CandidateCard
-              key={candidate.key}
-              candidate={candidate}
-              slot={slotOf(candidate.key)}
-              slotsFull={slotsFull}
-              editing={editing.has(candidate.key)}
-              otherQuestions={review.candidates
-                .filter((c) => c.key !== candidate.key)
-                .map((c) => c.draft.question)}
-              onAccept={() => accept(candidate.key)}
-              onUnaccept={() => unaccept(candidate.key)}
-              onDiscard={() => discard(candidate.key)}
-              onEdit={() => startEdit(candidate.key)}
-              onCancelEdit={() => stopEdit(candidate.key)}
-              onSaveEdit={(draft) => {
-                dispatch({ type: 'update', key: candidate.key, draft })
-                stopEdit(candidate.key)
-                setSaveError(null)
-              }}
-              onPreview={() => setPreviewKey(candidate.key)}
-            />
-          ))}
-        </section>
-
-        <AcceptedPanel
-          accepted={accepted}
-          saving={save.isPending}
-          saveError={saveError}
-          onRemove={unaccept}
-          onShow={showCandidate}
-          onSave={() => void handleSave()}
+      <fieldset
+        disabled={save.isPending}
+        className="contents"
+        aria-label="레슨 설정과 검수"
+      >
+        <LessonSetupPanel
+          sectionId={sectionId}
+          disasterGroup={section?.disasterGroup ?? null}
+          topic={topic}
+          topicError={topicError}
+          topicRef={topicRef}
+          onTopicChange={changeTopic}
+          onPickTopic={pickTopic}
+          title={title}
+          titleError={titleError}
+          titleRef={titleRef}
+          onTitleChange={changeTitle}
+          counts={counts}
+          onCountChange={changeCount}
+          generating={generating}
+          hasCandidates={review.candidates.length > 0}
+          onGenerate={() => void handleGenerate()}
+          generateError={generateError}
+          lastBatch={review.lastBatch}
         />
-      </div>
+
+        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_396px]">
+          <section
+            aria-labelledby="candidates-heading"
+            className="flex min-w-0 flex-col gap-4"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2
+                id="candidates-heading"
+                className="text-title-sm font-bold text-ink tabular-nums"
+              >
+                생성된 문제 후보 {review.candidates.length}개
+              </h2>
+              {review.lastDiscarded ? (
+                <p
+                  role="status"
+                  className="flex items-center gap-2 text-meta text-ink-muted"
+                >
+                  후보를 버렸어요.
+                  <button
+                    type="button"
+                    onClick={() => dispatch({ type: 'undoDiscard' })}
+                    className={`min-h-8 cursor-pointer rounded-sm px-1 font-bold text-ink underline underline-offset-2 ${focusRing}`}
+                  >
+                    되돌리기
+                  </button>
+                </p>
+              ) : null}
+            </div>
+
+            {generating ? <GeneratingCard onCancel={cancelGenerate} /> : null}
+
+            {review.candidates.length === 0 && !generating ? (
+              <div
+                className={`${panel} flex flex-col items-center px-6 py-14 text-center`}
+              >
+                <span className="flex size-11 items-center justify-center rounded-full bg-surface-sunken text-ink-muted">
+                  <Icon name="sparkle" size={20} />
+                </span>
+                <p className="mt-3 text-body-sm font-bold text-ink">
+                  아직 만든 후보가 없어요
+                </p>
+                <p className="mt-1 text-meta text-ink-muted">
+                  주제와 문제 수를 정하고 AI 문제 후보 만들기를 눌러 주세요.
+                  후보는 저장되지 않고, 수락한 4문제만 레슨으로 저장돼요.
+                </p>
+              </div>
+            ) : null}
+
+            {review.candidates.map((candidate) => (
+              <CandidateCard
+                key={candidate.key}
+                candidate={candidate}
+                slot={slotOf(candidate.key)}
+                slotsFull={slotsFull}
+                editing={editing.has(candidate.key)}
+                otherQuestions={review.candidates
+                  .filter((c) => c.key !== candidate.key)
+                  .map((c) => c.draft.question)}
+                onAccept={() => accept(candidate.key)}
+                onUnaccept={() => unaccept(candidate.key)}
+                onDiscard={() => discard(candidate.key)}
+                onEdit={() => startEdit(candidate.key)}
+                onCancelEdit={() => stopEdit(candidate.key)}
+                onSaveEdit={(draft) => {
+                  dispatch({ type: 'update', key: candidate.key, draft })
+                  stopEdit(candidate.key)
+                  setSaveError(null)
+                }}
+                onPreview={() => setPreviewKey(candidate.key)}
+              />
+            ))}
+          </section>
+
+          <AcceptedPanel
+            accepted={accepted}
+            saving={save.isPending}
+            saveError={saveError}
+            onRemove={unaccept}
+            onShow={showCandidate}
+            onSave={() => void handleSave()}
+          />
+        </div>
+      </fieldset>
 
       {previewCandidate ? (
         <PreviewDialog

@@ -319,6 +319,37 @@ describe('AdminNewLessonPage (/admin/sections/:sectionId/new-lesson)', () => {
     expect(screen.getByLabelText('레슨 제목')).toHaveFocus()
   })
 
+  it('저장 응답이 올 때까지 제목과 후보, 슬롯을 고칠 수 없다', async () => {
+    const user = userEvent.setup()
+    let finish!: () => void
+    const pending = new Promise<void>((resolve) => {
+      finish = resolve
+    })
+    server.use(
+      http.post('/api/admin/training/lessons', async () => {
+        await pending
+        return HttpResponse.error()
+      }),
+    )
+    renderNewLesson()
+    await generateDefault(user)
+    await acceptAll(user)
+    await user.click(
+      screen.getByRole('button', { name: '레슨 저장하기 (4 / 4)' }),
+    )
+    const remove = screen.getByRole('button', { name: '1번 문제 수락 취소' })
+    try {
+      expect(remove).toBeDisabled()
+      expect(screen.getByLabelText('레슨 제목')).toBeDisabled()
+      expect(
+        within(card(Q.ox1)).getByRole('button', { name: '고치기' }),
+      ).toBeDisabled()
+    } finally {
+      finish()
+    }
+    await waitFor(() => expect(remove).toBeEnabled())
+  })
+
   it('저장이 422 INVALID_QUESTION 이면 실패한 문제를 슬롯과 카드에 표시하고, 빼고 다시 저장하게 한다', async () => {
     const user = userEvent.setup()
     server.use(...scenarios['admin-save-rejected'])
