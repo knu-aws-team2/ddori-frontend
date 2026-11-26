@@ -1,4 +1,5 @@
 import { http, HttpResponse, type RequestHandler } from 'msw'
+import { adminEmptyListHandlers, adminHandlers } from '@/mocks/admin'
 import { listAlertsFor, readAlertFor, saveReplyFor } from '@/mocks/alerts'
 import { askHandlers } from '@/mocks/ask'
 import {
@@ -334,6 +335,7 @@ const commonHandlers: RequestHandler[] = [
 /** 기본(default) 시나리오. 테스트도 이 핸들러로 시작한다. */
 export const handlers: RequestHandler[] = [
   ...authHandlers,
+  ...adminHandlers,
   ...guardianHandlers,
   ...childHandlers,
   ...shelterHandlers,
@@ -347,6 +349,7 @@ export const handlers: RequestHandler[] = [
  * 아이 화면(/child)은 알림이 없어 평상시(K-01)가 되고, 학습 탭(/child/learn)과 대피소 탭(/child/shelter)은 빈 상태다.
  */
 export const emptyListHandlers: RequestHandler[] = [
+  ...adminEmptyListHandlers,
   http.get('/api/regions', ({ request }) => {
     const auth = authenticate(request, ['GUARDIAN', 'CHILD'])
     if ('error' in auth) return auth.error

@@ -22,9 +22,13 @@ export function endSession(): void {
 }
 
 export function homePathFor(role: Role): string {
-  return role === 'GUARDIAN' ? paths.guardianHome : paths.childHome
+  if (role === 'GUARDIAN') return paths.guardianHome
+  if (role === 'ADMIN') return paths.adminHome
+  return paths.childHome
 }
 
 export function loginPathFor(role: Role): string {
-  return role === 'GUARDIAN' ? paths.guardianLogin : paths.childLogin
+  if (role === 'GUARDIAN') return paths.guardianLogin
+  if (role === 'ADMIN') return paths.adminLogin
+  return paths.childLogin
 }
