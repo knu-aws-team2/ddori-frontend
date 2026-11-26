@@ -48,6 +48,27 @@ describe('아이 설정 (#90)', () => {
     expect(screen.getByRole('link', { name: '홈' })).toBeInTheDocument()
   })
 
+  it.each(['/child', '/child/learn', '/child/shelter'])(
+    '%s 의 Header 오른쪽 설정 링크로 설정 화면에 간다',
+    async (path) => {
+      const user = userEvent.setup()
+      const { router } = renderWithProviders(routes, {
+        initialEntries: [path],
+      })
+      await user.click(
+        await screen.findByRole('link', { name: '설정' }, FIRST_SCREEN),
+      )
+      expect(
+        await screen.findByRole('heading', { level: 1, name: '설정' }),
+      ).toBeInTheDocument()
+      expect(router.state.location.pathname).toBe('/child/settings')
+      expect(screen.getByRole('link', { name: '설정' })).toHaveAttribute(
+        'aria-current',
+        'page',
+      )
+    },
+  )
+
   it('동네가 없으면 "아직 없어요"로 보여 준다', async () => {
     server.use(
       http.get(ME, () =>

@@ -91,14 +91,16 @@ function controlledStream() {
 }
 
 describe('GuardianHomePage', () => {
-  it('접근성용 h1 과 보호자 머리글(이름, 아이 보호자 배지, 알림 버튼)을 보여 준다', async () => {
+  it('접근성용 h1 과 보호자 머리글(이름, 아이 보호자 배지, 설정 링크)을 보여 준다', async () => {
     renderGuardianHome()
     expect(
       screen.getByRole('heading', { level: 1, name: '보호자 화면' }),
     ).toBeInTheDocument()
     expect(await screen.findByText('김보호')).toBeVisible()
     expect(await screen.findByText('김아이 보호자')).toBeVisible()
-    expect(screen.getByRole('button', { name: '알림' })).toBeVisible()
+    expect(
+      screen.queryByRole('button', { name: '알림' }),
+    ).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: '설정' })).toHaveAttribute(
       'href',
       '/guardian/settings',

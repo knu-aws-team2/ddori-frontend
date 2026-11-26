@@ -1,4 +1,3 @@
-import { Link } from 'react-router'
 import { disasterTypeOf } from '@/entities/alert/disaster-type'
 import type { ChildStatus } from '@/features/guardian-alerts/child-state'
 import { guardianAlertMessages as m } from '@/features/guardian-alerts/messages'
@@ -12,7 +11,6 @@ import { GuardianPageHeader } from '@/pages/guardian/GuardianPageHeader'
 import { MapPlaceholder } from '@/pages/guardian/MapPlaceholder'
 import { ProblemBox } from '@/pages/guardian/ProblemBox'
 import { RecordRow } from '@/pages/guardian/RecordRow'
-import { paths } from '@/shared/lib/paths'
 import { HeroCard, type HeroTone } from '@/shared/ui/HeroCard'
 import { Icon } from '@/shared/ui/Icon'
 
@@ -92,18 +90,8 @@ export function GuardianHomePage() {
   return (
     <main className="flex flex-col gap-3 pt-7.5">
       <h1 className="sr-only">보호자 화면</h1>
-      <GuardianPageHeader childName={firstChild?.childName}>
-        {/* TabBar 에 설정이 없어 Header 의 가운데 칸(종 버튼 왼쪽)에 설정 링크를 둔다. */}
-        <div className="flex h-full items-center justify-end">
-          <Link
-            to={paths.guardianSettings}
-            aria-label="설정"
-            className="flex size-11 items-center justify-center rounded-full bg-guardian-soft text-guardian-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
-          >
-            <Icon name="settings" />
-          </Link>
-        </div>
-      </GuardianPageHeader>
+      {/* 설정 링크는 Header 오른쪽에 늘 있다. */}
+      <GuardianPageHeader childName={firstChild?.childName} />
 
       {/* 스트림으로 바뀐 상태를 알린다. 도와줘요는 바로 끼어들어 읽히도록 alert 로 둔다. */}
       <p role="status" className="sr-only">
