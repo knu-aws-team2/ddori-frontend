@@ -33,7 +33,7 @@
 - [x] P0 Button (색 4 × 크기 2, `src/shared/ui/Button`. Figma에 주황이 없어 4색)
 - [x] P0 Button/응답 (괜찮아요·도와줘요·119 × 기본·눌림, `src/shared/ui/ResponseButton`. 눌림은 Figma에 없어 직접 정함)
 - [x] P0 Header/아이, Header/보호자 (`src/shared/ui/Header`)
-- [x] P0 TabBar/아이, TabBar/보호자 + 탭 레이아웃(Outlet) (`src/shared/ui/TabBar`, `TabLayout`. 라우터 연결은 #2 뒤에)
+- [x] P0 TabBar/아이, TabBar/보호자 + 탭 레이아웃(Outlet) (`src/shared/ui/TabBar`, `TabLayout`. 아이, 보호자 라우트에 연결함. 레슨 풀이는 탭바 없음)
 - [x] P0 캐릭터 히어로 카드 (원 배경 + 캐릭터 + 제목·설명) — 거의 모든 화면에 나온다 (`src/shared/ui/HeroCard`)
 - [x] P0 Step/행동카드 (기본·완료, `src/shared/ui/StepCard`. 누르면 완료, 다시 누르면 되돌림)
 - [x] P0 StatusCard/보호자 (대기·응답대기·안전·긴급) → 따로 만들지 않고 HeroCard(리리)로 대신함. 대기 pink, 응답대기 yellow, 안전 green, 긴급 red(K-02와 같은 톤)
@@ -55,7 +55,7 @@
 - [ ] P0 K-04 괜찮아요 누른 뒤 (대피소 3개, 배지 획득)
 - [ ] P1 K-08 대피소 탭
 - [ ] P1 K-05 / K-06 학습·퀴즈 (정답·오답 피드백)
-- [ ] P2 K-07 학습 잠금 (재난 중)
+- [x] P2 K-07 학습 잠금 (재난 중)
 - [ ] P2 음성 읽어 주기 (스피커 아이콘, Polly 또는 Web Speech)
 
 ### 보호자
@@ -74,8 +74,8 @@ backend Swagger에서 실제 경로·요청·응답 형식을 확인하고, MSW 
 - [ ] P0 아이 응답 저장 (괜찮아요·도와줘요 + 위치)
 - [ ] P0 보호자 실시간 상태 (SSE 구독)
 - [ ] P1 모의 재난문자 발송 API로 데모 트리거 만들기 (보호자 로그인 필요)
-- [ ] P1 학습 경로·레슨·문제·레슨 완료 API
-- [ ] P1 배지 목록 API
+- [x] P1 학습 경로·레슨·문제·레슨 완료 API
+- [x] P1 배지 목록 API
 - [ ] P2 Web Push 알림
 
 ## 5단계 · 마무리 (11/27 밤 ~ 11/28 오전)

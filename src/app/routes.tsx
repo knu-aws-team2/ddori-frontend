@@ -8,8 +8,11 @@ import { LoginPage } from '@/pages/auth/LoginPage'
 import { SignupDonePage } from '@/pages/auth/SignupDonePage'
 import { SignupPage } from '@/pages/auth/SignupPage'
 import { StartPage } from '@/pages/auth/StartPage'
+import { ChildAskPage } from '@/pages/child/ChildAskPage'
 import { ChildHomePage } from '@/pages/child/ChildHomePage'
 import { ChildLearnPage } from '@/pages/child/ChildLearnPage'
+import { ChildLearnSectionPage } from '@/pages/child/ChildLearnSectionPage'
+import { ChildLessonPage } from '@/pages/child/ChildLessonPage'
 import { ChildShelterPage } from '@/pages/child/ChildShelterPage'
 import { GuardianHistoryPage } from '@/pages/guardian/GuardianHistoryPage'
 import { GuardianHomePage } from '@/pages/guardian/GuardianHomePage'
@@ -56,9 +59,19 @@ export const routes: RouteObject[] = [
                     children: [
                       { index: true, element: <ChildHomePage /> },
                       { path: 'learn', element: <ChildLearnPage /> },
+                      { path: 'learn/ask', element: <ChildAskPage /> },
+                      {
+                        path: 'learn/sections/:sectionCode',
+                        element: <ChildLearnSectionPage />,
+                      },
                       { path: 'shelter', element: <ChildShelterPage /> },
                       { path: '*', element: <NotFoundPage /> },
                     ],
+                  },
+                  // 레슨 풀이는 탭바 없이 문제에만 집중한다.
+                  {
+                    path: 'learn/lessons/:lessonId',
+                    element: <ChildLessonPage />,
                   },
                 ],
               },

@@ -3,6 +3,7 @@ import { cleanup, configure } from '@testing-library/react'
 import { afterAll, afterEach, beforeAll, vi } from 'vitest'
 import { resetMockDb } from '@/mocks/db'
 import { server } from '@/mocks/node'
+import { resetTrainingMock } from '@/mocks/training'
 import { clearTestQueryClients } from '@/shared/test/render-with-providers'
 
 // 여러 파일을 함께 돌려 CPU 가 바쁘면 첫 화면이 1초를 넘길 때가 있다. 기본 1초 대기는 너무 짧다.
@@ -17,6 +18,7 @@ afterEach(() => {
   clearTestQueryClients()
   server.resetHandlers()
   resetMockDb()
+  resetTrainingMock()
   localStorage.clear()
   vi.restoreAllMocks()
 })

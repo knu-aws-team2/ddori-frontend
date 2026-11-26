@@ -20,8 +20,8 @@ import {
   recordText,
 } from '@/features/guardian-alerts/status-text'
 import { useGuardianStatus } from '@/features/guardian-alerts/use-guardian-status'
+import { problem } from '@/mocks/auth'
 import { mockHelpLocation } from '@/mocks/guardian-alerts'
-import { problem } from '@/mocks/handlers'
 import { server } from '@/mocks/node'
 import { scenarios } from '@/mocks/scenarios'
 import { sseResponse, type SseSink } from '@/mocks/sse'
