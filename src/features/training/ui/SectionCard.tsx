@@ -1,0 +1,81 @@
+import { Link } from 'react-router'
+import { sectionMeta } from '@/features/training/section-meta'
+import type { SectionProgress } from '@/features/training/section-progress'
+import type { TrainingSection } from '@/features/training/types'
+import { BadgeArt } from '@/features/training/ui/BadgeArt'
+import { Stamps } from '@/features/training/ui/Stamps'
+
+const focusRing =
+  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink'
+
+function cardLabel(section: TrainingSection, progress: SectionProgress) {
+  const badgeName = sectionMeta[section.code].badge.name
+  if (progress.earned)
+    return `${section.disasterGroup}, ${badgeName} 배지를 받았어요`
+  const left = progress.required - progress.stamps
+  return `${section.disasterGroup}, ${badgeName} 배지까지 레슨 ${left}개 남았어요`
+}
+
+const actionText = {
+  new: '새 레슨 도착!',
+  continue: '이어 하기',
+  start: '시작하기',
+} as const
+
+type SectionCardProps = {
+  section: TrainingSection
+  progress: SectionProgress
+}
+
+/**
+ * 학습 탭 배지 모으기판의 칸 하나. 카드를 누르면 재난 상세로, 아래 버튼을 누르면 다음 레슨이 바로 열린다.
+ * 카드에는 숫자를 쓰지 않는다. 레슨 수는 재난 상세에서 보여 준다.
+ */
+export function SectionCard({ section, progress }: SectionCardProps) {
+  const { state, nextLesson } = progress
+  const highlighted = state === 'new'
+
+  return (
+    <li
+      className={`relative flex h-58 flex-col items-center rounded-card px-2.5 py-4 text-center ${
+        highlighted
+          ? 'bg-accent-soft ring-3 ring-accent ring-inset'
+          : 'bg-surface-muted'
+      }`}
+    >
+      <Link
+        to={`/child/learn/sections/${section.code}`}
+        aria-label={cardLabel(section, progress)}
+        className={`flex flex-col items-center after:absolute after:inset-0 after:rounded-card focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-ink`}
+      >
+        <BadgeArt code={section.code} earned={progress.earned} size={92} />
+        <h2 className="mt-1 font-display text-section leading-snug text-ink">
+          {section.disasterGroup}
+        </h2>
+        <Stamps
+          filled={progress.stamps}
+          total={progress.required}
+          decorative
+          className="mt-2"
+        />
+      </Link>
+
+      {state === 'waiting' || !nextLesson ? (
+        <p className="mt-auto flex h-9.5 items-center font-display text-card-title text-ink-subtle">
+          새 레슨 준비 중
+        </p>
+      ) : (
+        <Link
+          to={`/child/learn/lessons/${nextLesson.id}`}
+          aria-label={`${section.disasterGroup} ${nextLesson.title}, ${actionText[state]}`}
+          className={`relative z-10 mt-auto flex h-9.5 items-center gap-1.5 rounded-sm bg-accent px-4 font-display text-card-title text-ink shadow-raised transition-transform active:translate-y-px ${focusRing}`}
+        >
+          {state === 'new' ? (
+            <span aria-hidden className="size-2 rounded-full bg-danger" />
+          ) : null}
+          {actionText[state]}
+        </Link>
+      )}
+    </li>
+  )
+}

@@ -1,0 +1,187 @@
+import { useEffect, useReducer, useRef, type ReactNode } from 'react'
+import { Link, useParams } from 'react-router'
+import { useCompleteLesson, useLesson } from '@/features/training/api'
+import {
+  currentQuestion,
+  isCorrect,
+  isFinished,
+  isRetry,
+  sessionReducer,
+  startSession,
+} from '@/features/training/lesson-session'
+import type { LessonDetail } from '@/features/training/types'
+import { AnswerFeedback } from '@/features/training/ui/AnswerFeedback'
+import {
+  LessonResult,
+  LessonResultPending,
+} from '@/features/training/ui/LessonResult'
+import { QuestionCard } from '@/features/training/ui/QuestionCard'
+import { Button } from '@/shared/ui/Button'
+import { Icon } from '@/shared/ui/Icon'
+
+function TopBar({
+  backTo,
+  done,
+  total,
+}: {
+  backTo: string
+  done: number
+  total: number
+}) {
+  const percent = total === 0 ? 0 : Math.round((done / total) * 100)
+  return (
+    <div className="flex h-20 items-center gap-3">
+      <Link
+        to={backTo}
+        aria-label="그만하고 레슨 목록으로 돌아가기"
+        className="flex size-11 shrink-0 items-center justify-center rounded-full bg-surface-sunken text-ink-muted transition-transform focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink active:translate-y-px"
+      >
+        <Icon name="close" size={22} />
+      </Link>
+      <div
+        role="progressbar"
+        aria-label="맞힌 문제"
+        aria-valuemin={0}
+        aria-valuemax={total}
+        aria-valuenow={done}
+        aria-valuetext={`${total}문제 중 ${done}문제 맞혔어요`}
+        className="h-4 flex-1 overflow-hidden rounded-full bg-surface-sunken"
+      >
+        <div
+          className="h-full rounded-full bg-primary transition-[width] duration-500 ease-out"
+          style={{ width: `${percent}%` }}
+        />
+      </div>
+      <p className="w-10 text-right font-display text-card-title text-ink-muted">
+        {done}/{total}
+      </p>
+    </div>
+  )
+}
+
+function LessonPlay({ lesson }: { lesson: LessonDetail }) {
+  const [session, dispatch] = useReducer(
+    sessionReducer,
+    lesson.questions,
+    startSession,
+  )
+  const complete = useCompleteLesson(lesson.id)
+  const sent = useRef(false)
+  const backTo = `/child/learn/sections/${lesson.sectionCode}`
+  const finished = isFinished(session)
+
+  useEffect(() => {
+    if (finished && !sent.current) {
+      sent.current = true
+      complete.mutate(session.firstWrongIds)
+    }
+  }, [finished, complete, session.firstWrongIds])
+
+  if (finished) {
+    if (complete.data) {
+      return (
+        <LessonResult
+          title={lesson.title}
+          result={complete.data}
+          wrongCount={session.firstWrongIds.length}
+          backTo={backTo}
+        />
+      )
+    }
+    return (
+      <LessonResultPending
+        failed={complete.isError}
+        onRetry={() => complete.mutate(session.firstWrongIds)}
+      />
+    )
+  }
+
+  const question = currentQuestion(session)!
+  const answered = session.picked !== null
+  const correct = answered && isCorrect(question, session.picked!)
+
+  return (
+    <>
+      <h1 className="sr-only">
+        {lesson.step}번째 레슨 {lesson.title}
+      </h1>
+      <TopBar
+        backTo={backTo}
+        done={session.correctIds.length}
+        total={session.total}
+      />
+      {/* 같은 문제를 다시 풀 때도 보기 상태가 비워지게 index를 key에 넣는다 */}
+      <div className={`pt-2 ${answered ? 'pb-72' : 'pb-10'}`}>
+        <QuestionCard
+          key={`${question.id}-${session.index}`}
+          question={question}
+          picked={session.picked}
+          retry={isRetry(session)}
+          onAnswer={(picked) => dispatch({ type: 'answer', picked })}
+        />
+      </div>
+      {answered ? (
+        <AnswerFeedback
+          key={session.index}
+          correct={correct}
+          explanation={question.explanation}
+          willRetry={!correct}
+          onNext={() => dispatch({ type: 'next' })}
+        />
+      ) : null}
+    </>
+  )
+}
+
+function Message({
+  title,
+  body,
+  action,
+}: {
+  title: string
+  body: string
+  action?: ReactNode
+}) {
+  return (
+    <section className="flex flex-col items-center pt-24 text-center">
+      <p className="font-display text-hero text-ink">{title}</p>
+      <p className="mt-2 text-body text-ink-muted">{body}</p>
+      <div className="mt-6 flex w-full flex-col gap-3">
+        {action}
+        <Link
+          to="/child/learn"
+          className="flex h-16 w-full items-center justify-center rounded-lg bg-surface font-display text-button text-ink shadow-raised focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+        >
+          학습으로 돌아가기
+        </Link>
+      </div>
+    </section>
+  )
+}
+
+/** 레슨 풀이(/child/learn/lessons/:lessonId). 탭바 없이 문제에만 집중한다. */
+export function ChildLessonPage() {
+  const { lessonId } = useParams()
+  const id = Number(lessonId)
+  const { data, isPending, isError, refetch } = useLesson(id)
+
+  return (
+    <main className="min-h-dvh pt-2">
+      {isPending ? (
+        <p className="pt-24 text-center font-display text-section text-ink-muted">
+          문제를 가져오고 있어요
+        </p>
+      ) : isError ? (
+        <Message
+          title="문제를 열지 못했어요"
+          body="아직 잠긴 레슨이거나 인터넷이 끊겼어요."
+          action={<Button onClick={() => void refetch()}>다시 열기</Button>}
+        />
+      ) : data.questions.length === 0 ? (
+        <Message title="아직 문제가 없어요" body="이 레슨 문제는 곧 생겨요." />
+      ) : (
+        <LessonPlay key={data.id} lesson={data} />
+      )}
+    </main>
+  )
+}

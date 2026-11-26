@@ -1,0 +1,331 @@
+import { screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { http, HttpResponse } from 'msw'
+import { afterEach, describe, expect, it } from 'vitest'
+import { routes } from '@/app/routes'
+import { server } from '@/mocks/node'
+import { resetTrainingMock } from '@/mocks/training'
+import { renderWithProviders } from '@/shared/test/render-with-providers'
+
+afterEach(() => resetTrainingMock())
+
+const SECTIONS = '/api/children/me/training/sections'
+
+/** 지진 3개를 다 하고 4번째가 새로 생긴 상태, 비와 물은 할 레슨을 다 한 상태 */
+function sectionsWithNewLesson() {
+  const lesson = (
+    id: number,
+    step: number,
+    status: string,
+    isNew?: boolean,
+  ) => ({ id, step, title: `레슨 ${id}`, status, isNew })
+  return [
+    {
+      id: 1,
+      code: 'EARTHQUAKE',
+      title: '흔들흔들! 지진에서 살아남기',
+      disasterGroup: '지진',
+      displayOrder: 1,
+      completedLessonCount: 3,
+      totalLessonCount: 4,
+      lessons: [
+        lesson(1, 1, 'COMPLETED'),
+        lesson(2, 2, 'COMPLETED'),
+        lesson(3, 3, 'COMPLETED'),
+        lesson(9, 4, 'AVAILABLE', true),
+      ],
+    },
+    {
+      id: 2,
+      code: 'WATER',
+      title: '비와 물에서 안전 지키기',
+      disasterGroup: '비와 물',
+      displayOrder: 2,
+      completedLessonCount: 1,
+      totalLessonCount: 1,
+      lessons: [lesson(4, 1, 'COMPLETED')],
+    },
+  ]
+}
+
+/** 섹션과 배지 API를 같은 상태(지진 배지 받음, 비와 물 도장 1개)로 맞춘다 */
+function mockNewLessonState() {
+  const badge = (code: string, sectionCode: string, current: number) => ({
+    id: current,
+    code,
+    name: code,
+    sectionId: 1,
+    sectionCode,
+    requiredLessonCount: 3,
+    currentLessonCount: current,
+    earned: current >= 3,
+    earnedAt: current >= 3 ? '2026-11-25T09:00:00Z' : null,
+  })
+  server.use(
+    http.get(SECTIONS, () => HttpResponse.json(sectionsWithNewLesson())),
+    http.get('/api/children/me/badges', () =>
+      HttpResponse.json([
+        badge('EARTHQUAKE_MASTER', 'EARTHQUAKE', 3),
+        badge('WATER_MASTER', 'WATER', 1),
+      ]),
+    ),
+  )
+}
+
+describe('학습 탭 (배지 모으기판)', () => {
+  it('재난마다 배지 카드와 다음 레슨 버튼을 보여 준다', async () => {
+    renderWithProviders(routes, { initialEntries: ['/child/learn'] })
+
+    const board = await screen.findByRole('list', { name: '재난별 훈련' })
+    expect(within(board).getAllByRole('listitem')).toHaveLength(4)
+    expect(
+      screen.getByRole('link', {
+        name: '지진, 튼튼 거북이 배지까지 레슨 2개 남았어요',
+      }),
+    ).toHaveAttribute('href', '/child/learn/sections/EARTHQUAKE')
+    expect(
+      screen.getByRole('link', { name: '지진 밖으로 나갈 때, 이어 하기' }),
+    ).toHaveAttribute('href', '/child/learn/lessons/2')
+    expect(
+      screen.getByRole('link', { name: '비와 물 비가 많이 올 때, 시작하기' }),
+    ).toHaveAttribute('href', '/child/learn/lessons/4')
+  })
+
+  it('새 레슨이 생기면 새 레슨 도착, 할 레슨이 없으면 준비 중이라고 알려 준다', async () => {
+    mockNewLessonState()
+    renderWithProviders(routes, { initialEntries: ['/child/learn'] })
+
+    expect(
+      await screen.findByRole('link', {
+        name: '지진 레슨 9, 새 레슨 도착!',
+      }),
+    ).toHaveAttribute('href', '/child/learn/lessons/9')
+    expect(
+      screen.getByRole('link', { name: '지진, 튼튼 거북이 배지를 받았어요' }),
+    ).toBeInTheDocument()
+    expect(screen.getByText('새 레슨 준비 중')).toBeInTheDocument()
+  })
+
+  it('목록이 비면 빈 상태를, 오류면 다시 불러오기를 보여 준다', async () => {
+    server.use(http.get(SECTIONS, () => HttpResponse.json([])))
+    const { unmount } = renderWithProviders(routes, {
+      initialEntries: ['/child/learn'],
+    })
+    expect(await screen.findByText('아직 훈련이 없어요')).toBeInTheDocument()
+    unmount()
+
+    server.use(
+      http.get(SECTIONS, () =>
+        HttpResponse.json({ code: 'INTERNAL_ERROR' }, { status: 500 }),
+      ),
+    )
+    renderWithProviders(routes, { initialEntries: ['/child/learn'] })
+    expect(
+      await screen.findByRole('button', { name: '다시 불러오기' }),
+    ).toBeInTheDocument()
+  })
+
+  it('배지 API가 실패해도 판은 보인다', async () => {
+    server.use(
+      http.get('/api/children/me/badges', () =>
+        HttpResponse.json({ code: 'INTERNAL_ERROR' }, { status: 500 }),
+      ),
+    )
+    renderWithProviders(routes, { initialEntries: ['/child/learn'] })
+    expect(
+      await screen.findByRole('link', {
+        name: '지진, 튼튼 거북이 배지까지 레슨 2개 남았어요',
+      }),
+    ).toBeInTheDocument()
+  })
+
+  it('또또에게 묻기로 갈 수 있다', async () => {
+    renderWithProviders(routes, { initialEntries: ['/child/learn'] })
+    expect(screen.getByRole('link', { name: '또또에게 묻기' })).toHaveAttribute(
+      'href',
+      '/child/learn/ask',
+    )
+  })
+})
+
+describe('재난 상세', () => {
+  it('배지까지 남은 레슨과 레슨 상태를 보여 준다', async () => {
+    renderWithProviders(routes, {
+      initialEntries: ['/child/learn/sections/EARTHQUAKE'],
+    })
+
+    expect(
+      await screen.findByRole('heading', {
+        name: '흔들흔들! 지진에서 살아남기',
+      }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', {
+        name: '레슨 2개를 더 하면 튼튼 거북이 배지!',
+      }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('img', { name: '도장 3칸 중 1칸' }),
+    ).toBeInTheDocument()
+
+    const list = screen.getByRole('list', { name: '레슨 목록' })
+    expect(
+      within(list).getByRole('link', {
+        name: '집에서 흔들릴 때, 다 했어요. 다시 하기',
+      }),
+    ).toHaveAttribute('href', '/child/learn/lessons/1')
+    expect(
+      within(list).getByRole('link', { name: '밖으로 나갈 때, 지금 하기' }),
+    ).toHaveAttribute('href', '/child/learn/lessons/2')
+    expect(within(list).getByText('앞 레슨을 하면 열려요')).toBeInTheDocument()
+    expect(
+      screen.getByText('새 레슨이 계속 생겨요. 생기면 여기에 나와요.'),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('link', { name: '학습으로 돌아가기' }),
+    ).toHaveAttribute('href', '/child/learn')
+  })
+
+  it('배지를 받은 뒤 새로 생긴 레슨을 표시한다', async () => {
+    mockNewLessonState()
+    renderWithProviders(routes, {
+      initialEntries: ['/child/learn/sections/EARTHQUAKE'],
+    })
+
+    expect(
+      await screen.findByRole('heading', {
+        name: '튼튼 거북이 배지를 받았어요!',
+      }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('link', { name: '새 레슨 레슨 9, 지금 하기' }),
+    ).toBeInTheDocument()
+    expect(screen.getByText('3개 했어요')).toBeInTheDocument()
+  })
+
+  it('없는 재난이면 찾지 못했다고 알려 준다', async () => {
+    renderWithProviders(routes, {
+      initialEntries: ['/child/learn/sections/SNOW'],
+    })
+    expect(
+      await screen.findByText('이 훈련을 찾지 못했어요'),
+    ).toBeInTheDocument()
+  })
+})
+
+describe('레슨 풀이', () => {
+  it('틀린 문제를 다시 맞히면 결과와 포인트를 보여 준다', async () => {
+    const user = userEvent.setup()
+    renderWithProviders(routes, { initialEntries: ['/child/learn/lessons/4'] })
+
+    // 1번 OX(정답 O)를 틀린다
+    await user.click(await screen.findByRole('button', { name: 'X, 아니에요' }))
+    expect(screen.getByText('다시 생각해 봐요')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '다음' }))
+
+    // 2번 OX(정답 X), 3번, 4번 객관식은 맞힌다
+    await user.click(screen.getByRole('button', { name: 'X, 아니에요' }))
+    expect(screen.getByText('정답이에요!')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '다음' }))
+    await user.click(screen.getByRole('button', { name: '높은 곳으로 가요' }))
+    await user.click(screen.getByRole('button', { name: '다음' }))
+    await user.click(
+      screen.getByRole('button', { name: '창문을 닫고 떨어져 있어요' }),
+    )
+    await user.click(screen.getByRole('button', { name: '다음' }))
+
+    // 틀린 1번이 다시 나온다
+    expect(
+      screen.getByText('아까 틀린 문제예요. 다시 해 봐요!'),
+    ).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'O, 맞아요' }))
+    await user.click(screen.getByRole('button', { name: '다음' }))
+
+    expect(
+      await screen.findByRole('heading', { name: '레슨 완료!' }),
+    ).toBeInTheDocument()
+    expect(screen.getByText('+10P')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '레슨 목록으로' })).toHaveAttribute(
+      'href',
+      '/child/learn/sections/WATER',
+    )
+  })
+
+  it('순서 맞추기는 차례로 눌러 정하고, 다시 누르면 뺀다', async () => {
+    const user = userEvent.setup()
+    renderWithProviders(routes, { initialEntries: ['/child/learn/lessons/2'] })
+
+    await user.click(await screen.findByRole('button', { name: 'X, 아니에요' }))
+    await user.click(screen.getByRole('button', { name: '다음' }))
+    await user.click(
+      screen.getByRole('button', { name: '가방이나 손으로 감싸요' }),
+    )
+    await user.click(screen.getByRole('button', { name: '다음' }))
+    await user.click(
+      screen.getByRole('button', { name: '운동장 같은 넓은 곳' }),
+    )
+    await user.click(screen.getByRole('button', { name: '다음' }))
+
+    const check = screen.getByRole('button', { name: '확인하기' })
+    expect(check).toBeDisabled()
+
+    await user.click(screen.getByRole('button', { name: '넓은 곳으로 가요' }))
+    await user.click(
+      screen.getByRole('button', {
+        name: '1번째 넓은 곳으로 가요, 눌러서 빼기',
+      }),
+    )
+    await user.click(
+      screen.getByRole('button', { name: '책상 밑으로 들어가요' }),
+    )
+    await user.click(
+      screen.getByRole('button', { name: '계단으로 밖으로 나가요' }),
+    )
+    await user.click(screen.getByRole('button', { name: '넓은 곳으로 가요' }))
+    await user.click(check)
+
+    expect(screen.getByText('정답이에요!')).toBeInTheDocument()
+  })
+
+  it('다음 레슨으로 이어서 풀고, 섹션 레슨 3개를 마치면 배지를 받는다', async () => {
+    const user = userEvent.setup()
+    renderWithProviders(routes, { initialEntries: ['/child/learn/lessons/2'] })
+
+    const answer = async (name: string) => {
+      await user.click(await screen.findByRole('button', { name }))
+      if (name !== '넓은 곳으로 가요') {
+        await user.click(screen.getByRole('button', { name: '다음' }))
+      }
+    }
+    await answer('X, 아니에요')
+    await answer('가방이나 손으로 감싸요')
+    await answer('운동장 같은 넓은 곳')
+    await user.click(
+      screen.getByRole('button', { name: '책상 밑으로 들어가요' }),
+    )
+    await user.click(
+      screen.getByRole('button', { name: '계단으로 밖으로 나가요' }),
+    )
+    await answer('넓은 곳으로 가요')
+    await user.click(screen.getByRole('button', { name: '확인하기' }))
+    await user.click(screen.getByRole('button', { name: '다음' }))
+
+    await user.click(
+      await screen.findByRole('link', { name: '다음 레슨 하기' }),
+    )
+    await answer('O, 맞아요')
+    await answer('119')
+    await answer('X, 아니에요')
+    await answer('라디오나 안내 방송')
+
+    expect(
+      await screen.findByText('튼튼 거북이 배지를 받았어요!'),
+    ).toBeInTheDocument()
+    expect(screen.getByText('+15P')).toBeInTheDocument()
+  })
+
+  it('잠긴 레슨은 열지 못했다고 알려 준다', async () => {
+    renderWithProviders(routes, { initialEntries: ['/child/learn/lessons/3'] })
+    expect(await screen.findByText('문제를 열지 못했어요')).toBeInTheDocument()
+  })
+})
