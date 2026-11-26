@@ -10,4 +10,5 @@ export const paths = {
   childHome: '/child',
   adminLogin: '/admin/login',
   adminHome: '/admin',
+  adminMockAlerts: '/admin/mock-alerts',
 } as const

@@ -356,7 +356,7 @@ const childHandlers: RequestHandler[] = [
 const commonHandlers: RequestHandler[] = [
   // 로그인한 사용자면 역할과 상관없이 볼 수 있다.
   http.get('/api/regions', ({ request }) => {
-    const auth = authenticate(request, ['GUARDIAN', 'CHILD'])
+    const auth = authenticate(request, ['GUARDIAN', 'CHILD', 'ADMIN'])
     if ('error' in auth) return auth.error
     return HttpResponse.json(mockRegions)
   }),
@@ -382,7 +382,7 @@ export const handlers: RequestHandler[] = [
 export const emptyListHandlers: RequestHandler[] = [
   ...adminEmptyListHandlers,
   http.get('/api/regions', ({ request }) => {
-    const auth = authenticate(request, ['GUARDIAN', 'CHILD'])
+    const auth = authenticate(request, ['GUARDIAN', 'CHILD', 'ADMIN'])
     if ('error' in auth) return auth.error
     return HttpResponse.json([])
   }),

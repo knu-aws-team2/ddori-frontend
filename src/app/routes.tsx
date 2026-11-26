@@ -9,6 +9,7 @@ import {
   AdminChunkBoundary,
   AdminLayout,
   AdminLoginPage,
+  AdminMockAlertsPage,
   AdminNewLessonPlaceholderPage,
   AdminNotFoundPage,
   AdminSectionsPage,
@@ -54,6 +55,7 @@ export const routes: RouteObject[] = [
                 element: <AdminLayout />,
                 children: [
                   { index: true, element: <AdminSectionsPage /> },
+                  { path: 'mock-alerts', element: <AdminMockAlertsPage /> },
                   {
                     path: 'sections/:sectionId/new-lesson',
                     element: <AdminNewLessonPlaceholderPage />,

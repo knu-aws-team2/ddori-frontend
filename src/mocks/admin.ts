@@ -1,5 +1,10 @@
 import { http, HttpResponse, type RequestHandler } from 'msw'
-import type { AdminLoginRequest, AdminSection } from '@/entities/admin/api'
+import type {
+  AdminLoginRequest,
+  AdminSection,
+  MockDisasterMessageRequest,
+} from '@/entities/admin/api'
+import { createMockDisasterAlert, listRecentMockAlerts } from '@/mocks/alerts'
 import {
   authenticate,
   type FieldError,
@@ -164,11 +169,103 @@ export const adminHandlers: RequestHandler[] = [
     if ('error' in auth) return auth.error
     return HttpResponse.json(mockAdminSections)
   }),
+
+  http.get('/api/mock/disaster-messages', ({ request }) => {
+    const auth = authenticateAdmin(request)
+    if ('error' in auth) return auth.error
+    return HttpResponse.json(listRecentMockAlerts())
+  }),
+
+  http.post('/api/mock/disaster-messages', async ({ request }) => {
+    const auth = authenticateAdmin(request)
+    if ('error' in auth) return auth.error
+    let body: Partial<MockDisasterMessageRequest> | null
+    try {
+      const raw: unknown = await request.json()
+      body =
+        typeof raw === 'object' && raw !== null
+          ? (raw as Partial<MockDisasterMessageRequest>)
+          : null
+    } catch {
+      body = null
+    }
+    if (!body) {
+      return problem(
+        400,
+        'INVALID_REQUEST_BODY',
+        '요청 형식이 올바르지 않아요.',
+      )
+    }
+    const errors: FieldError[] = []
+    if (
+      body.serialNumber !== undefined &&
+      body.serialNumber !== null &&
+      (typeof body.serialNumber !== 'string' ||
+        body.serialNumber.length > 50 ||
+        !/^MOCK-\S+$/.test(body.serialNumber))
+    ) {
+      errors.push({
+        field: 'serialNumber',
+        message: '일련번호는 MOCK-으로 시작하고 공백이 없어야 합니다.',
+      })
+    }
+    if (typeof body.message !== 'string' || !body.message.trim()) {
+      errors.push({
+        field: 'message',
+        message: '재난문자 내용을 입력해 주세요.',
+      })
+    }
+    if (typeof body.regionName !== 'string' || !body.regionName.trim()) {
+      errors.push({
+        field: 'regionName',
+        message: '수신 지역을 입력해 주세요.',
+      })
+    }
+    if (
+      body.emergencyStep !== '위급재난' &&
+      body.emergencyStep !== '긴급재난' &&
+      body.emergencyStep !== '안전안내'
+    ) {
+      errors.push({
+        field: 'emergencyStep',
+        message: '긴급단계는 위급재난, 긴급재난, 안전안내 중 하나입니다.',
+      })
+    }
+    if (
+      typeof body.disasterType !== 'string' ||
+      !body.disasterType.trim() ||
+      body.disasterType.length > 30
+    ) {
+      errors.push({
+        field: 'disasterType',
+        message: '재난 종류는 1~30자여야 해요.',
+      })
+    }
+    if (errors.length > 0) {
+      return problem(400, 'INVALID_INPUT', '입력값을 확인해 주세요.', {
+        errors,
+      })
+    }
+
+    const result = createMockDisasterAlert({
+      serialNumber: body.serialNumber ?? undefined,
+      message: body.message!,
+      regionName: body.regionName!,
+      emergencyStep: body.emergencyStep!,
+      disasterType: body.disasterType!,
+    })
+    return HttpResponse.json(result, { status: result.created ? 201 : 200 })
+  }),
 ]
 
-/** empty 시나리오용. 관리자 섹션 목록을 빈 배열로 돌려준다. */
+/** empty 시나리오용. 관리자 섹션 목록과 최근 모의 알림 목록을 빈 배열로 돌려준다. */
 export const adminEmptyListHandlers: RequestHandler[] = [
   http.get('/api/admin/training/sections', ({ request }) => {
+    const auth = authenticateAdmin(request)
+    if ('error' in auth) return auth.error
+    return HttpResponse.json([])
+  }),
+  http.get('/api/mock/disaster-messages', ({ request }) => {
     const auth = authenticateAdmin(request)
     if ('error' in auth) return auth.error
     return HttpResponse.json([])

@@ -1,4 +1,4 @@
-import { Link, NavLink, Outlet } from 'react-router'
+import { Link, NavLink, Outlet, useLocation } from 'react-router'
 import { useAdminMe } from '@/features/admin-training/api'
 import { useLogout } from '@/features/auth/use-logout'
 import { paths } from '@/shared/lib/paths'
@@ -10,10 +10,13 @@ import { Icon } from '@/shared/ui/Icon'
  * 아이, 보호자 앱으로 가는 링크는 두지 않는다.
  */
 export function AdminLayout() {
+  const { pathname } = useLocation()
   const { data: me } = useAdminMe()
   const logout = useLogout()
   const loginId = me?.loginId ?? ''
   const initial = loginId ? loginId[0].toUpperCase() : 'A'
+  const isTrainingActive =
+    pathname === paths.adminHome || pathname.startsWith('/admin/sections/')
 
   return (
     <div className="min-h-dvh bg-surface-sunken text-ink">
@@ -38,9 +41,23 @@ export function AdminLayout() {
             />
 
             <nav aria-label="관리자 메뉴" className="flex items-center gap-1.5">
-              <NavLink
+              <Link
                 to={paths.adminHome}
-                end={false}
+                aria-current={isTrainingActive ? 'page' : undefined}
+                className={[
+                  'flex min-h-11 items-center gap-1.5 rounded-sm px-3.5 py-2 text-body-sm font-bold whitespace-nowrap transition-colors',
+                  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink',
+                  isTrainingActive
+                    ? 'bg-surface-sunken text-ink'
+                    : 'text-ink-muted hover:bg-surface-muted hover:text-ink',
+                ].join(' ')}
+              >
+                <Icon name="learn" size={16} />
+                훈련 관리
+              </Link>
+
+              <NavLink
+                to={paths.adminMockAlerts}
                 className={({ isActive }) =>
                   [
                     'flex min-h-11 items-center gap-1.5 rounded-sm px-3.5 py-2 text-body-sm font-bold whitespace-nowrap transition-colors',
@@ -51,20 +68,9 @@ export function AdminLayout() {
                   ].join(' ')
                 }
               >
-                <Icon name="learn" size={16} />
-                훈련 관리
-              </NavLink>
-
-              <span
-                aria-disabled="true"
-                className="hidden min-h-11 items-center gap-1.5 rounded-sm px-3.5 py-2 text-body-sm font-medium whitespace-nowrap text-ink-muted/80 select-none sm:flex"
-              >
-                <Icon name="bell" size={16} className="opacity-60" />
+                <Icon name="bell" size={16} />
                 모의 재난문자
-                <span className="rounded-full bg-surface-sunken px-2 py-0.5 text-caption font-bold text-ink-muted">
-                  예정
-                </span>
-              </span>
+              </NavLink>
             </nav>
           </div>
 

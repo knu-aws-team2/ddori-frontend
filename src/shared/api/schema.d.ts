@@ -39,7 +39,13 @@ export interface paths {
       path?: never
       cookie?: never
     }
-    get?: never
+    /**
+     * 최근 모의 재난문자 목록 조회
+     * @description 일련번호가 MOCK-으로 시작하는 최근 모의 재난문자 최대 20건을 최신순으로 돌려준다.
+     *     쉬운 말 변환 상태(PENDING, DONE, FAILED)와 변환된 쉬운 말, 단어 풀이를 함께 확인할 수 있다.
+     *     관리자 토큰이 필요하다. 토큰이 없으면 401, 관리자가 아닌 토큰(보호자, 아이)이면 403을 돌려준다.
+     */
+    get: operations['listMockMessages']
     put?: never
     /**
      * 모의 재난문자 발생
@@ -738,6 +744,50 @@ export interface components {
       /** @description 이번 요청으로 새로 만들었으면 true, 같은 일련번호의 알림이 이미 있으면 false */
       created?: boolean
     }
+    MockDisasterMessageItemResponse: {
+      /**
+       * Format: int64
+       * @description 재난 알림 id
+       * @example 1
+       */
+      alertId?: number
+      /**
+       * @description 일련번호
+       * @example MOCK-demo-1
+       */
+      serialNumber?: string
+      /**
+       * @description 수신 지역명
+       * @example 대구광역시 북구
+       */
+      regionName?: string
+      /**
+       * @description 긴급단계명
+       * @example 긴급재난
+       */
+      emergencyStep?: string
+      /**
+       * @description 재해구분명
+       * @example 지진
+       */
+      disasterType?: string
+      /** @description 원래 재난문자 내용 */
+      originalMessage?: string
+      /**
+       * Format: date-time
+       * @description 발송 시각
+       */
+      issuedAt?: string
+      /**
+       * @description 쉬운 말 변환 상태
+       * @enum {string}
+       */
+      conversionStatus?: 'PENDING' | 'DONE' | 'FAILED'
+      /** @description 아이 눈높이 쉬운 말. 변환 전이나 실패면 재난 종류별 기본 문장 */
+      easyMessage?: string
+      /** @description 어려운 단어 풀이. 변환 완료가 아니면 빈 배열 */
+      terms?: components['schemas']['Term'][]
+    }
     ChildCreateRequest: {
       name: string
       regionName: string
@@ -1206,6 +1256,26 @@ export interface operations {
         }
         content: {
           '*/*': components['schemas']['AlertReplyResponse']
+        }
+      }
+    }
+  }
+  listMockMessages: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          '*/*': components['schemas']['MockDisasterMessageItemResponse'][]
         }
       }
     }
