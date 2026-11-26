@@ -31,7 +31,7 @@
 ## 2단계 · 공통 컴포넌트 (11/26)
 
 - [x] P0 Button (색 4 × 크기 2, `src/shared/ui/Button`. Figma에 주황이 없어 4색)
-- [ ] P0 Button/응답 (괜찮아요·도와줘요·119 × 기본·눌림)
+- [x] P0 Button/응답 (괜찮아요·도와줘요·119 × 기본·눌림, `src/shared/ui/ResponseButton`. 눌림은 Figma에 없어 직접 정함)
 - [ ] P0 Header/아이, Header/보호자
 - [ ] P0 TabBar/아이, TabBar/보호자 + 탭 레이아웃(Outlet)
 - [ ] P0 캐릭터 히어로 카드 (원 배경 + 캐릭터 + 제목·설명) — 거의 모든 화면에 나온다
