@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import { sortActionCards } from '@/entities/alert/action-cards'
 import type { ChildAlert } from '@/entities/alert/api'
+import { pickLatestAlert } from '@/entities/alert/latest'
 import {
   isAlertShowing,
-  pickLatestAlert,
   replyHoldEndsAt,
 } from '@/features/child-alerts/current-alert'
 import { useAlertReply } from '@/features/child-alerts/use-alert-reply'

@@ -4,14 +4,35 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>또리</title>
-    <!-- 글꼴: Jua(제목, 버튼), Pretendard(본문) -->
+    <!-- 글꼴: Jua(제목, 버튼), Pretendard(본문), Cafe24 Ssurround(로고) -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap" />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Jua&display=swap"
+    />
     <link
       rel="stylesheet"
       href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"
     />
+    <!-- Cafe24 Ssurround: 카페24 무료 글꼴(상업적 사용 가능). CSS 를 주는 CDN 이 없어 @font-face 를 직접 둔다 -->
+    <link
+      rel="preload"
+      as="font"
+      type="font/woff"
+      href="https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_2105_2@1.0/Cafe24Ssurround.woff"
+      crossorigin
+    />
+    <style>
+      @font-face {
+        font-family: 'Cafe24 Ssurround';
+        src: url('https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_2105_2@1.0/Cafe24Ssurround.woff')
+          format('woff');
+        font-weight: 700;
+        font-style: normal;
+        font-display: swap;
+      }
+    </style>
   </head>
   <body>
     <div id="root"></div>

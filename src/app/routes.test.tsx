@@ -1,7 +1,9 @@
 import { act, screen } from '@testing-library/react'
+import { http, HttpResponse } from 'msw'
 import { describe, expect, it, vi } from 'vitest'
 import { RouteErrorPage } from '@/app/RouteErrorPage'
 import { routes } from '@/app/routes'
+import { server } from '@/mocks/node'
 import { childToken, createMockToken, guardianToken } from '@/mocks/token'
 import { clearAccessToken, setAccessToken } from '@/shared/api/access-token'
 import { renderWithProviders } from '@/shared/test/render-with-providers'
@@ -54,15 +56,15 @@ describe('화면 경로', () => {
       },
     )
 
-    it('/ 에서 아이, 보호자 화면으로 가는 링크를 보여 준다', () => {
+    it('/ 에서 회원가입, 로그인 화면으로 가는 링크를 보여 준다', () => {
       renderAt('/')
-      expect(screen.getByRole('link', { name: '아이 화면' })).toHaveAttribute(
+      expect(screen.getByRole('link', { name: '시작하기' })).toHaveAttribute(
         'href',
-        '/child',
+        '/signup',
       )
-      expect(screen.getByRole('link', { name: '보호자 화면' })).toHaveAttribute(
+      expect(screen.getByRole('link', { name: '로그인' })).toHaveAttribute(
         'href',
-        '/guardian',
+        '/login',
       )
     })
   })
@@ -121,6 +123,63 @@ describe('화면 경로', () => {
       expectHeading('아이 화면')
       expect(currentPath(router)).toBe('/child')
     })
+  })
+
+  describe('탭바', () => {
+    // TabBar 는 routes 의 TabLayout 에서만 그린다. 화면에서 또 넣으면 두 개가 되니 개수까지 본다.
+    function expectOnlyTabBar(name: string, other: string) {
+      expect(screen.getAllByRole('navigation', { name })).toHaveLength(1)
+      expect(screen.queryByRole('navigation', { name: other })).toBeNull()
+    }
+
+    it.each([
+      '/child',
+      '/child/learn',
+      '/child/learn/ask',
+      '/child/learn/sections/EARTHQUAKE',
+      '/child/shelter',
+      '/child/unknown',
+    ])('아이의 %s 에는 아이 탭바가 하나만 있다', (path) => {
+      setAccessToken(childToken())
+      renderAt(path)
+      expectOnlyTabBar('아이 메뉴', '보호자 메뉴')
+    })
+
+    it.each([
+      '/guardian',
+      '/guardian/history',
+      '/guardian/shelter',
+      '/guardian/settings',
+      '/guardian/unknown',
+    ])('보호자의 %s 에는 보호자 탭바가 하나만 있다', (path) => {
+      setAccessToken(guardianToken())
+      renderAt(path)
+      expectOnlyTabBar('보호자 메뉴', '아이 메뉴')
+    })
+
+    it('레슨 풀이 화면은 문제에만 집중하도록 탭바가 없다', async () => {
+      setAccessToken(childToken())
+      // 기본 목데이터의 미응답 지진 알림이 있으면 학습이 잠겨(K-07) 레슨이 열리지 않아 알림을 비운다.
+      server.use(
+        http.get('/api/children/me/alerts', () => HttpResponse.json([])),
+      )
+      renderAt('/child/learn/lessons/1')
+      expect(
+        await screen.findByRole('heading', {
+          level: 1,
+          name: '1번째 레슨 집에서 흔들릴 때',
+        }),
+      ).toBeInTheDocument()
+      expect(screen.queryByRole('navigation', { name: '아이 메뉴' })).toBeNull()
+    })
+
+    it.each(['/', '/login', '/signup'])(
+      '로그인 전 %s 에는 탭바가 없다',
+      (path) => {
+        renderAt(path)
+        expect(screen.queryByRole('navigation', { name: /메뉴/ })).toBeNull()
+      },
+    )
   })
 
   it.each([
