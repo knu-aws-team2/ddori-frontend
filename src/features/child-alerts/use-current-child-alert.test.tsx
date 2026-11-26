@@ -24,7 +24,7 @@ import {
   saveReplyFor,
   type MockAlert,
 } from '@/mocks/alerts'
-import { resetMockDb } from '@/mocks/db'
+import { addChild, resetMockDb } from '@/mocks/db'
 import { alertNotFound, problem } from '@/mocks/handlers'
 import { server } from '@/mocks/node'
 import { scenarios } from '@/mocks/scenarios'
@@ -814,6 +814,35 @@ describe('useCurrentChildAlert: 응답 보내기', () => {
       expect(screen.queryByRole('alert')).toBeNull()
     },
   )
+
+  it('같은 화면에서 다른 아이의 토큰으로 바뀌면 앞 아이의 저장된 응답을 보여 주지 않고 새 아이의 응답을 보낸다', async () => {
+    const authorizations: (string | null)[] = []
+    server.use(
+      http.put(REPLY_PATH, ({ request }) => {
+        authorizations.push(request.headers.get('authorization'))
+        return undefined
+      }),
+    )
+    const { user } = await openRainAlert()
+    await user.click(button('괜찮아요'))
+    expect(await replyKind('safe')).toBeInTheDocument()
+    expect(authorizations).toHaveLength(1)
+
+    // 다른 탭에서 같은 지역의 다른 아이로 로그인했다(화면은 그대로 열려 있다).
+    const other = addChild({
+      guardianId: 1,
+      name: '박아이',
+      regionName: CHILD.regionName,
+    })
+    const otherToken = childToken(other.id)
+    act(() => setAccessToken(otherToken))
+
+    expect(await replyKind('none')).toBeInTheDocument()
+    await user.click(button('괜찮아요'))
+    expect(await replyKind('safe')).toBeInTheDocument()
+    expect(authorizations).toHaveLength(2)
+    expect(authorizations[1]).toBe(`Bearer ${otherToken}`)
+  })
 
   it('실패한 뒤 같은 값을 거의 동시에 두 번 눌러도 한 번만 보낸다', async () => {
     server.use(
