@@ -28,9 +28,25 @@ describe('StartPage', () => {
     expect(screen.getByText('보호자에게는 바로 연결')).toBeInTheDocument()
   })
 
-  it('시작하기 버튼 없이 로그인 링크만 둔다(Figma 62:443)', () => {
+  it('시작하기를 누르면 보호자 회원가입으로 간다', async () => {
+    const { router } = renderStart()
+    const start = screen.getByRole('link', { name: '시작하기' })
+    expect(start).toHaveAttribute('href', '/signup')
+    expect(start).toHaveClass('bg-ink', 'text-surface', 'h-16')
+    await userEvent.click(start)
+    expect(router.state.location.pathname).toBe('/signup')
+    expect(
+      screen.getByRole('heading', { level: 1, name: '보호자 회원가입' }),
+    ).toBeInTheDocument()
+  })
+
+  it('로고는 로고 전용 글꼴과 크기를 쓴다(Figma 55:1965)', () => {
     renderStart()
-    expect(screen.queryByRole('link', { name: '시작하기' })).toBeNull()
+    expect(screen.getByRole('heading', { level: 1, name: '또리' })).toHaveClass(
+      'font-logo',
+      'text-logo',
+      'font-bold',
+    )
   })
 
   it('로그인을 누르면 보호자 로그인으로 간다', async () => {

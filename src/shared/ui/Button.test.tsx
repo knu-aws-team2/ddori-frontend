@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { Button, type ButtonColor } from '@/shared/ui/Button'
@@ -46,6 +47,7 @@ describe('Button', () => {
     ['yellow', 'bg-accent'],
     ['white', 'bg-surface'],
     ['pink', 'bg-guardian'],
+    ['ink', 'bg-ink'],
   ])('색 %s 는 %s 토큰을 쓴다', (color, bg) => {
     render(<Button color={color}>버튼</Button>)
     expect(screen.getByRole('button', { name: '버튼' })).toHaveClass(bg)
@@ -83,14 +85,35 @@ describe('Button', () => {
       </>,
     )
     // 장식 아이콘이라 버튼 이름에는 글자만 들어간다
-    expect(
-      screen.getByRole('button', { name: '전화하기' }),
-    ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '전화하기' })).toBeInTheDocument()
     const icons = container.querySelectorAll('[data-icon="phone"]')
     expect(icons).toHaveLength(2)
     expect(icons[0]).toHaveAttribute('aria-hidden', 'true')
     expect(icons[0]).toHaveStyle({ width: '26px', height: '26px' })
     expect(icons[1]).toHaveStyle({ width: '20px', height: '20px' })
+  })
+
+  it('검정(ink) 버튼은 흰 글자를 쓴다', () => {
+    render(<Button color="ink">시작하기</Button>)
+    expect(screen.getByRole('button', { name: '시작하기' })).toHaveClass(
+      'text-surface',
+    )
+  })
+
+  it('to를 넘기면 같은 모양의 링크로 그린다', () => {
+    render(
+      <MemoryRouter>
+        <Button to="/signup" color="ink" icon="phone">
+          시작하기
+        </Button>
+      </MemoryRouter>,
+    )
+    expect(screen.queryByRole('button')).toBeNull()
+    const link = screen.getByRole('link', { name: '시작하기' })
+    expect(link).toHaveAttribute('href', '/signup')
+    expect(link).not.toHaveAttribute('type')
+    expect(link).toHaveClass('bg-ink', 'text-surface', 'h-16', 'rounded-lg')
+    expect(link.querySelector('[data-icon="phone"]')).not.toBeNull()
   })
 
   it('icon이 없으면 아이콘을 그리지 않는다', () => {
