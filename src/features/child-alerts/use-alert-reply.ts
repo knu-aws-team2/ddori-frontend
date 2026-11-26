@@ -13,6 +13,7 @@ import {
   type ReplyStatus,
   type SavedReply,
 } from '@/entities/alert/api'
+import type { LocalReply } from '@/features/child-alerts/current-alert'
 import { findHelpLocation } from '@/features/child-alerts/help-location'
 import {
   replyViewOf,
@@ -109,6 +110,8 @@ export function useAlertReply(
   retry: () => void
   /** view 가 helpLocationFailed 일 때 위치를 다시 찾아 보낸다. */
   retryLocation: () => void
+  /** 이 화면에서 방금 저장된 응답. 응답 뒤 화면을 보여 주는 시간을 기기 시계로 세는 데 쓴다. */
+  localReply: LocalReply | null
 } {
   const queryClient = useQueryClient()
   const { mutateAsync, reset } = useMutation({
@@ -130,6 +133,8 @@ export function useAlertReply(
   const [localSaved, setLocalSaved] = useState<{
     alertId: number
     status: ReplyStatus
+    respondedAt: string | undefined
+    savedAt: number
   } | null>(null)
   const saved =
     savedFromServer ??
@@ -232,6 +237,8 @@ export function useAlertReply(
         setLocalSaved({
           alertId: job.alertId,
           status: reply.status ?? job.status,
+          respondedAt: reply.respondedAt,
+          savedAt: Date.now(),
         })
         if (job.seq === latest.current.seq) {
           update(job.alertId, (state) => ({
@@ -406,5 +413,11 @@ export function useAlertReply(
     press,
     retry,
     retryLocation,
+    localReply:
+      localSaved !== null &&
+      localSaved.alertId === alertId &&
+      localSaved.respondedAt !== undefined
+        ? { respondedAt: localSaved.respondedAt, savedAt: localSaved.savedAt }
+        : null,
   }
 }

@@ -50,7 +50,8 @@ export function useCurrentChildAlert() {
   const saved = data?.myReply?.status ?? null
   const reply = useAlertReply(alertId, saved)
 
-  const holdEndsAt = replyHoldEndsAt(data?.myReply)
+  const holdEndsAt = replyHoldEndsAt(data?.myReply, reply.localReply)
+
   // 응답 뒤 화면을 보여 주는 시간이 지나면 값을 바꿔 다시 계산하게 한다.
   const [holdTick, setHoldTick] = useState(0)
   const showing = useMemo(
