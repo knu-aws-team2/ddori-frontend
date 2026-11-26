@@ -10,7 +10,7 @@ DDORI(또리) 프론트엔드 레포다. 아이, 보호자 화면을 PWA 하나�
 
 ## 지금 상태
 
-초기 세팅을 마쳤다. 화면 경로마다 빈 화면만 있다. 로그인, 경로 보호, PWA, API 연결은 이후 이슈에서 한다.
+화면 경로마다 빈 화면이 있다. 로그인, 가입, 아이 등록, 연결 코드 API 연결과 세션, 경로 보호는 들어왔고(#29), 화면은 이후 이슈에서 채운다. PWA는 이후 이슈에서 한다.
 
 ## 개발 환경
 
@@ -27,6 +27,8 @@ DDORI(또리) 프론트엔드 레포다. 아이, 보호자 화면을 PWA 하나�
 | Vitest                | 5.1.1                  |
 | React Testing Library | 16.3.3                 |
 | MSW                   | 3.0.7                  |
+| openapi-fetch         | 0.17.0                 |
+| openapi-typescript    | 7.13.0                 |
 | ESLint                | 10.15.0                |
 | Prettier              | 3.10.1                 |
 
@@ -51,7 +53,7 @@ TypeScript는 typescript-eslint가 7을 아직 지원하지 않아 6.x에 맞춘
 
 ### 화면 경로
 
-화면 코드와 Figma nodeId는 [CLAUDE.md](CLAUDE.md)의 "화면 nodeId" 표에 있다. 지금은 모두 빈 화면이고 경로 보호는 없다.
+화면 코드와 Figma nodeId는 [CLAUDE.md](CLAUDE.md)의 "화면 nodeId" 표에 있다. 지금은 모두 빈 화면이다.
 
 | 경로                 | 화면                                                               |
 | -------------------- | ------------------------------------------------------------------ |
@@ -68,21 +70,38 @@ TypeScript는 typescript-eslint가 7을 아직 지원하지 않아 6.x에 맞춘
 
 없는 경로는 404 화면, 화면에서 오류가 나면 오류 화면을 보여 준다. `/child`, `/guardian` 아래는 중첩 라우트라 탭 레이아웃과 경로 보호를 부모 라우트에 끼운다.
 
+### 경로 보호
+
+경로 보호는 `src/app/guards.tsx`(`RequireRole`, `GuestOnly`)에 있다. 로그인 여부와 역할은 저장한 access token(JWT)의 `role`, `exp`로 판단한다. 권한은 backend가 다시 확인한다.
+
+| 지금 상태       | `/`, `/login`, `/signup` | `/signup/done`   | `/guardian` 아래 | `/child` 아래       |
+| --------------- | ------------------------ | ---------------- | ---------------- | ------------------- |
+| 로그인하지 않음 | 그대로 보여 준다         | `/login`         | `/login`         | `/login?role=child` |
+| 보호자로 로그인 | `/guardian`              | 그대로 보여 준다 | 그대로 보여 준다 | `/guardian`         |
+| 아이로 로그인   | `/child`                 | `/child`         | `/child`         | 그대로 보여 준다    |
+
+- 토큰이 만료되거나 API가 `401`(`UNAUTHORIZED`)을 줘 토큰이 지워지면 로그인하지 않은 것으로 본다. 화면에 있는 동안 바뀌어도 바로 로그인 화면으로 간다.
+- `403`(`FORBIDDEN`)은 토큰을 두고 내 역할 화면으로 보낸다(`src/app/RootLayout.tsx`).
+- 토큰이 바뀌면(로그인, 로그아웃, `401`, 다른 탭) 서버 상태 캐시를 비운다.
+- 시작, 로그인, 가입 화면에서 로그인하거나 가입한 경우에는 `GuestOnly`가 보내지 않고 훅이 갈 곳을 정한다(가입하면 `/signup/done`).
+- 토큰은 localStorage의 `ddori.accessToken`에 둔다. 연결 코드와 비밀번호는 화면 상태에만 두고 저장소, URL, 로그, Query 캐시에 남기지 않는다.
+
 ### MSW 시나리오
 
 개발 서버를 `?scenario=<이름>`으로 열면 MSW가 `/api` 응답을 흉내 낸다. `scenario`가 없으면 MSW를 켜지 않고 실제 backend로 프록시된다. 모르는 이름이면 `default`로 켜고 콘솔에 알린다. 시나리오는 앱을 처음 열 때 주소에서 읽으므로, 화면을 옮겨 주소에서 `?scenario=`가 빠진 뒤 새로고침하면 MSW가 꺼진다.
 
-| 이름      | 응답                                                               |
-| --------- | ------------------------------------------------------------------ |
-| `default` | 기본 목데이터. 아직 API 핸들러가 없다(API를 쓰는 이슈에서 넣는다). |
-| `loading` | 모든 `/api` 요청이 끝나지 않는다.                                  |
-| `empty`   | 목록 API가 빈 목록을 돌려준다. 지금은 `default`와 같다.            |
-| `error`   | 모든 `/api` 요청이 `500`(`INTERNAL_ERROR`)이다.                    |
-| `offline` | 모든 `/api` 요청이 네트워크 오류다.                                |
+| 이름      | 응답                                                                                            |
+| --------- | ----------------------------------------------------------------------------------------------- |
+| `default` | 기본 목데이터. 인증, 아이 등록, 연결 코드, 내 정보, 지역 목록 API를 backend 규칙대로 흉내 낸다. |
+| `loading` | 모든 `/api` 요청이 끝나지 않는다.                                                               |
+| `empty`   | 목록 API가 빈 목록을 돌려준다. 지금은 지역 목록(`/api/regions`)이 빈 배열이다.                  |
+| `error`   | 모든 `/api` 요청이 `500`(`INTERNAL_ERROR`)이다.                                                 |
+| `offline` | 모든 `/api` 요청이 네트워크 오류다.                                                             |
 
 예: http://localhost:5173/child?scenario=loading
 
 - 시나리오는 `src/mocks/scenarios.ts`, 기본 핸들러는 `src/mocks/handlers.ts`에 둔다. 시나리오를 더하면 이 표도 고친다.
+- 목데이터는 `src/mocks/db.ts`의 메모리에 있고 새로고침하면 처음으로 돌아간다. 보호자 로그인은 가짜 계정 `guardian1`(비밀번호는 `db.ts`의 `mockGuardian`), 아이 로그인은 처음부터 발급해 둔 연결 코드 `024680`(10분, 한 번)으로 해 본다. 새로 가입하거나 아이를 등록해도 된다.
 - 테스트도 같은 핸들러로 시작하고, `server.use(...scenarios.error)`처럼 시나리오를 고른다. 처리하지 않은 요청은 오류로 본다(`onUnhandledFrame: 'error'`).
 - `public/mockServiceWorker.js`는 `npx msw init public`이 만든 파일이라 손으로 고치지 않는다. `package.json`의 `msw.workerDirectory`가 있어 msw를 설치하거나 올리면 다시 만들어진다.
 - 운영 빌드에는 MSW가 들어가지 않는다. MSW 코드는 개발 서버에서만 불러오고(`import.meta.env.DEV`), `dist`에 복사된 `mockServiceWorker.js`는 빌드 끝에 지운다(`vite.config.ts`).
@@ -94,6 +113,10 @@ TypeScript는 typescript-eslint가 7을 아직 지원하지 않아 6.x에 맞춘
 ## API
 
 API 명세는 backend Swagger가 원본이다. backend를 로컬에서 실행한 뒤 http://localhost:8080/swagger-ui/index.html 에서 본다.
+
+- API 타입(`src/shared/api/schema.d.ts`)은 손으로 고치지 않는다. 로컬 backend를 띄운 뒤 `npm run api:types`로 다시 만든다(openapi-typescript가 http://localhost:8080/v3/api-docs 를 읽는다).
+- API는 `src/shared/api/client.ts`의 `apiClient`(openapi-fetch) 하나로 부르고, `callApi`로 감싸 실패를 `ApiError`(`kind`, `status`, `code`, `fieldErrors`)로 받는다. `/api/auth/**` 밖의 요청에는 토큰을 `Authorization: Bearer`로 붙인다.
+- 조회는 4xx면 다시 시도하지 않고 바로 오류를 보여 준다(`src/shared/lib/query-client.ts`).
 
 ## 작업 방법
 

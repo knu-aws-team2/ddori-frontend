@@ -1,5 +1,5 @@
 import { delay, http, HttpResponse, type RequestHandler } from 'msw'
-import { handlers } from '@/mocks/handlers'
+import { emptyListHandlers, handlers } from '@/mocks/handlers'
 
 // 개발 서버에서 ?scenario=<이름> 으로 고르는 MSW 응답 묶음. 테스트에서는 server.use(...scenarios.<이름>) 로 고른다.
 // 이름별 동작은 README 의 "MSW 시나리오" 표에 적는다.
@@ -12,8 +12,8 @@ export const scenarios = {
       return HttpResponse.json(null)
     }),
   ],
-  // 목록 API 가 빈 목록을 돌려준다. 지금은 핸들러가 없어 default 와 같고, 목록 API 를 넣을 때 채운다.
-  empty: handlers,
+  // 목록 API(지금은 지역 목록)가 빈 목록을 돌려준다. 나머지는 default 와 같다.
+  empty: [...emptyListHandlers, ...handlers],
   // 모든 /api 요청이 500(INTERNAL_ERROR)이다. 모양은 backend 의 ProblemDetail + code 와 같다.
   error: [
     http.all('/api/*', () =>
