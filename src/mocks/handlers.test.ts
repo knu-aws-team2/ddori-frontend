@@ -44,6 +44,7 @@ describe('MSW 인증 핸들러', () => {
     ['/api/children/me', guardianToken, 'FORBIDDEN', 403],
     ['/api/children/me/training/sections', guardianToken, 'FORBIDDEN', 403],
     ['/api/children/me/badges', guardianToken, 'FORBIDDEN', 403],
+    ['/api/children/me/shelters', guardianToken, 'FORBIDDEN', 403],
     ['/api/guardians/me', () => undefined, 'UNAUTHORIZED', 401],
     [
       '/api/children/me/training/sections',
@@ -52,6 +53,7 @@ describe('MSW 인증 핸들러', () => {
       401,
     ],
     ['/api/children/me/badges', () => undefined, 'UNAUTHORIZED', 401],
+    ['/api/children/me/shelters', () => undefined, 'UNAUTHORIZED', 401],
     ['/api/guardians/me/children/10/badges', childToken, 'FORBIDDEN', 403],
     [
       '/api/guardians/me/children/10/badges',
@@ -174,6 +176,12 @@ describe('MSW 인증 핸들러', () => {
     expect(
       (await call('GET', '/api/children/me/training/sections')).status,
     ).toBe(401)
+
+    const shelters = await call('GET', '/api/children/me/shelters', {
+      token: childToken(10),
+    })
+    await expect(shelters.json()).resolves.toEqual([])
+    expect((await call('GET', '/api/children/me/shelters')).status).toBe(401)
   })
 
   it('내 아이 목록은 등록한 순서이고 연결 코드를 담지 않는다', async () => {
