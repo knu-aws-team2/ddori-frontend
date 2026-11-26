@@ -1,0 +1,49 @@
+// 보호자 현황(P-01~P-04) 문구. 중간점과 em-dash 는 쓰지 않는다.
+// 화면 이슈(#26)에서 Figma 문구가 정해지면 여기서 바꾼다. 문구를 고르는 규칙은 status-text.ts 에 있다.
+export const guardianAlertMessages = {
+  cardIdle: '아이에게 온 재난문자가 없어요',
+  cardIdleBody: '재난문자가 오면 아이 상태를 바로 알려 드려요.',
+  cardHelp: (names: string) => `${names} 도와줘요!`,
+  cardHelpBody: '도와줘요 응답이 왔어요. 아래에서 위치를 확인해 주세요.',
+  cardSafe: (names: string) => `${names} 안전해요!`,
+  cardSafeBody: '괜찮아요 응답이 왔어요.',
+  cardWaiting: '재난문자를 받았어요',
+  cardWaitingBody: (count: number) =>
+    `응답을 기다리는 아이가 ${count}명 있어요.`,
+  allChildren: '모두',
+
+  stateHelp: '도와줘요',
+  stateSafe: '괜찮아요',
+  stateWaiting: '응답 기다리는 중',
+  stateNoResponse: '응답 없음',
+  stateNoResponseReminded: (count: number) => `응답 없음, 재알림 ${count}번`,
+
+  alertReceived: (label: string) => `${label} 재난문자를 아이가 받았어요`,
+  replySafe: (name: string) => `${name}에게서 괜찮아요 응답이 왔어요.`,
+  replyHelp: (name: string) => `${name}에게서 도와줘요 응답이 왔어요.`,
+  noResponse: (name: string) => `${name}에게서 아직 응답이 없어요.`,
+  noResponseReminded: (name: string, count: number) =>
+    `${name}에게서 아직 응답이 없어요. 재알림 ${count}번째예요.`,
+  unknownTime: '받은 시각을 몰라요',
+
+  locationHeading: (name: string) => `${name} 위치`,
+  locationReceived: '위치를 받았어요',
+  locationReceivedWithAccuracy: (meters: number) =>
+    `위치를 받았어요(오차 약 ${meters}m)`,
+  locationMissing:
+    '위치를 못 받았어요. 아이에게 전화해 어디 있는지 물어봐 주세요.',
+  locationReceivedAt: (time: string) => `${time}에 받았어요`,
+
+  loading: '아이 상태를 불러오는 중이에요.',
+  error: '아이 상태를 불러오지 못했어요.',
+  offline: '인터넷에 연결되어 있지 않아 아이 상태를 불러오지 못했어요.',
+  staleError: '아이 상태를 새로 불러오지 못했어요. 마지막으로 불러온 상태예요.',
+  staleOffline: '인터넷에 연결되어 있지 않아요. 마지막으로 불러온 상태예요.',
+  retry: '아이 상태 다시 불러오기',
+
+  connecting: '실시간 연결 중이에요.',
+  reconnecting: '연결이 끊겨 다시 연결하는 중이에요.',
+  reconnectingOffline:
+    '인터넷에 연결되어 있지 않아요. 연결되면 아이 상태를 다시 받아요.',
+  stopped: '아이 상태를 실시간으로 받지 못하고 있어요.',
+} as const

@@ -10,6 +10,7 @@ import {
   setAccessToken,
 } from '@/shared/api/access-token'
 import { ApiError, ErrorCode } from '@/shared/api/api-error'
+import { reportApiError } from '@/shared/api/api-error-events'
 import { renderWithProviders } from '@/shared/test/render-with-providers'
 
 async function forbidden(): Promise<never> {
@@ -39,6 +40,7 @@ function renderAt(path: string) {
           { path: '/child', element: <h1>아이 화면</h1> },
           { path: '/query', element: <QueryPage /> },
           { path: '/mutation', element: <MutationPage /> },
+          { path: '/query-free', element: <h1>빈 화면</h1> },
         ],
       },
     ],
@@ -62,6 +64,26 @@ describe('RootLayout', () => {
     setAccessToken(token)
     renderAt('/mutation')
     await userEvent.click(screen.getByRole('button', { name: '저장' }))
+    expect(
+      await screen.findByRole('heading', { name: '아이 화면' }),
+    ).toBeInTheDocument()
+    expect(getAccessToken()).toBe(token)
+  })
+
+  it('Query 밖 요청(실시간 스트림)이 알린 FORBIDDEN 도 내 역할 화면으로 보낸다', async () => {
+    const token = childToken()
+    setAccessToken(token)
+    renderAt('/query-free')
+    await screen.findByRole('heading', { name: '빈 화면' })
+    act(() =>
+      reportApiError(
+        new ApiError({
+          kind: 'problem',
+          status: 403,
+          code: ErrorCode.FORBIDDEN,
+        }),
+      ),
+    )
     expect(
       await screen.findByRole('heading', { name: '아이 화면' }),
     ).toBeInTheDocument()

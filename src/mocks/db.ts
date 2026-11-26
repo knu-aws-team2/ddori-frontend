@@ -1,6 +1,7 @@
 import { resetMockAlerts } from '@/mocks/alerts'
+import { resetMockGuardianAlerts } from '@/mocks/guardian-alerts'
 
-// MSW 핸들러가 쓰는 메모리 속 보호자 계정과 아이, 재난 알림(alerts.ts). 테스트마다 resetMockDb 로 처음 상태로 돌린다.
+// MSW 핸들러가 쓰는 메모리 속 보호자 계정과 아이, 재난 알림(alerts.ts), 보호자 아이 상태(guardian-alerts.ts). 테스트마다 resetMockDb 로 처음 상태로 돌린다.
 // 개발 서버에서는 새로고침하면 처음 상태로 돌아간다.
 
 export type MockGuardian = {
@@ -70,6 +71,7 @@ export function resetMockDb(): void {
   nextChildId = 12
   nextLinkCode = FIRST_LINK_CODE
   resetMockAlerts()
+  resetMockGuardianAlerts()
 }
 
 export function findGuardianByLoginId(

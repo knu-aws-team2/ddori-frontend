@@ -1,5 +1,10 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { mockGuardian, mockSeedLinkCode } from '@/mocks/db'
+import {
+  ensureLiveAlert,
+  listGuardianAlertsFor,
+  runLiveTimeline,
+} from '@/mocks/guardian-alerts'
 import { server } from '@/mocks/node'
 import { scenarios } from '@/mocks/scenarios'
 import { childToken, createMockToken, guardianToken } from '@/mocks/token'
@@ -39,6 +44,9 @@ describe('MSW 인증 핸들러', () => {
     ['/api/children/me', guardianToken, 'FORBIDDEN', 403],
     ['/api/guardians/me', () => undefined, 'UNAUTHORIZED', 401],
     ['/api/regions', () => undefined, 'UNAUTHORIZED', 401],
+    ['/api/guardians/me/alerts', childToken, 'FORBIDDEN', 403],
+    ['/api/guardians/me/events', childToken, 'FORBIDDEN', 403],
+    ['/api/guardians/me/events', () => undefined, 'UNAUTHORIZED', 401],
     [
       '/api/children/me',
       () =>
@@ -131,5 +139,70 @@ describe('MSW 인증 핸들러', () => {
     })
     await expect(listed.json()).resolves.toEqual([])
     expect((await call('GET', '/api/regions')).status).toBe(401)
+  })
+})
+
+describe('MSW 보호자 아이 상태', () => {
+  it('보호자 토큰으로 최신순 알림과 아이 응답을 본다', async () => {
+    const response = await call('GET', '/api/guardians/me/alerts', {
+      token: guardianToken(1),
+    })
+    const alerts = (await response.json()) as Array<{ id: number }>
+    expect(alerts.map((alert) => alert.id)).toEqual([5, 3, 8, 2, 7])
+  })
+
+  it('empty 시나리오는 보호자 아이 상태도 비어 있다', async () => {
+    server.use(...scenarios.empty)
+    const response = await call('GET', '/api/guardians/me/alerts', {
+      token: guardianToken(1),
+    })
+    await expect(response.json()).resolves.toEqual([])
+  })
+
+  it('스트림은 text/event-stream 으로 connected 를 먼저 보낸다', async () => {
+    const controller = new AbortController()
+    const response = await fetch(
+      new URL('/api/guardians/me/events', window.location.origin),
+      {
+        headers: { Authorization: `Bearer ${guardianToken(1)}` },
+        signal: controller.signal,
+      },
+    )
+    expect(response.headers.get('Content-Type')).toBe('text/event-stream')
+    const reader = response.body!.getReader()
+    const { value } = await reader.read()
+    expect(new TextDecoder().decode(value)).toBe('event:connected\ndata:{}\n\n')
+    controller.abort()
+  })
+
+  it('guardian-live 는 3초마다 응답 없음, 괜찮아요, 도와줘요, 위치만 바뀜을 보내고 조회 값도 바꾼다', () => {
+    vi.useFakeTimers()
+    ensureLiveAlert()
+    const sent: Array<{ event: string; data: Record<string, unknown> }> = []
+    const stop = runLiveTimeline({
+      send: (event, data) =>
+        sent.push({ event, data: data as Record<string, unknown> }),
+      write: () => {},
+      close: () => {},
+    })
+    vi.advanceTimersByTime(12_000)
+    stop()
+    expect(sent.map(({ event }) => event)).toEqual([
+      'no-response',
+      'reply-changed',
+      'reply-changed',
+      'reply-changed',
+    ])
+    expect(sent.slice(1).map(({ data }) => data.statusChanged)).toEqual([
+      true,
+      true,
+      false,
+    ])
+    const [live] = listGuardianAlertsFor(1)
+    expect(live?.id).toBe(9)
+    expect(live?.children?.[0]).toMatchObject({
+      remindCount: 1,
+      reply: { status: 'HELP' },
+    })
   })
 })

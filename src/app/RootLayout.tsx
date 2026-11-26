@@ -4,6 +4,7 @@ import { Outlet, useNavigate } from 'react-router'
 import { decodeAccessToken, homePathFor } from '@/entities/session'
 import { getAccessToken, subscribeAccessToken } from '@/shared/api/access-token'
 import { ErrorCode, hasErrorCode } from '@/shared/api/api-error'
+import { subscribeApiErrors } from '@/shared/api/api-error-events'
 
 /**
  * 토큰이 바뀌면(로그인, 로그아웃, 401, 다른 탭의 변경) 서버 상태 캐시를 비운다.
@@ -24,7 +25,7 @@ function useClearCacheOnTokenChange() {
 
 /**
  * 다른 역할의 API 를 불러 FORBIDDEN 을 받으면, 토큰은 두고 내 역할 화면으로 보낸다.
- * 화면마다 처리하지 않도록 조회와 변경(mutation)의 실패를 여기서 함께 본다.
+ * 화면마다 처리하지 않도록 조회와 변경(mutation), Query 밖 요청의 실패를 여기서 함께 본다.
  */
 function useGoHomeOnForbidden() {
   const queryClient = useQueryClient()
@@ -45,9 +46,12 @@ function useGoHomeOnForbidden() {
         handle(event.action.error)
       }
     })
+    // Query 밖의 요청(보호자 실시간 스트림)이 알린 오류.
+    const stopOthers = subscribeApiErrors(handle)
     return () => {
       stopQueries()
       stopMutations()
+      stopOthers()
     }
   }, [queryClient, navigate])
 }
