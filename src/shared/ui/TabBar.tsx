@@ -1,0 +1,75 @@
+import { NavLink } from 'react-router'
+import { Icon, type IconName } from '@/shared/ui/Icon'
+
+export type TabBarRole = 'child' | 'guardian'
+
+type Tab = { label: string; to: string; icon: IconName; end?: boolean }
+
+// 탭 순서는 Figma 순서(왼쪽, 가운데 홈, 오른쪽). 경로는 CLAUDE.md 화면 표를 따른다.
+const tabs: Record<TabBarRole, Tab[]> = {
+  child: [
+    { label: '학습', to: '/child/learn', icon: 'learn' },
+    { label: '홈', to: '/child', icon: 'home', end: true },
+    { label: '대피처', to: '/child/shelter', icon: 'pin' },
+  ],
+  guardian: [
+    // Figma는 학습과 같은 책 아이콘이지만, 기록에 맞는 history 아이콘을 쓴다
+    { label: '기록', to: '/guardian/history', icon: 'history' },
+    { label: '홈', to: '/guardian', icon: 'home', end: true },
+    { label: '대피처', to: '/guardian/shelter', icon: 'pin' },
+  ],
+}
+
+const theme = {
+  child: { bar: 'bg-primary', active: 'bg-primary-strong', label: '아이 메뉴' },
+  guardian: {
+    bar: 'bg-guardian',
+    active: 'bg-guardian-strong',
+    label: '보호자 메뉴',
+  },
+} as const
+
+type TabBarProps = {
+  /** 아이(학습, 홈, 대피처, 초록) 또는 보호자(기록, 홈, 대피처, 분홍) */
+  role: TabBarRole
+}
+
+/**
+ * Figma TabBar/아이(67:543), TabBar/보호자(67:585).
+ *
+ * 화면 아래에 고정한다. fixed는 브라우저 창 기준이라서 mx-auto max-w-app 으로
+ * 데스크톱에서도 폰 프레임(390px) 폭 안에 머물게 했다(AppLayout 주석 참고).
+ * 아래 여백은 Figma대로 30px에 아이폰 홈 바 영역(safe-area)을 더한다.
+ *
+ * TabBar를 쓰는 화면은 콘텐츠가 TabBar에 가리지 않도록
+ * 아래 여백을 약 120px(TabBar 90 + 아래 30) 준다. 예: pb-30
+ */
+export function TabBar({ role }: TabBarProps) {
+  const t = theme[role]
+  return (
+    <div className="pointer-events-none fixed inset-x-0 bottom-0 mx-auto w-full max-w-app px-gutter pb-[calc(30px+env(safe-area-inset-bottom))]">
+      <nav
+        aria-label={t.label}
+        className={`pointer-events-auto mx-auto flex h-22.5 w-full max-w-83.25 items-center justify-center gap-4 rounded-card shadow-raised ${t.bar}`}
+      >
+        {tabs[role].map((tab) => (
+          <NavLink
+            key={tab.to}
+            to={tab.to}
+            end={tab.end}
+            className={({ isActive }) =>
+              [
+                'flex h-18 w-22 flex-col items-center justify-center gap-1 rounded-card text-caption text-surface',
+                'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-surface',
+                isActive ? `${t.active} font-bold` : 'font-normal',
+              ].join(' ')
+            }
+          >
+            <Icon name={tab.icon} />
+            {tab.label}
+          </NavLink>
+        ))}
+      </nav>
+    </div>
+  )
+}
