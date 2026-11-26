@@ -1,23 +1,26 @@
 import { useMutation } from '@tanstack/react-query'
+import { apiClient, callApi } from '@/shared/api/client'
+import type { components } from '@/shared/api/schema'
 
-// 도우미 Q&A(ASK-01). backend API(#38)가 아직 없어서 요청과 응답 모양은 가정한 것이다.
-// backend가 정해지면 이 파일과 src/mocks/ask.ts만 고친다.
-export type AskAnswer = {
-  answer: string
-  /** 근거가 된 행동요령 이름. 근거를 못 찾으면 빈 배열 */
-  sources: string[]
+export type QaRequest = components['schemas']['QaRequest']
+export type QaResponse = components['schemas']['QaResponse']
+export type QaSource = components['schemas']['QaSource']
+
+/**
+ * 아이 토큰으로 또또에게 질문한다(ASK-01).
+ * 질문과 답변은 서버에 저장하지 않는다. 근거가 없으면 200으로 grounded=false 와 빈 sources 를 돌려준다.
+ */
+export function askToto(question: string): Promise<QaResponse> {
+  return callApi(() =>
+    apiClient.POST('/api/children/me/qa', {
+      body: { question },
+    }),
+  )
 }
 
 export function useAskToto() {
   return useMutation({
-    mutationFn: async (question: string): Promise<AskAnswer> => {
-      const response = await fetch('/api/children/me/questions', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ question }),
-      })
-      if (!response.ok) throw new Error(`요청 실패: ${response.status}`)
-      return (await response.json()) as AskAnswer
-    },
+    mutationFn: (question: string) => askToto(question),
+    gcTime: 0,
   })
 }

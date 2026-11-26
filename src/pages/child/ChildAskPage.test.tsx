@@ -12,38 +12,165 @@ import { renderWithProviders } from '@/shared/test/render-with-providers'
 beforeEach(() => setAccessToken(childToken()))
 afterEach(() => clearAccessToken())
 
-const ASK = '/api/children/me/questions'
+const QA_URL = '/api/children/me/qa'
 
 describe('또또에게 묻기', () => {
-  it('물어보면 내 질문과 또또의 답, 근거를 보여 준다', async () => {
+  it('아이 토큰으로 질문하면 답, 출처, 인용, 공식 링크를 보여 주고 입력창을 비운다', async () => {
+    let sentAuth: string | null = null
+    let sentBody: unknown = null
+    server.use(
+      http.post(QA_URL, async ({ request }) => {
+        sentAuth = request.headers.get('Authorization')
+        sentBody = await request.json()
+        return HttpResponse.json({
+          answer:
+            '지진이나 불이 나면 엘리베이터는 타지 않아요. 계단으로 나가요.',
+          grounded: true,
+          sources: [
+            {
+              title: '지진 국민행동요령',
+              fileName: 'earthquake.md',
+              sourceUrl:
+                'https://www.safekorea.go.kr/safekorea-kor/acts/nacts/action-guide.do?category=earthQuake&menuSn=4',
+              quotes: [
+                '건물 밖으로 나갈 때에는 계단을 이용하여 신속하게 이동합니다. (엘리베이터 사용 금지)',
+              ],
+            },
+            {
+              title: '화재 국민행동요령',
+              fileName: 'fire.md',
+              sourceUrl:
+                'https://www.safekorea.go.kr/safekorea-kor/acts/nacts/action-guide.do?category=fires&menuSn=4',
+              quotes: [
+                '대피할 때는 엘리베이터를 절대 이용하지 않고 계단을 통하여 지상으로 안전하게 대피합니다.',
+              ],
+            },
+          ],
+        })
+      }),
+    )
+
     const user = userEvent.setup()
     renderWithProviders(routes, { initialEntries: ['/child/learn/ask'] })
 
+    const input = screen.getByRole('textbox', { name: '또또에게 물어볼 말' })
     const send = screen.getByRole('button', { name: '물어보기' })
     expect(send).toBeDisabled()
-    await user.type(
-      screen.getByRole('textbox', { name: '또또에게 물어볼 말' }),
-      '엘리베이터 타도 돼?',
-    )
+
+    await user.type(input, '엘리베이터 타도 돼?')
     await user.click(send)
 
     expect(screen.getByText('엘리베이터 타도 돼?')).toBeInTheDocument()
     expect(
       await screen.findByText(
         '지진이나 불이 나면 엘리베이터는 타지 않아요. 계단으로 나가요.',
-        {},
-        { timeout: 3000 },
       ),
     ).toBeInTheDocument()
+    expect(sentAuth).toMatch(/^Bearer /)
+    expect(sentBody).toEqual({ question: '엘리베이터 타도 돼?' })
+    expect(input).toHaveValue('')
+
     expect(
-      screen.getByText('근거: 국민행동요령 지진, 국민행동요령 화재'),
+      screen.getByText('근거: 지진 국민행동요령, 화재 국민행동요령'),
+    ).toBeInTheDocument()
+
+    await user.click(screen.getByText('근거 자세히 보기'))
+
+    const earthquakeLink = screen.getByRole('link', {
+      name: '지진 국민행동요령',
+    })
+    expect(earthquakeLink).toHaveAttribute(
+      'href',
+      'https://www.safekorea.go.kr/safekorea-kor/acts/nacts/action-guide.do?category=earthQuake&menuSn=4',
+    )
+    expect(earthquakeLink).toHaveAttribute('target', '_blank')
+    expect(earthquakeLink).toHaveAttribute('rel', 'noopener noreferrer')
+    expect(
+      screen.getByText(
+        '“건물 밖으로 나갈 때에는 계단을 이용하여 신속하게 이동합니다. (엘리베이터 사용 금지)”',
+      ),
     ).toBeInTheDocument()
   })
 
-  it('답을 못 받으면 다시 물어보라고 알려 준다', async () => {
+  it('근거가 없으면 고정 안내와 근거 없음을 보여 준다', async () => {
+    const user = userEvent.setup()
+    renderWithProviders(routes, { initialEntries: ['/child/learn/ask'] })
+
+    await user.type(
+      screen.getByRole('textbox', { name: '또또에게 물어볼 말' }),
+      '오늘 점심 뭐야?',
+    )
+    await user.click(screen.getByRole('button', { name: '물어보기' }))
+
+    expect(
+      await screen.findByText(
+        '잘 모르겠어요. 확실하지 않은 내용은 가까운 어른에게 물어봐요.',
+      ),
+    ).toBeInTheDocument()
+    expect(screen.getByText('근거: 없음')).toBeInTheDocument()
+    expect(screen.queryByText('근거 자세히 보기')).not.toBeInTheDocument()
+  })
+
+  it('출처 주소가 http 나 https 가 아니면 링크로 만들지 않는다', async () => {
     server.use(
-      http.post(ASK, () =>
-        HttpResponse.json({ code: 'INTERNAL_ERROR' }, { status: 500 }),
+      http.post(QA_URL, () =>
+        HttpResponse.json({
+          answer: '계단으로 나가요.',
+          grounded: true,
+          sources: [
+            {
+              title: '지진 국민행동요령',
+              fileName: 'earthquake.md',
+              sourceUrl: 'javascript:alert(1)',
+              quotes: ['계단을 이용합니다.'],
+            },
+          ],
+        }),
+      ),
+    )
+
+    const user = userEvent.setup()
+    renderWithProviders(routes, { initialEntries: ['/child/learn/ask'] })
+
+    await user.type(
+      screen.getByRole('textbox', { name: '또또에게 물어볼 말' }),
+      '계단 써?',
+    )
+    await user.click(screen.getByRole('button', { name: '물어보기' }))
+
+    expect(await screen.findByText('계단으로 나가요.')).toBeInTheDocument()
+    await user.click(screen.getByText('근거 자세히 보기'))
+    expect(
+      screen.queryByRole('link', { name: '지진 국민행동요령' }),
+    ).not.toBeInTheDocument()
+    expect(screen.getByText('“계단을 이용합니다.”')).toBeInTheDocument()
+  })
+
+  it('답을 못 받으면 다시 물어보라고 알려 주고 입력을 남긴다', async () => {
+    server.use(
+      http.post(QA_URL, () =>
+        HttpResponse.json({ code: 'QA_ANSWER_FAILED' }, { status: 502 }),
+      ),
+    )
+    const user = userEvent.setup()
+    renderWithProviders(routes, { initialEntries: ['/child/learn/ask'] })
+
+    const input = screen.getByRole('textbox', { name: '또또에게 물어볼 말' })
+    await user.type(input, '불 나면 어떡해?')
+    await user.click(screen.getByRole('button', { name: '물어보기' }))
+
+    expect(
+      await screen.findByText(
+        '지금은 대답하기 어려워요. 조금 뒤에 다시 물어봐요.',
+      ),
+    ).toBeInTheDocument()
+    expect(input).toHaveValue('불 나면 어떡해?')
+  })
+
+  it('서비스를 쓸 수 없으면 쉬고 있다고 알려 준다', async () => {
+    server.use(
+      http.post(QA_URL, () =>
+        HttpResponse.json({ code: 'QA_UNAVAILABLE' }, { status: 503 }),
       ),
     )
     const user = userEvent.setup()
@@ -57,8 +184,54 @@ describe('또또에게 묻기', () => {
 
     expect(
       await screen.findByText(
-        '지금은 대답하기 어려워요. 조금 뒤에 다시 물어봐요.',
+        '지금은 또또가 쉬고 있어요. 조금 뒤에 다시 물어봐요.',
       ),
+    ).toBeInTheDocument()
+  })
+
+  it('인터넷이 끊기면 연결을 확인하라고 알려 준다', async () => {
+    server.use(http.post(QA_URL, () => HttpResponse.error()))
+    const user = userEvent.setup()
+    renderWithProviders(routes, { initialEntries: ['/child/learn/ask'] })
+
+    await user.type(
+      screen.getByRole('textbox', { name: '또또에게 물어볼 말' }),
+      '불 나면 어떡해?',
+    )
+    await user.click(screen.getByRole('button', { name: '물어보기' }))
+
+    expect(
+      await screen.findByText(
+        '인터넷이 끊겼어요. 인터넷을 확인하고 다시 물어봐요.',
+      ),
+    ).toBeInTheDocument()
+  })
+
+  it('입력 검증 오류면 서버의 필드 메시지를 보여 준다', async () => {
+    server.use(
+      http.post(QA_URL, () =>
+        HttpResponse.json(
+          {
+            code: 'INVALID_INPUT',
+            errors: [
+              { field: 'question', message: '질문은 200자 이하여야 해요.' },
+            ],
+          },
+          { status: 400 },
+        ),
+      ),
+    )
+    const user = userEvent.setup()
+    renderWithProviders(routes, { initialEntries: ['/child/learn/ask'] })
+
+    await user.type(
+      screen.getByRole('textbox', { name: '또또에게 물어볼 말' }),
+      '긴 질문',
+    )
+    await user.click(screen.getByRole('button', { name: '물어보기' }))
+
+    expect(
+      await screen.findByText('질문은 200자 이하여야 해요.'),
     ).toBeInTheDocument()
   })
 })
