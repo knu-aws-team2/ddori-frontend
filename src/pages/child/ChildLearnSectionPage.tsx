@@ -1,12 +1,13 @@
 import { Link, useParams } from 'react-router'
-import { useChildBadges, useTrainingSections } from '@/features/training/api'
+import type { LessonSummary, TrainingSection } from '@/entities/training/api'
+import { useChildBadges } from '@/entities/badge/api'
+import { useTrainingSections } from '@/features/training/api'
 import { getSectionMeta } from '@/features/training/section-meta'
 import {
   badgeOfSection,
   sectionProgress,
   type SectionProgress,
 } from '@/features/training/section-progress'
-import type { LessonSummary, TrainingSection } from '@/features/training/types'
 import { BadgeArt } from '@/features/training/ui/BadgeArt'
 import { LoadError } from '@/features/training/ui/LoadError'
 import { LockedCard } from '@/features/training/ui/LockedCard'
@@ -42,7 +43,8 @@ function BadgeBanner({
   section: TrainingSection
   progress: SectionProgress
 }) {
-  const name = getSectionMeta(section.code, section.title).badge.name
+  const code = section.code ?? ''
+  const name = getSectionMeta(code, section.title).badge.name
   const left = progress.required - progress.stamps
   return (
     <section
@@ -50,7 +52,7 @@ function BadgeBanner({
         progress.earned ? 'bg-accent-soft' : 'bg-surface-muted'
       }`}
     >
-      <BadgeArt code={section.code} earned={progress.earned} size={64} />
+      <BadgeArt code={code} earned={progress.earned} size={64} />
       <div className="min-w-0">
         <h2 className="font-display text-title-sm leading-snug text-balance text-ink">
           {progress.earned
@@ -207,19 +209,20 @@ function SectionDetail({ code }: { code: string | undefined }) {
   }
 
   const progress = sectionProgress(section, badgeOfSection(badges, section))
-  const lessons = [...section.lessons].sort((a, b) => a.step - b.step)
+  const lessons = [...(section.lessons ?? [])].sort(
+    (a, b) => (a.step ?? 0) - (b.step ?? 0),
+  )
+  const completedCount = section.completedLessonCount ?? 0
 
   return (
     <>
-      <TopBar title={section.title} />
+      <TopBar title={section.title ?? '훈련'} />
       <BadgeBanner section={section} progress={progress} />
 
       <div className="flex items-baseline justify-between px-2 pt-5 pb-1">
         <h2 className="font-display text-section text-ink">레슨</h2>
-        {section.completedLessonCount > 0 ? (
-          <p className="text-meta text-ink-muted">
-            {section.completedLessonCount}개 했어요
-          </p>
+        {completedCount > 0 ? (
+          <p className="text-meta text-ink-muted">{completedCount}개 했어요</p>
         ) : null}
       </div>
       <ol aria-label="레슨 목록" className="flex flex-col gap-2">

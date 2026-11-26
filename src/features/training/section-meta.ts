@@ -1,9 +1,7 @@
-import type { KnownSectionCode } from '@/features/training/types'
+import { badgeImageByCode } from '@/entities/badge/images'
 import type { IconName } from '@/shared/ui/Icon'
-import fireSafety from '@/shared/assets/badges/fire-safety.png'
-import strongTurtle from '@/shared/assets/badges/strong-turtle.png'
-import umbrellaGuard from '@/shared/assets/badges/umbrella-guard.png'
-import readySprout from '@/shared/assets/badges/ready-sprout.png'
+
+export type KnownSectionCode = 'EARTHQUAKE' | 'WATER' | 'FIRE' | 'HEAT'
 
 export type SectionMeta = {
   icon: IconName
@@ -15,13 +13,25 @@ export type SectionMeta = {
 export const sectionMeta: Record<KnownSectionCode, SectionMeta> = {
   EARTHQUAKE: {
     icon: 'earthquake',
-    badge: { name: '튼튼 거북이', image: strongTurtle },
+    badge: {
+      name: '튼튼 거북이',
+      image: badgeImageByCode.EARTHQUAKE_MASTER ?? null,
+    },
   },
   WATER: {
     icon: 'heavy-rain',
-    badge: { name: '우산 지킴이', image: umbrellaGuard },
+    badge: {
+      name: '우산 지킴이',
+      image: badgeImageByCode.WATER_MASTER ?? null,
+    },
   },
-  FIRE: { icon: 'fire', badge: { name: '불조심 소방관', image: fireSafety } },
+  FIRE: {
+    icon: 'fire',
+    badge: {
+      name: '불조심 소방관',
+      image: badgeImageByCode.FIRE_MASTER ?? null,
+    },
+  },
   HEAT: { icon: 'sun', badge: { name: '더위 지킴이', image: null } },
 }
 
@@ -44,11 +54,3 @@ export function getSectionMeta(
 
 /** 섹션 배지를 받는 레슨 수(backend 기준) */
 export const SECTION_BADGE_LESSONS = 3
-
-/** 완료 API의 newBadge.code에 맞는 그림 */
-export const badgeImageByCode: Record<string, string | undefined> = {
-  FIRST_TRAINING: readySprout,
-  EARTHQUAKE_MASTER: strongTurtle,
-  WATER_MASTER: umbrellaGuard,
-  FIRE_MASTER: fireSafety,
-}

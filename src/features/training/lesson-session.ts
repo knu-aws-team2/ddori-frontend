@@ -1,4 +1,4 @@
-import type { Question } from '@/features/training/types'
+import type { Question } from '@/entities/training/api'
 
 /**
  * 레슨 한 번을 푸는 동안의 상태. 채점과 다시 풀기는 프론트엔드가 한다(TRAIN-02).
@@ -19,7 +19,9 @@ export type SessionAction =
   { type: 'answer'; picked: string[] } | { type: 'next' }
 
 export function startSession(questions: Question[]): LessonSession {
-  const queue = [...questions].sort((a, b) => a.questionOrder - b.questionOrder)
+  const queue = [...questions].sort(
+    (a, b) => (a.questionOrder ?? 0) - (b.questionOrder ?? 0),
+  )
   return {
     queue,
     index: 0,
@@ -31,9 +33,10 @@ export function startSession(questions: Question[]): LessonSession {
 }
 
 export function isCorrect(question: Question, picked: string[]): boolean {
+  const answer = question.answer ?? []
   return (
-    picked.length === question.answer.length &&
-    picked.every((value, i) => value === question.answer[i])
+    picked.length === answer.length &&
+    picked.every((value, i) => value === answer[i])
   )
 }
 
@@ -61,15 +64,17 @@ export function sessionReducer(
     if (session.picked) return session
     const correct = isCorrect(question, action.picked)
     const firstTry = session.index < session.total
+    const questionId = question.id
     return {
       ...session,
       picked: action.picked,
-      correctIds: correct
-        ? [...session.correctIds, question.id]
-        : session.correctIds,
+      correctIds:
+        correct && questionId !== undefined
+          ? [...session.correctIds, questionId]
+          : session.correctIds,
       firstWrongIds:
-        !correct && firstTry
-          ? [...session.firstWrongIds, question.id]
+        !correct && firstTry && questionId !== undefined
+          ? [...session.firstWrongIds, questionId]
           : session.firstWrongIds,
       queue: correct ? session.queue : [...session.queue, question],
     }

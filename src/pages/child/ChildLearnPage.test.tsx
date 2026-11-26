@@ -84,8 +84,11 @@ function mockNewLessonState() {
 }
 
 describe('학습 탭 (배지 모으기판)', () => {
-  it('재난마다 배지 카드와 다음 레슨 버튼을 보여 준다', async () => {
+  it('재난마다 배지 카드와 다음 레슨 버튼을 보여 주고, 헤더에 내 이름과 레벨을 표시한다', async () => {
     renderWithProviders(routes, { initialEntries: ['/child/learn'] })
+
+    expect(await screen.findByText('김아이')).toBeInTheDocument()
+    expect(screen.getByText('LV.1 새싹 대원')).toBeInTheDocument()
 
     const board = await screen.findByRole('list', { name: '재난별 훈련' })
     expect(within(board).getAllByRole('listitem')).toHaveLength(4)

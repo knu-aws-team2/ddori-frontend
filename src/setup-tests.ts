@@ -3,6 +3,7 @@ import { cleanup } from '@testing-library/react'
 import { afterAll, afterEach, beforeAll, vi } from 'vitest'
 import { resetMockDb } from '@/mocks/db'
 import { server } from '@/mocks/node'
+import { resetTrainingMock } from '@/mocks/training'
 import { clearTestQueryClients } from '@/shared/test/render-with-providers'
 
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
@@ -14,6 +15,7 @@ afterEach(() => {
   clearTestQueryClients()
   server.resetHandlers()
   resetMockDb()
+  resetTrainingMock()
   localStorage.clear()
   vi.restoreAllMocks()
 })

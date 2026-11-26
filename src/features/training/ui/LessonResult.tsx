@@ -1,6 +1,6 @@
 import { Link } from 'react-router'
-import { badgeImageByCode } from '@/features/training/section-meta'
-import type { LessonCompletion } from '@/features/training/types'
+import { badgeImageByCode } from '@/entities/badge/images'
+import type { LessonCompletion } from '@/entities/training/api'
 import totoCheer from '@/shared/assets/characters/toto-cheer.png'
 import { Button } from '@/shared/ui/Button'
 import { Icon } from '@/shared/ui/Icon'
@@ -26,7 +26,7 @@ export function LessonResult({
   backTo,
 }: LessonResultProps) {
   const badge = result.newBadge
-  const badgeImage = badge ? badgeImageByCode[badge.code] : undefined
+  const badgeImage = badge?.code ? badgeImageByCode[badge.code] : undefined
 
   return (
     <section

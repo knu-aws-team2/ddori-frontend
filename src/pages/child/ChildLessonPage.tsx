@@ -1,5 +1,6 @@
 import { useEffect, useReducer, useRef, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router'
+import type { LessonDetail } from '@/entities/training/api'
 import { useCompleteLesson, useLesson } from '@/features/training/api'
 import {
   currentQuestion,
@@ -9,7 +10,6 @@ import {
   sessionReducer,
   startSession,
 } from '@/features/training/lesson-session'
-import type { LessonDetail } from '@/features/training/types'
 import { AnswerFeedback } from '@/features/training/ui/AnswerFeedback'
 import {
   LessonResult,
@@ -62,16 +62,26 @@ function TopBar({
   )
 }
 
-function LessonPlay({ lesson }: { lesson: LessonDetail }) {
+// lessonId 는 주소의 레슨 번호다. 응답의 lesson.id 는 명세 타입상 비어 있을 수 있어서 완료 요청에 쓰지 않는다.
+function LessonPlay({
+  lessonId,
+  lesson,
+}: {
+  lessonId: number
+  lesson: LessonDetail
+}) {
   const [session, dispatch] = useReducer(
     sessionReducer,
-    lesson.questions,
+    lesson.questions ?? [],
     startSession,
   )
-  const complete = useCompleteLesson(lesson.id)
+  const complete = useCompleteLesson(lessonId)
   const sent = useRef(false)
-  const backTo = `/child/learn/sections/${lesson.sectionCode}`
+  const backTo = lesson.sectionCode
+    ? `/child/learn/sections/${lesson.sectionCode}`
+    : '/child/learn'
   const finished = isFinished(session)
+  const title = lesson.title ?? ''
 
   useEffect(() => {
     if (finished && !sent.current) {
@@ -84,7 +94,7 @@ function LessonPlay({ lesson }: { lesson: LessonDetail }) {
     if (complete.data) {
       return (
         <LessonResult
-          title={lesson.title}
+          title={title}
           result={complete.data}
           wrongCount={session.firstWrongIds.length}
           backTo={backTo}
@@ -106,7 +116,7 @@ function LessonPlay({ lesson }: { lesson: LessonDetail }) {
   return (
     <>
       <h1 className="sr-only">
-        {lesson.step}번째 레슨 {lesson.title}
+        {lesson.step ?? 1}번째 레슨 {title}
       </h1>
       <TopBar
         backTo={backTo}
@@ -127,7 +137,7 @@ function LessonPlay({ lesson }: { lesson: LessonDetail }) {
         <AnswerFeedback
           key={session.index}
           correct={correct}
-          explanation={question.explanation}
+          explanation={question.explanation ?? ''}
           willRetry={!correct}
           onNext={() => dispatch({ type: 'next' })}
         />
@@ -198,13 +208,13 @@ function LessonContent({ id }: { id: number }) {
     )
   }
 
-  if (data.questions.length === 0) {
+  if ((data.questions ?? []).length === 0) {
     return (
       <Message title="아직 문제가 없어요" body="이 레슨 문제는 곧 생겨요." />
     )
   }
 
-  return <LessonPlay key={data.id} lesson={data} />
+  return <LessonPlay key={id} lessonId={id} lesson={data} />
 }
 
 /** 레슨 풀이(/child/learn/lessons/:lessonId). 탭바 없이 문제에만 집중한다. */

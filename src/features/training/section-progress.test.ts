@@ -1,10 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import type { ChildBadge } from '@/entities/badge/api'
+import type { LessonStatus, TrainingSection } from '@/entities/training/api'
 import { sectionProgress } from '@/features/training/section-progress'
-import type {
-  ChildBadge,
-  LessonStatus,
-  TrainingSection,
-} from '@/features/training/types'
 
 function section(
   statuses: LessonStatus[],

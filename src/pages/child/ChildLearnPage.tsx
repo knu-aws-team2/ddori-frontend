@@ -1,5 +1,7 @@
 import { Link } from 'react-router'
-import { useChildBadges, useTrainingSections } from '@/features/training/api'
+import { useChildMe } from '@/entities/child/api'
+import { useChildBadges } from '@/entities/badge/api'
+import { useTrainingSections } from '@/features/training/api'
 import {
   badgeOfSection,
   sectionProgress,
@@ -13,8 +15,8 @@ import { Bubble } from '@/shared/ui/Bubble'
 import { Header } from '@/shared/ui/Header'
 import { Icon } from '@/shared/ui/Icon'
 
-// 이름과 레벨은 GET /api/children/me(PR #48)가 들어오면 그 값으로 바꾼다.
-const DEMO_CHILD = { name: '김민우', badge: 'LV.1 새싹 대원' }
+// 내 정보를 받기 전에는 다른 이름이 잠깐 보이지 않게 빈칸을 둔다. 빈 문자열이면 줄 높이가 사라져 nbsp 를 쓴다.
+const BLANK = '\u00A0'
 
 function AskLink() {
   return (
@@ -81,7 +83,9 @@ function SectionBoard() {
     )
   }
 
-  const sections = [...data].sort((a, b) => a.displayOrder - b.displayOrder)
+  const sections = [...data].sort(
+    (a, b) => (a.displayOrder ?? 0) - (b.displayOrder ?? 0),
+  )
 
   return (
     <>
@@ -89,7 +93,7 @@ function SectionBoard() {
       <ul aria-label="재난별 훈련" className="mt-3 grid grid-cols-2 gap-3">
         {sections.map((section) => (
           <SectionCard
-            key={section.code}
+            key={section.code ?? section.id}
             section={section}
             progress={sectionProgress(section, badgeOfSection(badges, section))}
           />
@@ -102,10 +106,16 @@ function SectionBoard() {
 /** K-05~K-07 학습(/child/learn). 재난별 배지 모으기판. 카드를 누르면 재난 상세로 간다. */
 export function ChildLearnPage() {
   const locked = useLearningLock()
+  const { data: me } = useChildMe()
+  const name = me?.name ?? BLANK
+  const badge =
+    me?.level !== undefined && me?.levelTitle
+      ? `LV.${me.level} ${me.levelTitle}`
+      : BLANK
 
   return (
     <main className="pt-7.5 pb-4">
-      <Header role="child" name={DEMO_CHILD.name} badge={DEMO_CHILD.badge}>
+      <Header role="child" name={name} badge={badge}>
         <AskLink />
       </Header>
       <h1 className="sr-only">학습</h1>
