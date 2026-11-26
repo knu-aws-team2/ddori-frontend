@@ -99,6 +99,10 @@ describe('GuardianHomePage', () => {
     expect(await screen.findByText('김보호')).toBeVisible()
     expect(await screen.findByText('김아이 보호자')).toBeVisible()
     expect(screen.getByRole('button', { name: '알림' })).toBeVisible()
+    expect(screen.getByRole('link', { name: '설정' })).toHaveAttribute(
+      'href',
+      '/guardian/settings',
+    )
   })
 
   it('알림이 없으면 대기(P-01) 리리 인사를 보여 주고 기록은 두지 않는다', async () => {

@@ -66,7 +66,7 @@ describe('화면 경로', () => {
   describe('보호자로 로그인했을 때', () => {
     it.each([
       ['/guardian', '보호자 화면'],
-      ['/guardian/history', '기록'],
+      ['/guardian/history', '알림, 응답 기록'],
       ['/guardian/shelter', '대피처'],
       ['/guardian/settings', '설정'],
       ['/signup/done', '가입 완료'],

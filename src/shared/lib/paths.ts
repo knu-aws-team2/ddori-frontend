@@ -6,5 +6,6 @@ export const paths = {
   signup: '/signup',
   signupDone: '/signup/done',
   guardianHome: '/guardian',
+  guardianSettings: '/guardian/settings',
   childHome: '/child',
 } as const

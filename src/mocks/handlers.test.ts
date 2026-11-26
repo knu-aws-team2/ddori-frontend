@@ -151,6 +151,26 @@ describe('MSW 인증 핸들러', () => {
     await expect(listed.json()).resolves.toEqual([])
     expect((await call('GET', '/api/regions')).status).toBe(401)
   })
+
+  it('내 아이 목록은 등록한 순서이고 연결 코드를 담지 않는다', async () => {
+    const response = await call('GET', '/api/guardians/me/children', {
+      token: guardianToken(1),
+    })
+    await expect(response.json()).resolves.toEqual([
+      { id: 10, name: '김아이', regionName: '대구광역시 북구' },
+      { id: 11, name: '김둘째', regionName: null },
+    ])
+    const forbidden = await call('GET', '/api/guardians/me/children', {
+      token: childToken(10),
+    })
+    expect(forbidden.status).toBe(403)
+    expect((await call('GET', '/api/guardians/me/children')).status).toBe(401)
+    server.use(...scenarios.empty)
+    const empty = await call('GET', '/api/guardians/me/children', {
+      token: guardianToken(1),
+    })
+    await expect(empty.json()).resolves.toEqual([])
+  })
 })
 
 describe('MSW 보호자 아이 상태', () => {

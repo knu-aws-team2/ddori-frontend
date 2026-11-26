@@ -55,4 +55,16 @@ export const guardianAlertMessages = {
   childrenHeading: '아이별 상태',
   guardianBadge: (childName: string) => `${childName} 보호자`,
   guardianFallback: '보호자',
+
+  // 기록(P-05, Figma 54:787, 54:851). 시안의 제목은 중간점을 쓰지 않는 규칙이라 쉼표로 바꾼다.
+  historyHeading: '알림, 응답 기록',
+  historyEmpty: '기록이 없어요',
+  historyLoading: '기록을 불러오는 중이에요.',
+  historyError: '기록을 불러오지 못했어요.',
+  historyOffline: '인터넷에 연결되어 있지 않아 기록을 불러오지 못했어요.',
+  historyStaleError:
+    '기록을 새로 불러오지 못했어요. 마지막으로 불러온 기록이에요.',
+  historyStaleOffline:
+    '인터넷에 연결되어 있지 않아요. 마지막으로 불러온 기록이에요.',
+  historyRetry: '기록 다시 불러오기',
 } as const
