@@ -145,7 +145,7 @@ function countRequests(path: string) {
   return counter
 }
 
-/** 가장 최근 알림이 되게 넣는 변환이 끝난(DONE) 호우 알림. 행동 카드는 mocks/alerts.ts 기준 없음. */
+/** 가장 최근 알림이 되게 넣는 변환이 끝난(DONE) 호우 알림. 행동 카드는 mocks/alerts.ts 기준 호우 묶음 9장. */
 function rainAlert(overrides: Partial<MockAlert> = {}): MockAlert {
   return {
     id: 9,

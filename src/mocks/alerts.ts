@@ -48,17 +48,55 @@ function defaultMessage(disasterType: string): string {
     : FALLBACK_MESSAGE
 }
 
-// backend 처럼 재난 종류로 행동 카드를 고른다. 문장은 backend data/action-cards/cards.md 그대로다.
-// 화면 확인용으로 지진만 채운다. 나머지 종류는 카드가 없는 경우(빈 배열)를 보여 준다.
+// backend 처럼 재난 종류로 행동 카드 묶음을 고른다. 문장은 backend 의 R__seed_action_cards.sql(sentence) 그대로다.
+// 종류별 묶음: 지진은 EARTHQUAKE, 호우, 홍수, 태풍, 산사태는 WATER, 화재는 FIRE, 폭염은 HEAT. 그 밖의 종류는 카드가 없다(빈 배열).
+const EARTHQUAKE_CARDS: readonly string[] = [
+  '흔들리면 책상 밑으로 들어가 책상 다리를 꼭 잡아요.',
+  '흔들림이 멈추면 문을 열어요.',
+  '엘리베이터 말고 계단으로 나가요.',
+  '밖에 나오면 가방이나 손으로 머리를 감싸요.',
+  '운동장이나 공원처럼 넓은 곳으로 가요.',
+  '안내 방송을 잘 듣고 따라 해요.',
+]
+const WATER_CARDS: readonly string[] = [
+  '건물 안에 있어요.',
+  '근처에 어른이 있으면 곁에 붙어 있어요.',
+  '창문에서 떨어져 있어요.',
+  '물가에서 멀리 떨어져요.',
+  '물에 잠긴 길이나 다리는 건너지 않아요.',
+  '산에 있으면 바로 산에서 먼 곳으로 가요.',
+  '젖은 손으로 콘센트 같은 전기 물건은 절대 만지지 않아요.',
+  '건물 안에 물이 조금이라도 차오르면 바로 높은 곳으로 가요.',
+  '물이 갑자기 불어나면 높은 곳으로 빨리 가요.',
+]
+const FIRE_CARDS: readonly string[] = [
+  '연기가 안 들어오면 창문을 닫고 기다려요.',
+  '안내 방송을 잘 듣고 따라 해요.',
+  '불이 보이면 "불이야!" 하고 크게 외쳐요.',
+  '손등으로 문 손잡이를 만져 보고, 뜨거우면 문을 열지 않아요.',
+  '문이 뜨거워 나갈 수 없으면 창문에서 "도와주세요!" 하고 외쳐요.',
+  '불이 보이거나 연기가 들어오면 엘리베이터 말고 계단으로 나가요.',
+  '몸을 낮게 숙이고 나가요.',
+  '밖으로 나온 다음에 119에 전화해요.',
+]
+const HEAT_CARDS: readonly string[] = [
+  '되도록 밖에서 놀지 않아요.',
+  '물을 많이 마셔요.',
+  '커피나 콜라 같은 음료는 마시지 않아요.',
+  '밖에 나갈 때는 햇빛을 가리는 모자를 써요.',
+  '물병도 꼭 챙겨요.',
+  '가벼운 옷을 입어요.',
+  '어지럽거나 머리가 아프거나 속이 안 좋으면 시원한 곳에서 쉬어요.',
+  '시원한 물을 천천히 마셔요.',
+]
 const ACTION_CARDS: Readonly<Record<string, readonly string[]>> = {
-  지진: [
-    '흔들리면 책상 밑으로 들어가 책상 다리를 꼭 잡아요.',
-    '흔들림이 멈추면 문을 열어요.',
-    '엘리베이터 말고 계단으로 나가요.',
-    '밖에 나오면 가방이나 손으로 머리를 감싸요.',
-    '운동장이나 공원처럼 넓은 곳으로 가요.',
-    '안내 방송을 잘 듣고 따라 해요.',
-  ],
+  지진: EARTHQUAKE_CARDS,
+  호우: WATER_CARDS,
+  홍수: WATER_CARDS,
+  태풍: WATER_CARDS,
+  산사태: WATER_CARDS,
+  화재: FIRE_CARDS,
+  폭염: HEAT_CARDS,
 }
 
 function actionCardsFor(disasterType: string): ActionCardResponse[] {
@@ -188,29 +226,17 @@ export function resetMockAlerts(): void {
   replies = new Map()
 }
 
-/** alert-failed 시나리오에서 더하는 알림 id. */
-const LATEST_FAILED_ALERT_ID = 8
-
 /**
- * alert-failed 시나리오. 가장 최근 알림이 변환에 실패해(FAILED) 기본 문장만 있고 단어 풀이가 없는 알림이 되게 한다.
- * 여러 번 불러도 한 번만 더한다.
+ * 시나리오에서 "가장 최근 알림"을 더한다. 같은 id 가 이미 있으면(여러 번 불러도) 한 번만 더한다.
+ * 수신 지역은 김아이와 같은 대구광역시 북구, 받은 시각은 지금이다.
  */
-export function ensureLatestFailedAlert(): void {
-  if (alerts.some((alert) => alert.id === LATEST_FAILED_ALERT_ID)) return
+export function ensureLatestAlert(
+  alert: Omit<MockAlert, 'regionName' | 'issuedAt'>,
+): void {
+  if (alerts.some((item) => item.id === alert.id)) return
   alerts = [
     ...alerts,
-    {
-      id: LATEST_FAILED_ALERT_ID,
-      regionName: '대구광역시 북구',
-      disasterType: '호우',
-      emergencyStep: '긴급재난',
-      issuedAt: Date.now(),
-      originalMessage:
-        '[대구광역시] 북구 일대 시간당 50mm 이상 강한 비. 하천변, 지하차도 이용을 자제하세요.',
-      conversionStatus: 'FAILED',
-      converted: { easyMessage: '', terms: [] },
-      pendingReadsLeft: null,
-    },
+    { ...alert, regionName: '대구광역시 북구', issuedAt: Date.now() },
   ]
 }
 

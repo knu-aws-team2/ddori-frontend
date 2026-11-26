@@ -96,7 +96,11 @@ TypeScript는 typescript-eslint가 7을 아직 지원하지 않아 6.x에 맞춘
 | `default`         | 기본 목데이터. 인증, 아이 등록, 연결 코드, 내 정보, 지역 목록, 아이 재난 알림 목록과 상세, 아이 응답 API를 backend 규칙대로 흉내 낸다.        |
 | `loading`         | 모든 `/api` 요청이 끝나지 않는다.                                                                                                             |
 | `empty`           | 목록 API가 빈 목록을 돌려준다. 지역 목록(`/api/regions`)과 아이 알림 목록(`/api/children/me/alerts`)이 빈 배열이라 `/child`는 평상시(K-01)다. |
-| `alert-failed`    | 아이의 가장 최근 알림이 쉬운 말 변환에 실패한(`FAILED`) 알림이다. 기본 문장만 있고 단어 풀이와 행동 카드가 없다.                              |
+| `alert-failed`    | 아이의 가장 최근 알림이 쉬운 말 변환에 실패한(`FAILED`) 알림이다. 기본 문장만 있고 단어 풀이가 없다. 행동 카드는 `FAILED`여도 backend처럼 호우 묶음 9장이 있다.                              |
+| `alert-water`     | 아이의 가장 최근 알림이 변환이 끝난(`DONE`) 호우 알림이다. 행동 카드 9장(WATER 묶음, 호우, 홍수, 태풍, 산사태 공통)이 있다.                  |
+| `alert-fire`      | 아이의 가장 최근 알림이 `DONE` 화재 알림이다. 행동 카드 8장(FIRE 묶음)이 있다.                                                                 |
+| `alert-heat`      | 아이의 가장 최근 알림이 `DONE` 폭염 알림이다. 행동 카드 8장(HEAT 묶음)이 있다.                                                                 |
+| `alert-no-cards`  | 아이의 가장 최근 알림이 `DONE` 미세먼지 알림이다. 묶음이 없는 종류라 행동 카드가 0장이다.                                                      |
 | `reply-not-found` | 아이 응답(`PUT .../reply`)이 `404`(`ALERT_NOT_FOUND`)다. 목록과 상세는 `default`와 같다.                                                      |
 | `error`           | 모든 `/api` 요청이 `500`(`INTERNAL_ERROR`)이다.                                                                                               |
 | `offline`         | 모든 `/api` 요청이 네트워크 오류다.                                                                                                           |
@@ -105,7 +109,7 @@ TypeScript는 typescript-eslint가 7을 아직 지원하지 않아 6.x에 맞춘
 
 - 시나리오는 `src/mocks/scenarios.ts`, 기본 핸들러는 `src/mocks/handlers.ts`에 둔다. 시나리오를 더하면 이 표도 고친다.
 - 목데이터는 `src/mocks/db.ts`의 메모리에 있고 새로고침하면 처음으로 돌아간다. 보호자 로그인은 가짜 계정 `guardian1`(비밀번호는 `db.ts`의 `mockGuardian`), 아이 로그인은 처음부터 발급해 둔 연결 코드 `024680`(10분, 한 번)으로 해 본다. 새로 가입하거나 아이를 등록해도 된다.
-- 아이 재난 알림 목데이터는 `src/mocks/alerts.ts`에 있다. 김아이(`대구광역시 북구`)의 가장 최근 알림은 5번 지진 알림으로, 상세를 두 번 읽으면 변환 중(`PENDING`)에서 `DONE`이 되고 행동 카드 6장이 있다. 그 밖에 `DONE`(3번 호우), `FAILED`(2번 폭염), 단어 풀이 없는 `DONE`(7번 미세먼지), 받지 않는 다른 지역 알림(1번)과 7일 지난 알림(6번)이 있다.
+- 아이 재난 알림 목데이터는 `src/mocks/alerts.ts`에 있다. 김아이(`대구광역시 북구`)의 가장 최근 알림은 5번 지진 알림으로, 상세를 두 번 읽으면 변환 중(`PENDING`)에서 `DONE`이 되고 행동 카드 6장이 있다. 행동 카드는 backend와 같이 재난 종류로 묶음을 고른다(지진 6장, 호우, 홍수, 태풍, 산사태 9장, 화재 8장, 폭염 8장, 그 밖은 0장). 그 밖에 `DONE`(3번 호우), `FAILED`(2번 폭염), 단어 풀이 없는 `DONE`(7번 미세먼지), 받지 않는 다른 지역 알림(1번)과 7일 지난 알림(6번)이 있다.
 - 테스트도 같은 핸들러로 시작하고, `server.use(...scenarios.error)`처럼 시나리오를 고른다. 처리하지 않은 요청은 오류로 본다(`onUnhandledFrame: 'error'`).
 - `public/mockServiceWorker.js`는 `npx msw init public`이 만든 파일이라 손으로 고치지 않는다. `package.json`의 `msw.workerDirectory`가 있어 msw를 설치하거나 올리면 다시 만들어진다.
 - 운영 빌드에는 MSW가 들어가지 않는다. MSW 코드는 개발 서버에서만 불러오고(`import.meta.env.DEV`), `dist`에 복사된 `mockServiceWorker.js`는 빌드 끝에 지운다(`vite.config.ts`).
@@ -137,7 +141,7 @@ API 명세는 backend Swagger가 원본이다. backend를 로컬에서 실행한
 | --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
 | `mode`                                  | `loading`, `error`(목록을 한 번도 못 불러옴), `idle`(K-01), `alert`(K-02~K-04)                                                         |
 | `alert`                                 | `mode`가 `alert`일 때 보여 줄 알림. 상세를 불러왔으면 상세 값이다.                                                                     |
-| `actionCards`                           | 행동 카드를 `step` 순서로 정리한 값. 진행 상태는 #31에서 다룬다.                                                                       |
+| `actionCards`                           | 행동 카드를 `step` 순서로 정리한 값. 진행 상태는 #31에서 다룬다. #21은 `useActionCards(current.alert?.id ?? null, current.actionCards)`로 받는다.                                                                       |
 | `conversion`                            | `converting`(변환 중, 기본 문장), `gaveUp`(다시 부르기를 멈춤), `justConverted`(보는 중에 `DONE`이 됨)                                 |
 | `reply.view.kind`                       | `none`, `saving`, `safe`(K-04), `help`, `helpLocating`, `helpLocationFailed`(K-03), `error`. 문구는 `replyViewMessage(view)`로 받는다. |
 | `reply.press`, `retry`, `retryLocation` | 응답 보내기, 못 보낸 응답 다시 보내기, 위치 다시 보내기                                                                                |
