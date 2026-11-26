@@ -1,44 +1,11 @@
 import { describe, expect, it } from 'vitest'
+import { REPLIED_ALERT_HOLD_MS } from '@/entities/alert/latest'
 import {
   isAlertShowing,
-  pickLatestAlert,
-  REPLIED_ALERT_HOLD_MS,
   replyHoldEndsAt,
 } from '@/features/child-alerts/current-alert'
 
 const NOW = Date.UTC(2026, 10, 25, 1, 0, 0)
-
-describe('pickLatestAlert', () => {
-  it('받은 시각이 가장 늦은 알림을 고른다', () => {
-    expect(
-      pickLatestAlert([
-        { id: 1, issuedAt: '2026-11-25T00:00:00Z' },
-        { id: 2, issuedAt: '2026-11-25T00:30:00.123456Z' },
-        { id: 3, issuedAt: '2026-11-24T23:00:00Z' },
-      ])?.id,
-    ).toBe(2)
-  })
-
-  it('시각이 같거나 읽지 못하면 목록에서 앞선 알림을 고른다', () => {
-    expect(
-      pickLatestAlert([
-        { id: 1, issuedAt: '2026-11-25T00:00:00Z' },
-        { id: 2, issuedAt: '2026-11-25T00:00:00Z' },
-      ])?.id,
-    ).toBe(1)
-    expect(pickLatestAlert([{ id: 4 }, { id: 5, issuedAt: '모름' }])?.id).toBe(
-      4,
-    )
-  })
-
-  it('id 가 없는 항목은 빼고, 없으면 null 이다', () => {
-    expect(
-      pickLatestAlert([{ issuedAt: '2026-11-25T00:30:00Z' }, { id: 7 }])?.id,
-    ).toBe(7)
-    expect(pickLatestAlert([])).toBeNull()
-    expect(pickLatestAlert(undefined)).toBeNull()
-  })
-})
 
 describe('replyHoldEndsAt, isAlertShowing', () => {
   it('응답하지 않았으면 계속 알림 화면이다', () => {

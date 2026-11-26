@@ -5,7 +5,7 @@ import { http, HttpResponse } from 'msw'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { routes } from '@/app/routes'
-import { HELP_LOCK_HOLD_MS } from '@/features/training/learning-lock'
+import { REPLIED_ALERT_HOLD_MS } from '@/entities/alert/latest'
 import { saveReplyFor } from '@/mocks/alerts'
 import { alertNotFound } from '@/mocks/handlers'
 import { server } from '@/mocks/node'
@@ -497,6 +497,44 @@ describe('재난 중 잠금', () => {
     },
   )
 
+  it.each([
+    ['/child/learn', '재난별 훈련'],
+    ['/child/learn/lessons/2', '번째 레슨'],
+  ])(
+    '%s 는 알림을 불러오는 동안 훈련을 먼저 보여 주지 않는다',
+    async (path, trainingText) => {
+      server.resetHandlers()
+      let release = () => {}
+      const gate = new Promise<void>((resolve) => {
+        release = resolve
+      })
+      server.use(
+        http.get(ALERTS, async () => {
+          await gate
+          return undefined
+        }),
+      )
+      renderWithProviders(routes, { initialEntries: [path] })
+
+      expect(
+        await screen.findByText('훈련을 열 수 있는지 보고 있어요'),
+      ).toBeInTheDocument()
+      // 학습 섹션과 레슨 응답이 먼저 와도 훈련은 그리지 않는다.
+      await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
+      expect(
+        screen.queryByText(new RegExp(trainingText)),
+      ).not.toBeInTheDocument()
+      expect(
+        screen.queryByRole('list', { name: trainingText }),
+      ).not.toBeInTheDocument()
+
+      release()
+      expect(
+        await screen.findByText('재난이 끝나면 훈련을 다시 할 수 있어요.'),
+      ).toBeInTheDocument()
+    },
+  )
+
   it('도와줘요(HELP)로 응답한 뒤 30분 안에는 잠금을 유지하고, 30분이 지나면 푼다', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     server.resetHandlers()
@@ -507,7 +545,7 @@ describe('재난 중 잠금', () => {
       await screen.findByText('재난이 끝나면 훈련을 다시 할 수 있어요.'),
     ).toBeInTheDocument()
 
-    await act(() => vi.advanceTimersByTimeAsync(HELP_LOCK_HOLD_MS))
+    await act(() => vi.advanceTimersByTimeAsync(REPLIED_ALERT_HOLD_MS))
     expect(
       await screen.findByRole('list', { name: '재난별 훈련' }),
     ).toBeInTheDocument()

@@ -2,10 +2,11 @@ import { useQuery } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { childAlertQuery, childAlertsQuery } from '@/entities/alert/api'
+import { pickLatestAlert } from '@/entities/alert/latest'
 import {
   helpLockEndsAt,
   isAlertLockingLearning,
-  pickLatestAlert,
+  type LearningLock,
 } from '@/features/training/learning-lock'
 import { ErrorCode, hasErrorCode, isApiError } from '@/shared/api/api-error'
 
@@ -25,12 +26,13 @@ function readDevOverride(params: URLSearchParams): boolean | null {
 }
 
 /**
- * 재난 중이면 학습을 잠근다(K-07).
- * - 가장 최근 재난 알림에 아직 응답하지 않았거나 "도와줘요"(HELP) 상태(30분 이내)이면 true.
- * - "괜찮아요"(SAFE)로 응답하거나 활성 알림이 없으면 false.
+ * 재난 중이면 학습을 잠근다(K-07). 규칙은 learning-lock.ts 와 README 의 "아이 재난 알림" 절에 있다.
+ * - 알림 목록이나 최근 알림 상세를 처음 불러오는 동안은 `loading` 이다.
+ * - 목록을 한 번도 못 불러왔으면(오류, 오프라인) 잠그지 않는다. 훈련 API 도 같은 이유로 실패해 각 화면의 오류, 오프라인 안내가 보인다.
+ * - 최근 알림이 있는데 상세만 못 불러오면 응답 여부를 몰라 안전 쪽으로 잠근다.
  * - 개발 서버에서는 `?locked=1`(강제 잠금), `?locked=0`(강제 해제)으로 바로 확인할 수 있다.
  */
-export function useLearningLock(): boolean {
+export function useLearningLock(): LearningLock {
   const [params] = useSearchParams()
   const override = readDevOverride(params)
 
@@ -52,7 +54,7 @@ export function useLearningLock(): boolean {
   })
 
   const endsAt = helpLockEndsAt(detail.data)
-  const [, setTick] = useState(0)
+  const [tick, setTick] = useState(0)
 
   // HELP 응답 뒤 30분이 지나면 화면을 열어 둔 채로도 잠금을 푼다.
   useEffect(() => {
@@ -62,12 +64,20 @@ export function useLearningLock(): boolean {
     const delay = Math.min(remaining, MAX_TIMEOUT_MS)
     const timer = window.setTimeout(() => setTick((n) => n + 1), delay)
     return () => window.clearTimeout(timer)
-  }, [override, endsAt])
+    // tick 은 타이머가 조금 일찍 울려 아직 잠가야 할 때 남은 시간만큼 다시 맞추려고 넣는다.
+  }, [override, endsAt, tick])
 
-  if (override !== null) return override
-  if (!latest) return false
-  if (hasErrorCode(detail.error, ErrorCode.ALERT_NOT_FOUND)) return false
-  if (detail.data) return isAlertLockingLearning(detail.data)
-  // 목록으로 최근 알림이 확인됐는데 상세 조회만 일시 실패하면 안전 쪽으로 잠근다.
-  return detail.isError
+  if (override !== null) return override ? 'locked' : 'unlocked'
+  if (!list.data) {
+    return list.isPending && list.fetchStatus === 'fetching'
+      ? 'loading'
+      : 'unlocked'
+  }
+  if (!latest) return 'unlocked'
+  if (hasErrorCode(detail.error, ErrorCode.ALERT_NOT_FOUND)) return 'unlocked'
+  if (detail.data) {
+    return isAlertLockingLearning(detail.data) ? 'locked' : 'unlocked'
+  }
+  if (detail.isError || detail.fetchStatus === 'paused') return 'locked'
+  return 'loading'
 }

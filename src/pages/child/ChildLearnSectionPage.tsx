@@ -10,6 +10,7 @@ import {
 } from '@/features/training/section-progress'
 import { BadgeArt } from '@/features/training/ui/BadgeArt'
 import { LoadError } from '@/features/training/ui/LoadError'
+import { LockChecking } from '@/features/training/ui/LockChecking'
 import { LockedCard } from '@/features/training/ui/LockedCard'
 import { Stamps } from '@/features/training/ui/Stamps'
 import { useLearningLock } from '@/features/training/use-learning-lock'
@@ -243,11 +244,16 @@ function SectionDetail({ code }: { code: string | undefined }) {
 /** 재난 상세(/child/learn/sections/:sectionCode). 배지 진행과 레슨 목록. */
 export function ChildLearnSectionPage() {
   const { sectionCode } = useParams()
-  const locked = useLearningLock()
+  const lock = useLearningLock()
 
   return (
     <main className="pt-6 pb-4">
-      {locked ? (
+      {lock === 'loading' ? (
+        <>
+          <TopBar title="훈련" />
+          <LockChecking />
+        </>
+      ) : lock === 'locked' ? (
         <>
           <TopBar title="훈련" />
           <LockedCard />
