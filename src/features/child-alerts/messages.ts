@@ -42,7 +42,18 @@ export const alertMessages = {
   nowSafe: '이제 괜찮아요',
   safeTitle: '잘했어요!\n보호자에게 전달됐어요',
   sheltersHeading: '가까운 대피소',
-  sheltersSoon: '가까운 대피소를 곧 보여 줄게요.',
+  sheltersLoading: '대피소를 찾고 있어요.',
+  sheltersEmpty: '우리 동네 대피소를 아직 못 찾았어요.',
+  sheltersError: '대피소를 못 불러왔어요.',
+  sheltersOffline: '인터넷이 안 돼서 대피소를 못 불러왔어요.',
+  sheltersRetry: '대피소 다시 불러오기',
+  // 위치 버튼과 안내는 K-08 대피소 탭과 같은 말을 쓴다.
+  sheltersLocate: '내 위치로 찾기',
+  sheltersLocating: '위치 찾는 중...',
+  sheltersNearest: '가까운 순',
+  sheltersLocationDenied:
+    '위치 권한이 꺼져 있어요. 설정에서 켜면 가까운 순으로 볼 수 있어요.',
+  sheltersLocationUnavailable: '지금은 위치를 찾지 못했어요. 다시 눌러 보세요.',
 
   termsHeading: '어려운 말 풀이',
   original: '재난문자 원문 보기',
