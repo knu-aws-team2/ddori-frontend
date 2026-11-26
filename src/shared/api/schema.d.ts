@@ -132,6 +132,31 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/api/children/me/qa': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * 또또에게 질문하기
+     * @description 아이 질문(1자에서 200자)에 행동요령 원문을 근거로 또또가 답한다. 아이 토큰이 필요하다. 저장하지 않는다.
+     *     근거를 찾으면 grounded=true 와 함께 sources 에 출처(title, fileName, sourceUrl)와 원문 그대로의 인용(quotes, 한 번에 최대 3개, 각 120자 이하)을 담는다.
+     *     근거가 없으면 200 에 grounded=false, 고정 안내 문장, 빈 sources 를 돌려준다.
+     *     오류는 빈 질문이나 200자 초과 400(INVALID_INPUT), 깨진 JSON 400(INVALID_REQUEST_BODY),
+     *     토큰이 없거나 토큰의 아이가 없으면 401(UNAUTHORIZED), 보호자나 관리자 토큰 403(FORBIDDEN),
+     *     검색이나 생성 실패 502(QA_ANSWER_FAILED), 생성기가 없으면 503(QA_UNAVAILABLE)이다.
+     */
+    post: operations['ask']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/api/auth/guardian/signup': {
     parameters: {
       query?: never
@@ -217,6 +242,41 @@ export interface paths {
      *     빈 값이면 400(INVALID_INPUT)을 돌려준다.
      */
     post: operations['login_2']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/admin/training/lessons/{lessonId}/question-candidates': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * 훈련 문제 후보 만들기
+     * @description 레슨 주제로 행동요령 근거를 찾고, 그 근거로 문제 후보를 만들어 검증한 결과를 돌려준다.
+     *     후보는 저장하지 않는다. 15초에서 20초쯤 걸린다. `Authorization: Bearer {accessToken}` 헤더가 필요하다.
+     *     요청 예시: `{"oxCount":2,"multipleChoiceCount":2,"orderingCount":0}`.
+     *     유형마다 0개에서 4개, 모두 합쳐 1개에서 6개를 요청할 수 있다.
+     *     응답의 `candidates`는 검증을 통과한 후보이고, 요청보다 적을 수 있다.
+     *     `rejections`에는 검증에서 빠진 문제의 유형과 이유가 들어 있다.
+     *
+     *     | 상태 | code | 뜻 |
+     *     |---|---|---|
+     *     | 400 | INVALID_INPUT | 문제 수가 범위를 벗어났어요 |
+     *     | 401 | UNAUTHORIZED | 토큰이 없거나 맞지 않아요 |
+     *     | 403 | FORBIDDEN | 관리자 토큰이 아니에요 |
+     *     | 404 | LESSON_NOT_FOUND | 레슨이 없어요 |
+     *     | 422 | GROUNDING_NOT_FOUND | 이 레슨 주제로 찾은 근거가 없어요 |
+     *     | 502 | QUESTION_GENERATION_FAILED | 근거 검색이나 문제 생성에 실패했어요 |
+     *     | 503 | QUESTION_GENERATION_UNAVAILABLE | 문제 생성기를 쓸 수 없어요 |
+     */
+    post: operations['generate']
     delete?: never
     options?: never
     head?: never
@@ -614,6 +674,20 @@ export interface components {
       /** Format: int64 */
       sectionId?: number
     }
+    QaRequest: {
+      question: string
+    }
+    QaResponse: {
+      answer?: string
+      grounded?: boolean
+      sources?: components['schemas']['QaSource'][]
+    }
+    QaSource: {
+      title?: string
+      fileName?: string
+      sourceUrl?: string
+      quotes?: string[]
+    }
     SignupRequest: {
       loginId: string
       password: string
@@ -634,6 +708,84 @@ export interface components {
     }
     ChildLoginRequest: {
       linkCode: string
+    }
+    /** @description 만들 문제 수. 유형마다 0개에서 ai.quiz.max-per-type(기본 4)개, 모두 합쳐 1개에서 ai.quiz.max-total-questions(기본 6)개. 상한은 서비스가 설정값으로 검사한다. */
+    QuestionCandidateRequest: {
+      /**
+       * Format: int32
+       * @description OX 문제 수
+       * @example 2
+       */
+      oxCount?: number
+      /**
+       * Format: int32
+       * @description 객관식 문제 수
+       * @example 2
+       */
+      multipleChoiceCount?: number
+      /**
+       * Format: int32
+       * @description 순서 맞추기 문제 수
+       * @example 0
+       */
+      orderingCount?: number
+    }
+    QuestionCandidate: {
+      /** @enum {string} */
+      type?: 'OX' | 'MULTIPLE_CHOICE' | 'ORDERING'
+      question?: string
+      options?: string[]
+      answer?: string[]
+      explanation?: string
+      sourceId?: string
+      sourceUri?: string
+      sourceQuote?: string
+      /** Format: double */
+      relevanceScore?: number
+    }
+    /** @description 만든 문제 후보. 저장하지 않는다 */
+    QuestionCandidateResponse: {
+      /** Format: int64 */
+      lessonId?: number
+      topic?: string
+      /**
+       * Format: int32
+       * @description 요청한 문제 수 합계
+       */
+      requestedCount?: number
+      /**
+       * Format: int32
+       * @description 생성기가 만든 문제 수. 검증 전. 요청 수를 넘었거나 요청하지 않은 유형의 문제는 candidates와 rejections 어디에도 넣지 않고 버려서, candidates 수와 rejectedCount의 합보다 클 수 있다
+       */
+      generatedCount?: number
+      /**
+       * Format: int32
+       * @description 검증에서 빠진 문제 수
+       */
+      rejectedCount?: number
+      /** @description 검증을 통과한 문제 후보 */
+      candidates?: components['schemas']['QuestionCandidate'][]
+      /** @description 빠진 문제의 유형과 이유 */
+      rejections?: components['schemas']['Rejection'][]
+    }
+    Rejection: {
+      /**
+       * @description 문제 유형. 모델이 유형 없이 문제를 돌려주면 null
+       * @enum {string|null}
+       */
+      type?: 'OX' | 'MULTIPLE_CHOICE' | 'ORDERING' | null
+      /** @enum {string} */
+      reason?:
+        | 'INVALID_FORMAT'
+        | 'FORBIDDEN_CHARACTER'
+        | 'NO_HANGUL'
+        | 'TOO_LONG'
+        | 'SOURCE_QUOTE_NOT_FOUND'
+        | 'SOURCE_QUOTE_TOO_SHORT'
+        | 'SOURCE_QUOTE_METADATA'
+        | 'MIXED_SOURCES'
+        | 'SOURCE_UNKNOWN'
+        | 'DUPLICATE'
     }
     RegionGroup: {
       sido?: string
@@ -962,6 +1114,30 @@ export interface operations {
       }
     }
   }
+  ask: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['QaRequest']
+      }
+    }
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          '*/*': components['schemas']['QaResponse']
+        }
+      }
+    }
+  }
   signup: {
     parameters: {
       query?: never
@@ -1054,6 +1230,32 @@ export interface operations {
         }
         content: {
           '*/*': components['schemas']['LoginResponse']
+        }
+      }
+    }
+  }
+  generate: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        lessonId: number
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['QuestionCandidateRequest']
+      }
+    }
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          '*/*': components['schemas']['QuestionCandidateResponse']
         }
       }
     }

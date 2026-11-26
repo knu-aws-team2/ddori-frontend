@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { describe, expect, it } from 'vitest'
 import { GuestOnly } from '@/app/guards'
+import { RootLayout } from '@/app/RootLayout'
 import { decodeAccessToken } from '@/entities/session'
 import { useGuardianLogin } from '@/features/auth/use-guardian-login'
 import { mockGuardian } from '@/mocks/db'
@@ -58,6 +59,25 @@ function renderLogin() {
   )
 }
 
+// 실제 앱처럼 RootLayout 아래에서 띄운다. 로그인 중 토큰이 바뀌어 캐시가 초기화되는 경로를 함께 본다.
+function renderLoginUnderRoot() {
+  return renderWithProviders(
+    [
+      {
+        element: <RootLayout />,
+        children: [
+          {
+            element: <GuestOnly />,
+            children: [{ path: '/login', element: <LoginHarness /> }],
+          },
+          { path: '/guardian', element: <h1>보호자 화면</h1> },
+        ],
+      },
+    ],
+    { initialEntries: ['/login'] },
+  )
+}
+
 async function fillAndSubmit(loginId: string, password: string) {
   const user = userEvent.setup()
   if (loginId) await user.type(screen.getByLabelText('아이디'), loginId)
@@ -74,6 +94,19 @@ describe('useGuardianLogin', () => {
     ).toBeInTheDocument()
     expect(router.state.location.pathname).toBe('/guardian')
     expect(decodeAccessToken(getAccessToken())?.role).toBe('GUARDIAN')
+  })
+
+  it('RootLayout 아래에서 로그인해 캐시가 초기화돼도 끝까지 마치고 보호자 홈으로 간다', async () => {
+    const { router, queryClient } = renderLoginUnderRoot()
+    queryClient.setQueryData(['guardian', 'me'], { name: '이전 사용자' })
+    await fillAndSubmit(mockGuardian.loginId, mockGuardian.password)
+    expect(
+      await screen.findByRole('heading', { name: '보호자 화면' }),
+    ).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/guardian')
+    expect(decodeAccessToken(getAccessToken())?.role).toBe('GUARDIAN')
+    expect(queryClient.getQueryData(['guardian', 'me'])).toBeUndefined()
+    expect(queryClient.getMutationCache().getAll()).toHaveLength(0)
   })
 
   it('아이디나 비밀번호가 틀리면 어느 쪽인지 알리지 않고 폼 오류를 보여 준다', async () => {

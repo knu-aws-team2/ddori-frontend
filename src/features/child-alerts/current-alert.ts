@@ -31,14 +31,23 @@ export function pickLatestAlert(
   return picked
 }
 
+/** 이 화면에서 방금 보낸 응답. 서버가 돌려준 respondedAt 과, 기기 시계로 저장된 걸 안 시각이다. */
+export type LocalReply = { respondedAt: string; savedAt: number }
+
 /**
  * 응답 뒤 화면을 그만 보여 줄 시각(밀리초). 응답하지 않았으면 null 이다(계속 알림 화면).
  * 응답 시각을 읽지 못하면 계속 보여 주는 쪽을 고른다.
+ * 이 화면에서 방금 보낸 응답(local)이면 서버 시각이 아니라 기기 시계로 저장된 시각부터 센다.
+ * 기기 시계가 서버와 어긋나 있어도 응답 직후 화면이 바로 사라지지 않게 한다.
  */
 export function replyHoldEndsAt(
   reply: ChildAlertDetail['myReply'] | null | undefined,
+  local?: LocalReply | null,
 ): number | null {
   if (!reply) return null
+  if (local && local.respondedAt === reply.respondedAt) {
+    return local.savedAt + REPLIED_ALERT_HOLD_MS
+  }
   const respondedAt = parseUtc(reply.respondedAt)
   if (!Number.isFinite(respondedAt)) return null
   return respondedAt + REPLIED_ALERT_HOLD_MS
