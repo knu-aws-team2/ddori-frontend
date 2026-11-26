@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { server } from '@/mocks/node'
+import { childToken } from '@/mocks/token'
 import { isScenarioName, scenarios } from '@/mocks/scenarios'
 
 // 실제 API 핸들러가 아직 없어, 테스트 전용 경로로 시나리오가 응답을 바꾸는지만 확인한다.
@@ -56,10 +57,43 @@ describe('MSW 시나리오', () => {
     await expect(fetch(url())).rejects.toMatchObject(unhandled)
   })
 
-  it.each(['default', 'loading', 'empty', 'error', 'offline'])(
-    '%s 는 시나리오 이름이다',
-    (name) => {
-      expect(isScenarioName(name)).toBe(true)
+  it.each([
+    'default',
+    'loading',
+    'empty',
+    'alert-failed',
+    'alert-water',
+    'alert-fire',
+    'alert-heat',
+    'alert-no-cards',
+    'reply-not-found',
+    'error',
+    'offline',
+  ])('%s 는 시나리오 이름이다', (name) => {
+    expect(isScenarioName(name)).toBe(true)
+  })
+
+  it.each([
+    ['alert-water', 20, '호우', 9],
+    ['alert-fire', 21, '화재', 8],
+    ['alert-heat', 22, '폭염', 8],
+    ['alert-no-cards', 23, '미세먼지', 0],
+  ] as const)(
+    '%s 는 가장 최근 알림(%i번, %s)을 더하고 행동 카드가 %i장이다',
+    async (name, id, disasterType, cards) => {
+      server.use(...scenarios[name])
+      const origin = window.location.origin
+      const headers = { Authorization: `Bearer ${childToken(10)}` }
+      const list = (await (
+        await fetch(new URL('/api/children/me/alerts', origin), { headers })
+      ).json()) as { id: number; disasterType: string }[]
+      expect(list[0]).toMatchObject({ id, disasterType })
+      const detail = (await (
+        await fetch(new URL(`/api/children/me/alerts/${id}`, origin), {
+          headers,
+        })
+      ).json()) as { actionCards: unknown[] }
+      expect(detail.actionCards).toHaveLength(cards)
     },
   )
 

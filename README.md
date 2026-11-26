@@ -10,7 +10,7 @@ DDORI(또리) 프론트엔드 레포다. 아이, 보호자 화면을 PWA 하나�
 
 ## 지금 상태
 
-초기 세팅을 마쳤다. 화면 경로마다 빈 화면만 있다. 로그인, 경로 보호, PWA, API 연결은 이후 이슈에서 한다.
+화면 경로마다 빈 화면이 있다. 로그인, 가입, 아이 등록, 연결 코드 API 연결과 세션, 경로 보호(#29), 아이 재난 알림 조회와 응답 저장 API, 훅(#30, #32)이 들어왔고, 화면은 이후 이슈에서 채운다. PWA는 이후 이슈에서 한다.
 
 ## 개발 환경
 
@@ -27,6 +27,8 @@ DDORI(또리) 프론트엔드 레포다. 아이, 보호자 화면을 PWA 하나�
 | Vitest                | 5.1.1                  |
 | React Testing Library | 16.3.3                 |
 | MSW                   | 3.0.7                  |
+| openapi-fetch         | 0.17.0                 |
+| openapi-typescript    | 7.13.0                 |
 | ESLint                | 10.15.0                |
 | Prettier              | 3.10.1                 |
 
@@ -51,7 +53,7 @@ TypeScript는 typescript-eslint가 7을 아직 지원하지 않아 6.x에 맞춘
 
 ### 화면 경로
 
-화면 코드와 Figma nodeId는 [CLAUDE.md](CLAUDE.md)의 "화면 nodeId" 표에 있다. 지금은 모두 빈 화면이고 경로 보호는 없다.
+화면 코드와 Figma nodeId는 [CLAUDE.md](CLAUDE.md)의 "화면 nodeId" 표에 있다. 지금은 모두 빈 화면이다.
 
 | 경로                                 | 화면                                                               |
 | ------------------------------------ | ------------------------------------------------------------------ |
@@ -72,21 +74,45 @@ TypeScript는 typescript-eslint가 7을 아직 지원하지 않아 6.x에 맞춘
 
 없는 경로는 404 화면, 화면에서 오류가 나면 오류 화면을 보여 준다. `/child`, `/guardian` 아래는 중첩 라우트라 탭 레이아웃과 경로 보호를 부모 라우트에 끼운다.
 
+### 경로 보호
+
+경로 보호는 `src/app/guards.tsx`(`RequireRole`, `GuestOnly`)에 있다. 로그인 여부와 역할은 저장한 access token(JWT)의 `role`, `exp`로 판단한다. 권한은 backend가 다시 확인한다.
+
+| 지금 상태       | `/`, `/login`, `/signup` | `/signup/done`   | `/guardian` 아래 | `/child` 아래       |
+| --------------- | ------------------------ | ---------------- | ---------------- | ------------------- |
+| 로그인하지 않음 | 그대로 보여 준다         | `/login`         | `/login`         | `/login?role=child` |
+| 보호자로 로그인 | `/guardian`              | 그대로 보여 준다 | 그대로 보여 준다 | `/guardian`         |
+| 아이로 로그인   | `/child`                 | `/child`         | `/child`         | 그대로 보여 준다    |
+
+- 토큰이 만료되거나 API가 `401`(`UNAUTHORIZED`)을 줘 토큰이 지워지면 로그인하지 않은 것으로 본다. 화면에 있는 동안 바뀌어도 바로 로그인 화면으로 간다.
+- `403`(`FORBIDDEN`)은 토큰을 두고 내 역할 화면으로 보낸다(`src/app/RootLayout.tsx`).
+- 토큰이 바뀌면(로그인, 로그아웃, `401`, 다른 탭) 서버 상태 캐시를 비운다.
+- 시작, 로그인, 가입 화면에서 로그인하거나 가입한 경우에는 `GuestOnly`가 보내지 않고 훅이 갈 곳을 정한다(가입하면 `/signup/done`).
+- 토큰은 localStorage의 `ddori.accessToken`에 둔다. 연결 코드와 비밀번호는 화면 상태에만 두고 저장소, URL, 로그, Query 캐시에 남기지 않는다.
+
 ### MSW 시나리오
 
 개발 서버를 `?scenario=<이름>`으로 열면 MSW가 `/api` 응답을 흉내 낸다. `scenario`가 없으면 MSW를 켜지 않고 실제 backend로 프록시된다. 모르는 이름이면 `default`로 켜고 콘솔에 알린다. 시나리오는 앱을 처음 열 때 주소에서 읽으므로, 화면을 옮겨 주소에서 `?scenario=`가 빠진 뒤 새로고침하면 MSW가 꺼진다.
 
-| 이름      | 응답                                                               |
-| --------- | ------------------------------------------------------------------ |
-| `default` | 기본 목데이터. 아직 API 핸들러가 없다(API를 쓰는 이슈에서 넣는다). |
-| `loading` | 모든 `/api` 요청이 끝나지 않는다.                                  |
-| `empty`   | 목록 API가 빈 목록을 돌려준다. 지금은 `default`와 같다.            |
-| `error`   | 모든 `/api` 요청이 `500`(`INTERNAL_ERROR`)이다.                    |
-| `offline` | 모든 `/api` 요청이 네트워크 오류다.                                |
+| 이름              | 응답                                                                                                                                          |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `default`         | 기본 목데이터. 인증, 아이 등록, 연결 코드, 내 정보, 지역 목록, 아이 재난 알림 목록과 상세, 아이 응답 API를 backend 규칙대로 흉내 낸다.        |
+| `loading`         | 모든 `/api` 요청이 끝나지 않는다.                                                                                                             |
+| `empty`           | 목록 API가 빈 목록을 돌려준다. 지역 목록(`/api/regions`), 아이 알림 목록(`/api/children/me/alerts`), 학습 섹션(`/api/children/me/training/sections`)이 빈 배열이라 `/child`는 평상시(K-01)이고 학습 탭은 빈 상태다. |
+| `alert-failed`    | 아이의 가장 최근 알림이 쉬운 말 변환에 실패한(`FAILED`) 알림이다. 기본 문장만 있고 단어 풀이가 없다. 행동 카드는 `FAILED`여도 backend처럼 호우 묶음 9장이 있다.                              |
+| `alert-water`     | 아이의 가장 최근 알림이 변환이 끝난(`DONE`) 호우 알림이다. 행동 카드 9장(WATER 묶음, 호우, 홍수, 태풍, 산사태 공통)이 있다.                  |
+| `alert-fire`      | 아이의 가장 최근 알림이 `DONE` 화재 알림이다. 행동 카드 8장(FIRE 묶음)이 있다.                                                                 |
+| `alert-heat`      | 아이의 가장 최근 알림이 `DONE` 폭염 알림이다. 행동 카드 8장(HEAT 묶음)이 있다.                                                                 |
+| `alert-no-cards`  | 아이의 가장 최근 알림이 `DONE` 미세먼지 알림이다. 묶음이 없는 종류라 행동 카드가 0장이다.                                                      |
+| `reply-not-found` | 아이 응답(`PUT .../reply`)이 `404`(`ALERT_NOT_FOUND`)다. 목록과 상세는 `default`와 같다.                                                      |
+| `error`           | 모든 `/api` 요청이 `500`(`INTERNAL_ERROR`)이다.                                                                                               |
+| `offline`         | 모든 `/api` 요청이 네트워크 오류다.                                                                                                           |
 
 예: http://localhost:5173/child?scenario=loading
 
 - 시나리오는 `src/mocks/scenarios.ts`, 기본 핸들러는 `src/mocks/handlers.ts`에 둔다. 시나리오를 더하면 이 표도 고친다.
+- 목데이터는 `src/mocks/db.ts`의 메모리에 있고 새로고침하면 처음으로 돌아간다. 보호자 로그인은 가짜 계정 `guardian1`(비밀번호는 `db.ts`의 `mockGuardian`), 아이 로그인은 처음부터 발급해 둔 연결 코드 `024680`(10분, 한 번)으로 해 본다. 새로 가입하거나 아이를 등록해도 된다.
+- 아이 재난 알림 목데이터는 `src/mocks/alerts.ts`에 있다. 김아이(`대구광역시 북구`)의 가장 최근 알림은 5번 지진 알림으로, 상세를 두 번 읽으면 변환 중(`PENDING`)에서 `DONE`이 되고 행동 카드 6장이 있다. 행동 카드는 backend와 같이 재난 종류로 묶음을 고른다(지진 6장, 호우, 홍수, 태풍, 산사태 9장, 화재 8장, 폭염 8장, 그 밖은 0장). 그 밖에 `DONE`(3번 호우), `FAILED`(2번 폭염), 단어 풀이 없는 `DONE`(7번 미세먼지), 받지 않는 다른 지역 알림(1번)과 7일 지난 알림(6번)이 있다.
 - 테스트도 같은 핸들러로 시작하고, `server.use(...scenarios.error)`처럼 시나리오를 고른다. 처리하지 않은 요청은 오류로 본다(`onUnhandledFrame: 'error'`).
 - `public/mockServiceWorker.js`는 `npx msw init public`이 만든 파일이라 손으로 고치지 않는다. `package.json`의 `msw.workerDirectory`가 있어 msw를 설치하거나 올리면 다시 만들어진다.
 - 운영 빌드에는 MSW가 들어가지 않는다. MSW 코드는 개발 서버에서만 불러오고(`import.meta.env.DEV`), `dist`에 복사된 `mockServiceWorker.js`는 빌드 끝에 지운다(`vite.config.ts`).
@@ -99,6 +125,38 @@ TypeScript는 typescript-eslint가 7을 아직 지원하지 않아 6.x에 맞춘
 
 API 명세는 backend Swagger가 원본이다. backend를 로컬에서 실행한 뒤 http://localhost:8080/swagger-ui/index.html 에서 본다.
 
+- API 타입(`src/shared/api/schema.d.ts`)은 손으로 고치지 않는다. 로컬 backend를 띄운 뒤 `npm run api:types`로 다시 만든다(openapi-typescript가 http://localhost:8080/v3/api-docs 를 읽는다).
+- API는 `src/shared/api/client.ts`의 `apiClient`(openapi-fetch) 하나로 부르고, `callApi`로 감싸 실패를 `ApiError`(`kind`, `status`, `code`, `fieldErrors`)로 받는다. `/api/auth/**` 밖의 요청에는 토큰을 `Authorization: Bearer`로 붙인다.
+- 조회는 4xx면 다시 시도하지 않고 바로 오류를 보여 준다(`src/shared/lib/query-client.ts`).
+
+### 아이 재난 알림
+
+`/child` 한 화면이 평상시(K-01)와 알림(K-02~K-04)을 오간다. 화면은 `useCurrentChildAlert`(`src/features/child-alerts/use-current-child-alert.ts`) 하나로 지금 보여 줄 알림, 그 상세, 응답 상태를 받는다.
+
+지금 보여 줄 알림은 이렇게 고른다(`src/features/child-alerts/current-alert.ts`).
+
+1. 목록(`GET /api/children/me/alerts`, 최근 7일, 내 지역)에서 받은 시각(`issuedAt`)이 가장 늦은 알림 하나만 본다. 그보다 앞선 알림은 응답하지 않았어도 보지 않는다.
+2. 그 알림에 아직 응답하지 않았으면(상세의 `myReply`가 `null`) 알림 화면을 보여 준다. 응답할 때까지, 목록에서 빠질 때(7일)까지 계속 보여 준다.
+3. 응답했으면 응답 시각(`respondedAt`)부터 30분(`REPLIED_ALERT_HOLD_MS`) 동안 응답 뒤 화면(K-03, K-04)을 보여 주고, 지나면 평상시다. 화면을 열어 둔 채로도 바뀐다.
+4. 목록이 비었거나 상세가 `404`(`ALERT_NOT_FOUND`)면 평상시다. 상세를 다른 이유로 못 불러오면 응답 여부를 몰라도 목록 값으로 알림 화면을 보여 준다.
+
+| 값                                      | 내용                                                                                                                                   |
+| --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `mode`                                  | `loading`, `error`(목록을 한 번도 못 불러옴), `idle`(K-01), `alert`(K-02~K-04)                                                         |
+| `alert`                                 | `mode`가 `alert`일 때 보여 줄 알림. 상세를 불러왔으면 상세 값이다.                                                                     |
+| `actionCards`                           | 행동 카드를 `step` 순서로 정리한 값. 진행 상태는 `useActionCards`가 메모리에만 두고(화면을 닫거나 새로고침하면 처음부터), 알림 id와 카드 문구가 같은 동안 유지한다. 둘 중 하나가 바뀌면 처음으로 돌아가고 되돌아오지 않는다. 카드가 0장이면 `allDone`은 false다. #21은 `useActionCards(current.alert?.id ?? null, current.actionCards)`를 부르고 `StepCard`로 그린다.                                                                       |
+| `conversion`                            | `converting`(변환 중, 기본 문장), `gaveUp`(다시 부르기를 멈춤), `justConverted`(보는 중에 `DONE`이 됨)                                 |
+| `reply.view.kind`                       | `none`, `saving`, `safe`(K-04), `help`, `helpLocating`, `helpLocationFailed`(K-03), `error`. 문구는 `replyViewMessage(view)`로 받는다. |
+| `reply.press`, `retry`, `retryLocation` | 응답 보내기, 못 보낸 응답 다시 보내기, 위치 다시 보내기                                                                                |
+| `problem`                               | 다시 부르지 못함(`error`, `offline`). 전에 받은 값은 그대로 둔다.                                                                      |
+
+- 목록은 화면이 보이는 동안 10초마다 다시 부르고, 백그라운드 탭에서는 멈추고, 돌아오면 바로 부른다. 변환 중(`PENDING`)인 상세는 3초마다 최대 10번 다시 부르고, 백그라운드 탭에서는 멈춘다. `401`, `403`이면 둘 다 멈춘다.
+- 응답은 누른 순서대로 하나씩 보낸다. 같은 값을 보내는 중이거나 이미 저장된 값을 다시 누르면 보내지 않는다. 자동으로 다시 보내지 않고, 15초가 지나면 끊고 다시 보내기를 보여 준다.
+- 위치는 "도와줘요"를 누를 때만 찾는다(권한도 이때 묻는다). "도와줘요"를 먼저 보내고, 위치를 찾으면 붙여 다시 보낸다. 위치를 못 찾거나 못 보내도 "도와줘요"는 저장된 채로 두고 위치만 못 보냈다고 알린다. 찾는 사이 "괜찮아요"를 누르거나 다른 알림으로 바뀌면 찾은 위치는 버린다.
+- 위치는 보내는 요청에만 담는다. 로그, URL, localStorage, Query 캐시에 남기지 않고, 상세의 `myReply`에서도 위치를 뺀다.
+
 ## 작업 방법
 
 이 레포의 규칙은 [AGENTS.md](AGENTS.md)에 있다.
+
+PR과 `main` push 때 GitHub Actions CI(`.github/workflows/ci.yml`)가 `npm ci`, `typecheck`, `lint`, `test`, `build` 를 돌린다. 브랜치 보호 규칙이 없으므로 머지하는 사람이 PR의 Checks가 모두 통과했는지 직접 확인한다.

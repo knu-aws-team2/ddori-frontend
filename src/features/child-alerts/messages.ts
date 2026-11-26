@@ -1,0 +1,40 @@
+// 아이 재난 알림(K-01~K-04) 문구. 초등 저학년이 읽을 수 있게 짧고 쉬운 말로 쓴다.
+// 화면 이슈(#20, #21)에서 Figma 문구가 정해지면 여기서 바꾼다.
+export const alertMessages = {
+  loading: '알림을 불러오는 중이에요.',
+  error: '알림을 못 불러왔어요.',
+  offline: '인터넷이 안 돼서 알림을 못 불러왔어요.',
+  staleError: '새 알림을 못 불러왔어요. 전에 받은 알림을 보여 줘요.',
+  staleOffline: '인터넷이 안 돼요. 전에 받은 알림을 보여 줘요.',
+  retry: '다시 불러오기',
+
+  converting: '더 쉬운 말로 바꾸고 있어요. 지금 문장을 먼저 읽어요.',
+  convertingGaveUp:
+    '더 쉬운 말은 아직 준비 중이에요. 조금 뒤에 다시 열어 보세요.',
+  converted: '더 쉬운 말로 바뀌었어요.',
+
+  replySafe: '괜찮아요',
+  replyHelp: '도와줘요',
+  emergencyTip: '많이 위험하면 옆에 있는 어른에게 말하고 119에 전화해요.',
+  replySavedSafe: '괜찮아요 응답을 저장했어요.',
+  replySavedHelp: '도와줘요 응답을 저장했어요.',
+  replySending: '보내는 중이에요.',
+  replySlow: '아직 보내는 중이에요. 급하면 옆에 있는 어른에게 바로 말해요.',
+  replyLocating: '내 위치를 보내고 있어요.',
+  replyFailed: '아직 못 보냈어요.',
+  replyFailedGeneral: '다시 보내 볼까요?',
+  replyFailedOffline: '인터넷이 안 돼요. 옆에 있는 어른에게 바로 말해요.',
+  replyFailedTimeout: '답이 오지 않아요. 옆에 있는 어른에게도 말해요.',
+  replyNotFound:
+    '이 알림에는 이제 대답할 수 없어요. 옆에 있는 어른에게 바로 말해요.',
+  replyRetry: '다시 보내기',
+  locationNotSent:
+    '도와줘요 응답은 저장했어요. 내 위치는 못 보냈어요. 어디 있는지 어른에게 말해요.',
+  locationRetry: '위치 다시 보내기',
+
+  termsHeading: '어려운 말 풀이',
+  original: '재난문자 원문 보기',
+  notOfficial:
+    '이 화면은 공식 재난문자를 대신하지 않아요. 휴대폰에 온 재난문자와 어른의 안내를 꼭 따라요.',
+  unknownTime: '받은 시각을 몰라요',
+} as const

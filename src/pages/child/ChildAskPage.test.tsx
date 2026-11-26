@@ -1,10 +1,16 @@
 import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { routes } from '@/app/routes'
 import { server } from '@/mocks/node'
+import { childToken } from '@/mocks/token'
+import { clearAccessToken, setAccessToken } from '@/shared/api/access-token'
 import { renderWithProviders } from '@/shared/test/render-with-providers'
+
+// /child 아래는 아이만 들어올 수 있어서(RequireRole) 테스트마다 아이 토큰을 넣는다.
+beforeEach(() => setAccessToken(childToken()))
+afterEach(() => clearAccessToken())
 
 const ASK = '/api/children/me/questions'
 
