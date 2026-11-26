@@ -248,6 +248,21 @@ describe('useCurrentChildAlert: 지금 보여 줄 알림', () => {
     expect(button('도와줘요')).toBeEnabled()
   })
 
+  it('상세를 못 불러온 채로 응답해도 보낸 값이 저장됐다고 보여 준다', async () => {
+    server.use(
+      http.get(DETAIL_PATH, () =>
+        problem(500, 'INTERNAL_ERROR', '잠시 후 다시 시도해 주세요.'),
+      ),
+    )
+    const { user } = renderChild()
+    expect(await heading('재난 알림')).toBeInTheDocument()
+    expect(await screen.findByText('문제: error')).toBeInTheDocument()
+
+    await user.click(button('괜찮아요'))
+    expect(await replyKind('safe')).toBeInTheDocument()
+    expect(mockReplyOf(CHILD.id, 5)?.status).toBe('SAFE')
+  })
+
   it('상세가 ALERT_NOT_FOUND 면 평상시로 두고 목록을 다시 부른다', async () => {
     server.use(http.get(DETAIL_PATH, () => alertNotFound()))
     const list = countRequests(LIST_PATH)

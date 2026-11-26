@@ -101,7 +101,7 @@ function failureReason(error: unknown, timedOut: boolean): ReplyFailureReason {
  */
 export function useAlertReply(
   alertId: number | null,
-  saved: ReplyStatus | null,
+  savedFromServer: ReplyStatus | null,
 ): {
   view: ReplyView
   press: (status: ReplyStatus) => void
@@ -126,6 +126,16 @@ export function useAlertReply(
 
   const [rawUi, setRawUi] = useState(() => initialUi(alertId))
   const ui = rawUi.alertId === alertId ? rawUi : initialUi(alertId)
+  // 상세를 못 불러와 캐시에 myReply 를 넣을 수 없을 때도 방금 저장된 값을 보여 주려고 이 훅이 따로 기억한다.
+  const [localSaved, setLocalSaved] = useState<{
+    alertId: number
+    status: ReplyStatus
+  } | null>(null)
+  const saved =
+    savedFromServer ??
+    (localSaved !== null && localSaved.alertId === alertId
+      ? localSaved.status
+      : null)
 
   const currentAlertId = useRef(alertId)
   const latest = useRef<{
@@ -219,6 +229,10 @@ export function useAlertReply(
         })
         if (getAccessToken() !== job.token) return
         await saveToCache(job.alertId, reply)
+        setLocalSaved({
+          alertId: job.alertId,
+          status: reply.status ?? job.status,
+        })
         if (job.seq === latest.current.seq) {
           update(job.alertId, (state) => ({
             ...state,
