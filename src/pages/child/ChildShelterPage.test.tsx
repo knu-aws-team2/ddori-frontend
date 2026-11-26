@@ -201,15 +201,23 @@ describe('K-08 대피소 탭 (/child/shelter)', () => {
     renderWithProviders(routes, { initialEntries: ['/child/shelter'] })
 
     const list = await screen.findByRole('list', { name: '대피소 목록' })
+    // 위치를 찾기 전에 고른 대피소 01 은 정렬 뒤 5곳 밖으로 밀린다.
+    await user.click(within(list).getByRole('button', { name: /대피소 01/ }))
+    expect(
+      screen.getByRole('img', { name: '대피소 01 위치 지도' }),
+    ).toBeInTheDocument()
+
     await user.click(screen.getByRole('button', { name: '내 위치로 찾기' }))
 
-    await screen.findByRole('img', { name: '대피소 12 위치 지도' })
-    const names = within(list)
-      .getAllByRole('button')
-      .map((button) => button.getAttribute('aria-label') ?? button.textContent)
-    expect(names).toHaveLength(5)
-    expect(names[0]).toContain('대피소 12')
-    expect(names.some((name) => name?.includes('대피소 01'))).toBe(false)
+    expect(
+      await screen.findByRole('img', { name: '대피소 12 위치 지도' }),
+    ).toBeInTheDocument()
+    const buttons = within(list).getAllByRole('button')
+    expect(buttons).toHaveLength(5)
+    expect(buttons[0]).toHaveAccessibleName(/대피소 12/)
+    expect(
+      within(list).queryByRole('button', { name: /대피소 01/ }),
+    ).not.toBeInTheDocument()
   })
 
   it('목록이 비면 빈 상태를, 오류면 다시 불러오기를 보여 준다', async () => {

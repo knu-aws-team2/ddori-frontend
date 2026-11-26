@@ -115,7 +115,11 @@ export function ChildShelterPage() {
         {hasShelters ? (
           <button
             type="button"
-            onClick={location.requestLocation}
+            onClick={() => {
+              // 위치로 다시 정렬하면 전에 고른 곳 대신 가장 가까운 곳을 보여 준다.
+              setSelectedId(null)
+              location.requestLocation()
+            }}
             disabled={location.status === 'locating'}
             className={[
               'inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-meta font-bold transition-transform focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink active:translate-y-px disabled:cursor-wait disabled:opacity-60',
