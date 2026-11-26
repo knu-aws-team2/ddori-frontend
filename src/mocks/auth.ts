@@ -17,7 +17,10 @@ const TITLES: Record<number, string> = {
   403: 'Forbidden',
   404: 'Not Found',
   409: 'Conflict',
+  422: 'Unprocessable Content',
   500: 'Internal Server Error',
+  502: 'Bad Gateway',
+  503: 'Service Unavailable',
 }
 
 /** backend 와 같은 ProblemDetail + code 응답. */
@@ -25,7 +28,8 @@ export function problem(
   status: number,
   code: string,
   detail: string,
-  extra: { errors?: FieldError[] } = {},
+  // errors 말고도 code 마다 붙는 값(예: INVALID_QUESTION 의 rejections)을 넣을 수 있다.
+  extra: { errors?: FieldError[]; [key: string]: unknown } = {},
 ) {
   return HttpResponse.json(
     { status, title: TITLES[status] ?? 'Error', detail, code, ...extra },

@@ -1,5 +1,6 @@
 import { http, HttpResponse, type RequestHandler } from 'msw'
 import { adminEmptyListHandlers, adminHandlers } from '@/mocks/admin'
+import { adminTrainingHandlers } from '@/mocks/admin-training'
 import { listAlertsFor, readAlertFor, saveReplyFor } from '@/mocks/alerts'
 import { askHandlers } from '@/mocks/ask'
 import {
@@ -366,6 +367,7 @@ const commonHandlers: RequestHandler[] = [
 export const handlers: RequestHandler[] = [
   ...authHandlers,
   ...adminHandlers,
+  ...adminTrainingHandlers,
   ...guardianHandlers,
   ...childHandlers,
   ...shelterHandlers,
