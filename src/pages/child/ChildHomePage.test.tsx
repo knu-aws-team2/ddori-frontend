@@ -219,7 +219,11 @@ describe('아이 메인의 재난 알림 흐름', () => {
     renderHome()
 
     expect(
-      await screen.findByText('준비 중', {}, FIRST_SCREEN),
+      await screen.findByRole(
+        'heading',
+        { name: '안녕! 나는 안전친구 또또야' },
+        FIRST_SCREEN,
+      ),
     ).toBeInTheDocument()
     expect(
       screen.queryByRole('button', { name: '괜찮아요!' }),
@@ -242,4 +246,168 @@ describe('아이 메인의 재난 알림 흐름', () => {
       ).toBeInTheDocument()
     },
   )
+})
+
+const BADGES = '/api/children/me/badges'
+
+/** 배지 응답 한 건. 그림이 있는 배지는 그림 안에 이름이 있어서 스크린 리더 글로만 읽는다. */
+function badge(id: number, code: string, name: string, earned: boolean) {
+  return {
+    id,
+    code,
+    name,
+    sectionId: null,
+    sectionCode: null,
+    requiredLessonCount: 3,
+    currentLessonCount: earned ? 3 : 0,
+    earned,
+    earnedAt: earned ? '2026-11-25T09:00:00Z' : null,
+  }
+}
+
+// backend 배지 5종 중 2개를 받은 아이
+const TWO_OF_FIVE = [
+  badge(1, 'FIRST_TRAINING', '준비 새싹', true),
+  badge(2, 'EARTHQUAKE_MASTER', '튼튼 거북이', true),
+  badge(3, 'WATER_MASTER', '우산 지킴이', false),
+  badge(4, 'FIRE_MASTER', '불조심 소방관', false),
+  badge(5, 'HEAT_MASTER', '더위 지킴이', false),
+]
+
+describe('아이 메인 평상시 (K-01)', () => {
+  beforeEach(() => server.use(...scenarios.empty))
+
+  async function findBadgeSection() {
+    return screen.findByRole('region', { name: '내 배지' }, FIRST_SCREEN)
+  }
+
+  it('또또 히어로와 내 배지 칸을 보여 준다', async () => {
+    server.use(http.get(BADGES, () => HttpResponse.json(TWO_OF_FIVE)))
+    renderHome()
+
+    expect(
+      await screen.findByRole(
+        'heading',
+        { name: '안녕! 나는 안전친구 또또야' },
+        FIRST_SCREEN,
+      ),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText('재난문자가 오면 쉬운 말로 알려 줄게!'),
+    ).toBeInTheDocument()
+
+    const section = await findBadgeSection()
+    const list = await within(section).findByRole('list', { name: '내 배지' })
+    expect(within(list).getAllByRole('listitem')).toHaveLength(5)
+    // 화면에는 "2 / 5", 스크린 리더는 문장으로 읽는다.
+    expect(within(section).getByText('2 / 5')).toHaveAttribute(
+      'aria-hidden',
+      'true',
+    )
+    expect(
+      within(section).getByText('5개 중에 2개 받았어요'),
+    ).toBeInTheDocument()
+    // 탭바는 그대로 있다.
+    expect(screen.getByRole('link', { name: '학습' })).toBeInTheDocument()
+  })
+
+  it('배지마다 이름과 받았는지를 읽어 주고, 못 받은 배지는 흐리게 보여 준다', async () => {
+    server.use(http.get(BADGES, () => HttpResponse.json(TWO_OF_FIVE)))
+    renderHome()
+
+    const list = await within(await findBadgeSection()).findByRole('list')
+    const items = within(list).getAllByRole('listitem')
+
+    expect(items.map((item) => item.textContent)).toEqual([
+      '준비 새싹, 받음',
+      '튼튼 거북이, 받음',
+      '우산 지킴이, 아직 못 받음',
+      '불조심 소방관, 아직 못 받음',
+      // 그림이 없는 배지는 보이는 이름(aria-hidden)과 읽는 글이 함께 있다.
+      '더위 지킴이더위 지킴이, 아직 못 받음',
+    ])
+    expect(items[0].querySelector('img')).not.toHaveClass('opacity-50')
+    expect(items[2].querySelector('img')).toHaveClass('opacity-50')
+  })
+
+  it('배지는 아직 누를 수 없다', async () => {
+    server.use(http.get(BADGES, () => HttpResponse.json(TWO_OF_FIVE)))
+    renderHome()
+
+    const section = await findBadgeSection()
+    await within(section).findByRole('list')
+    expect(within(section).queryAllByRole('button')).toHaveLength(0)
+    expect(within(section).queryAllByRole('link')).toHaveLength(0)
+  })
+
+  it('배지를 불러오는 동안 안내를 보여 준다', async () => {
+    server.use(http.get(BADGES, () => new Promise<never>(() => {})))
+    renderHome()
+
+    const section = await findBadgeSection()
+    expect(within(section).getByRole('status')).toHaveTextContent(
+      '배지를 불러오고 있어요.',
+    )
+  })
+
+  it('받을 배지가 없으면 빈 안내를 보여 준다', async () => {
+    server.use(http.get(BADGES, () => HttpResponse.json([])))
+    renderHome()
+
+    const section = await findBadgeSection()
+    expect(
+      await within(section).findByText(
+        '아직 배지가 없어요. 학습을 하면 받을 수 있어요.',
+      ),
+    ).toBeInTheDocument()
+  })
+
+  it('배지를 못 불러오면 히어로는 그대로 두고 다시 불러올 수 있다', async () => {
+    // 나중에 넣은 핸들러가 먼저 응답한다. 처음 한 번만 실패하고, 다시 부르면 성공한다.
+    server.use(http.get(BADGES, () => HttpResponse.json(TWO_OF_FIVE)))
+    server.use(
+      http.get(
+        BADGES,
+        () => HttpResponse.json({ code: 'INTERNAL_ERROR' }, { status: 500 }),
+        { once: true },
+      ),
+    )
+    renderHome()
+
+    const section = await findBadgeSection()
+    const alert = await within(section).findByRole('alert', {}, FIRST_SCREEN)
+    expect(alert).toHaveTextContent('배지를 못 불러왔어요.')
+    expect(
+      screen.getByRole('heading', { name: '안녕! 나는 안전친구 또또야' }),
+    ).toBeInTheDocument()
+
+    await userEvent.click(
+      within(alert).getByRole('button', { name: '배지 다시 불러오기' }),
+    )
+    expect(
+      await within(section).findByText('5개 중에 2개 받았어요'),
+    ).toBeInTheDocument()
+  })
+
+  it('인터넷이 끊기면 오프라인 안내를 보여 준다', async () => {
+    server.use(http.get(BADGES, () => HttpResponse.error()))
+    renderHome()
+
+    const section = await findBadgeSection()
+    expect(
+      await within(section).findByRole('alert', {}, FIRST_SCREEN),
+    ).toHaveTextContent('인터넷이 안 돼서 배지를 못 불러왔어요.')
+  })
+
+  it('알림이 오면 K-01 대신 K-02 를 보여 준다', async () => {
+    server.resetHandlers()
+    renderHome()
+
+    expect(
+      await screen.findByRole('button', { name: '괜찮아요!' }, FIRST_SCREEN),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole('region', { name: '내 배지' }),
+    ).not.toBeInTheDocument()
+  })
 })
