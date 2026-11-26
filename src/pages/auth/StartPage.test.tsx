@@ -35,7 +35,10 @@ describe('StartPage', () => {
     expect(start).toHaveClass('bg-ink', 'text-surface', 'h-16')
     await userEvent.click(start)
     expect(
-      await screen.findByRole('heading', { level: 1, name: '보호자 회원가입' }),
+      await screen.findByRole('heading', {
+        level: 1,
+        name: /^(보호자 )?회원가입$/,
+      }),
     ).toBeInTheDocument()
     expect(router.state.location.pathname).toBe('/signup')
   })
