@@ -13,6 +13,7 @@ import { MapPlaceholder } from '@/pages/guardian/MapPlaceholder'
 import { ProblemBox } from '@/pages/guardian/ProblemBox'
 import { RecordRow } from '@/pages/guardian/RecordRow'
 import { paths } from '@/shared/lib/paths'
+import { Button } from '@/shared/ui/Button'
 import { HeroCard, type HeroTone } from '@/shared/ui/HeroCard'
 import { Icon } from '@/shared/ui/Icon'
 
@@ -90,7 +91,7 @@ export function GuardianHomePage() {
   const urgent = announcement?.kind === 'help'
 
   return (
-    <main className="flex flex-col gap-3 pt-7.5">
+    <main className="flex flex-col gap-3 pt-7.5 pb-4">
       <h1 className="sr-only">보호자 화면</h1>
       <GuardianPageHeader childName={firstChild?.childName}>
         {/* TabBar 에 설정이 없어 Header 의 가운데 칸(종 버튼 왼쪽)에 설정 링크를 둔다. */}
@@ -242,6 +243,12 @@ function StatusBody({ status }: { status: Status }) {
             })}
           </ol>
         </section>
+      ) : null}
+
+      {status.mode === 'safe' ? (
+        <Button color="pink" size="S" className="mt-2" onClick={status.dismiss}>
+          {m.confirmSafe}
+        </Button>
       ) : null}
     </>
   )

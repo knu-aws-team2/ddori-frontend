@@ -103,6 +103,7 @@ export function ChildHomePage() {
             actionCards={current.actionCards}
             conversion={current.conversion}
             reply={current.reply}
+            onDismiss={current.dismiss}
           />
         </>
       )}

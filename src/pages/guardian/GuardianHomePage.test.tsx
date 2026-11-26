@@ -120,7 +120,7 @@ describe('GuardianHomePage', () => {
     alertsResponse([
       child(10, '김아이', {
         remindCount: 1,
-        noResponseSince: new Date().toISOString(),
+        noResponseSince: later(1_000),
       }),
     ])
     renderGuardianHome()
@@ -156,6 +156,56 @@ describe('GuardianHomePage', () => {
       '김아이괜찮아요',
       '김둘째괜찮아요',
     ])
+    expect(screen.getByRole('button', { name: '확인했어요' })).toBeVisible()
+  })
+
+  it('안전(P-03)에서 확인했어요를 누르면 평상시(P-01)로 돌아가고, 도와줘요로 바뀌면 긴급(P-04)이 다시 뜬다', async () => {
+    alertsResponse([child(10, '김아이', { reply: reply('SAFE') })])
+    const sinkOf = controlledStream()
+    const { user } = renderGuardianHome()
+    const sink = await sinkOf()
+    sink.send('connected', {})
+    expect(await heroTitle('김아이 안전해요!')).toBeVisible()
+
+    await user.click(screen.getByRole('button', { name: '확인했어요' }))
+    expect(await heroTitle('안녕! 나는 안전친구 리리야')).toBeVisible()
+    expect(
+      screen.queryByRole('button', { name: '확인했어요' }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('heading', { name: '최근 기록' }),
+    ).not.toBeInTheDocument()
+    expect(screen.getByText('김아이 보호자')).toBeVisible()
+
+    sink.send('reply-changed', {
+      alertId: 5,
+      childId: 10,
+      status: 'HELP',
+      location: mockHelpLocation,
+      respondedAt: later(1_000),
+      statusChanged: true,
+    })
+    expect(await heroTitle('김아이 도와줘요!')).toBeVisible()
+    expect(
+      screen.queryByRole('button', { name: '확인했어요' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('응답대기(P-02)와 긴급(P-04)에서는 확인했어요 버튼을 두지 않는다', async () => {
+    alertsResponse([child(10, '김아이')])
+    const first = renderGuardianHome()
+    expect(await heroTitle('재난문자를 받았어요')).toBeVisible()
+    expect(
+      screen.queryByRole('button', { name: '확인했어요' }),
+    ).not.toBeInTheDocument()
+    first.unmount()
+
+    server.resetHandlers()
+    renderGuardianHome()
+    expect(await heroTitle('김아이 도와줘요!')).toBeVisible()
+    expect(
+      screen.queryByRole('button', { name: '확인했어요' }),
+    ).not.toBeInTheDocument()
   })
 
   it('도와줘요면 긴급(P-04)이고 위치 요약, 받은 시각, 지도 자리를 보여 준다 (scenario=default)', async () => {

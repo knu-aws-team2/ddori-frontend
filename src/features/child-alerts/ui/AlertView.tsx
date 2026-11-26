@@ -16,7 +16,9 @@ import { ResponseButton } from '@/shared/ui/ResponseButton'
 
 type Current = ReturnType<typeof useCurrentChildAlert>
 
-type Props = Pick<Current, 'alert' | 'actionCards' | 'conversion' | 'reply'>
+type Props = Pick<Current, 'alert' | 'actionCards' | 'conversion' | 'reply'> & {
+  onDismiss: () => void
+}
 
 function conversionMessage(conversion: Current['conversion']): string {
   if (conversion.justConverted) return alertMessages.converted
@@ -30,7 +32,13 @@ function conversionMessage(conversion: Current['conversion']): string {
  * /child 알림 화면. 응답 상태에 따라 K-02(알림), K-03(도와줘요 뒤), K-04(괜찮아요 뒤)를 고른다.
  * 행동 카드 진행 상태는 K-02 에서 K-03 으로 바뀌어도 남도록 여기서 들고 있다.
  */
-export function AlertView({ alert, actionCards, conversion, reply }: Props) {
+export function AlertView({
+  alert,
+  actionCards,
+  conversion,
+  reply,
+  onDismiss,
+}: Props) {
   const alertId = alert?.id ?? null
   const progress = useActionCards(alertId, actionCards)
   if (!alert) return null
@@ -41,7 +49,7 @@ export function AlertView({ alert, actionCards, conversion, reply }: Props) {
   if (screen === 'safe') {
     return (
       <>
-        <SafeDone cards={actionCards} />
+        <SafeDone cards={actionCards} onDismiss={onDismiss} />
         <ReplyNotice view={view} onRetry={reply.retry} />
       </>
     )
