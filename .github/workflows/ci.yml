@@ -1,0 +1,40 @@
+# PR과 main push 때 타입 검사, 린트, 테스트, 빌드를 자동으로 돌린다. backend와 AWS는 부르지 않는다(테스트는 MSW).
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+# 같은 PR에 새 커밋이 올라오면 이전 실행을 취소한다.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+# 코드를 읽기만 한다.
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: 타입 검사, 린트, 테스트, 빌드
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      # README의 개발 환경과 같은 Node.js 24. npm 캐시로 다음 실행을 빠르게 한다.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+
+      # package-lock.json 그대로 설치한다. lock 파일이 package.json과 다르면 여기서 실패한다.
+      - run: npm ci
+
+      # AGENTS.md의 커밋 전 순서와 같다.
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
