@@ -422,8 +422,12 @@ export function listRecentMockAlerts(): MockDisasterMessageItemResponse[] {
 export function createMockDisasterAlert(
   request: MockDisasterMessageRequest,
 ): MockDisasterMessageResponse {
-  const serialNumber =
-    request.serialNumber ?? `MOCK-auto-${nextMockSerialSeq++}`
+  let serialNumber = request.serialNumber
+  if (!serialNumber) {
+    do {
+      serialNumber = `MOCK-auto-${nextMockSerialSeq++}`
+    } while (alerts.some((item) => item.serialNumber === serialNumber))
+  }
   const existing = alerts.find((item) => item.serialNumber === serialNumber)
   if (existing) {
     return {

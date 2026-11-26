@@ -149,14 +149,6 @@ export function AdminMockAlertsPage() {
     }
     const defaultVal = option.onlyRegion ?? `${option.sido} 전체`
     setSelectedRegion(defaultVal)
-    updateField('regionName', defaultVal)
-  }
-
-  function handleRegionSelectChange(nextRegion: string) {
-    setSelectedRegion(nextRegion)
-    if (nextRegion) {
-      updateField('regionName', nextRegion)
-    }
   }
 
   function handleAppendSelectedRegion() {
@@ -348,7 +340,7 @@ export function AdminMockAlertsPage() {
               </div>
 
               {sidoOptions.length > 0 ? (
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                   <div className="relative flex items-center">
                     <select
                       id={sidoId}
@@ -387,7 +379,7 @@ export function AdminMockAlertsPage() {
                       value={selectedRegion}
                       disabled={!activeSidoOption}
                       onChange={(event) =>
-                        handleRegionSelectChange(event.target.value)
+                        setSelectedRegion(event.target.value)
                       }
                       className="h-11 w-full cursor-pointer appearance-none rounded-sm border border-border bg-surface-muted py-0 pr-9 pl-3.5 text-body-sm leading-[42px] text-ink transition-colors focus:border-ink focus:bg-surface focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
                     >
@@ -417,6 +409,14 @@ export function AdminMockAlertsPage() {
                     </svg>
                   </div>
 
+                  <button
+                    type="button"
+                    onClick={() => updateField('regionName', selectedRegion)}
+                    disabled={!selectedRegion}
+                    className="flex h-11 shrink-0 cursor-pointer items-center justify-center rounded-sm border border-border bg-surface px-3.5 text-meta font-bold text-ink transition-colors hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    선택한 지역으로 변경
+                  </button>
                   <button
                     type="button"
                     onClick={handleAppendSelectedRegion}

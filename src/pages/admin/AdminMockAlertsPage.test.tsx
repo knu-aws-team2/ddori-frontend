@@ -63,15 +63,18 @@ describe('AdminMockAlertsPage (/admin/mock-alerts)', () => {
     const sidoSelect = await screen.findByLabelText('시도 선택')
     await user.selectOptions(sidoSelect, '대구광역시')
 
+    const replaceRegion = screen.getByRole('button', {
+      name: '선택한 지역으로 변경',
+    })
+    await user.click(replaceRegion)
     expect(screen.getByLabelText('수신 지역')).toHaveValue('대구광역시 전체')
 
     const sigunguSelect = screen.getByLabelText('시군구 선택')
     await user.selectOptions(sigunguSelect, '대구광역시 북구')
+    await user.click(replaceRegion)
     expect(screen.getByLabelText('수신 지역')).toHaveValue('대구광역시 북구')
 
     await user.selectOptions(sigunguSelect, '대구광역시 중구')
-    await user.clear(screen.getByLabelText('수신 지역'))
-    await user.type(screen.getByLabelText('수신 지역'), '대구광역시 북구')
     await user.click(screen.getByRole('button', { name: '쉼표로 추가' }))
     expect(screen.getByLabelText('수신 지역')).toHaveValue(
       '대구광역시 북구, 대구광역시 중구',
