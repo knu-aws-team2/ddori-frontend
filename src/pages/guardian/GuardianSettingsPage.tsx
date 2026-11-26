@@ -1,5 +1,7 @@
 import { flushSync } from 'react-dom'
 import { Link, useNavigate } from 'react-router'
+import { useGuardianChildBadges, type ChildBadge } from '@/entities/badge/api'
+import { badgeImageByCode } from '@/entities/badge/images'
 import {
   useMyChildren,
   useMyGuardian,
@@ -26,7 +28,8 @@ import { Icon, type IconName } from '@/shared/ui/Icon'
  * - 연결된 아이: "(초3), 동의 완료"는 아이 목록 API(GET /api/guardians/me/children)에 없어 이름과 지역을 쓴다.
  *   아이마다 새 연결 코드를 받을 수 있다(이전 코드는 바로 못 쓴다).
  * - 보호자 연락처: backend 에 보호자 연락처가 없다. 대신 내 정보(GET /api/guardians/me)의 이름과 아이디로 "내 계정" 카드를 둔다.
- * - 배지 현황: 배지는 아이 토큰으로만 부르는 API(GET /api/children/me/badges)이고 다른 이슈(#36)가 맡아 이번에는 두지 않는다.
+ * - 배지 현황: 보호자용 배지 API(GET /api/guardians/me/children/{childId}/badges)로 연결된 아이마다 배지 5종을 보여 준다.
+ *   아이 목록을 불러오는 중이거나 실패했거나 아이가 없으면 위 "연결된 아이" 카드가 안내하므로 이 카드는 두지 않는다.
  * - 로그아웃: 시안에 없지만 시연에 필요해 맨 아래에 둔다.
  */
 export function GuardianSettingsPage() {
@@ -40,6 +43,7 @@ export function GuardianSettingsPage() {
       <GuardianPageHeader childName={children.data?.[0]?.name} />
 
       <ChildrenCard query={children} />
+      <BadgesCard query={children} />
       <AccountCard />
 
       <p className="text-meta text-ink-muted">{m.under14}</p>
@@ -201,6 +205,120 @@ function ChildLinkItem({ child }: { child: GuardianChild & { id: number } }) {
       >
         {link.isPending ? m.newLinkCodePending : m.newLinkCode}
       </Button>
+    </li>
+  )
+}
+
+/** 연결된 아이마다 배지 현황. 아이 목록이 있을 때만 보인다. */
+function BadgesCard({ query }: { query: ReturnType<typeof useMyChildren> }) {
+  const listed = (query.data ?? []).filter(
+    (child): child is GuardianChild & { id: number } =>
+      typeof child.id === 'number',
+  )
+  if (listed.length === 0) return null
+
+  return (
+    <section
+      aria-labelledby="settings-badges"
+      className="flex flex-col gap-3 rounded-card bg-guardian-soft p-4"
+    >
+      <CardHeading
+        id="settings-badges"
+        icon="badge"
+        title={m.badgesHeading}
+        description={m.badgesDescription}
+      />
+      <ul aria-labelledby="settings-badges" className="flex flex-col gap-3">
+        {listed.map((child) => (
+          <ChildBadgesItem key={child.id} child={child} />
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+/** 아이 한 명의 배지 5종. 받은 배지는 그림 그대로, 아직 못 받은 배지는 흐리게 보여 준다. */
+function ChildBadgesItem({ child }: { child: GuardianChild & { id: number } }) {
+  const badges = useGuardianChildBadges(child.id)
+  const online = useOnlineStatus()
+  const nameId = `settings-badges-child-${child.id}`
+  const childName = child.name ?? ''
+
+  let body
+  if (badges.isPending) {
+    body = (
+      <p aria-busy className="text-body-sm text-ink-muted">
+        {m.badgesLoading}
+      </p>
+    )
+  } else if (badges.isError) {
+    const offline =
+      !online || (isApiError(badges.error) && badges.error.kind === 'network')
+    body = (
+      <ProblemBox
+        message={offline ? m.badgesOffline : m.badgesError}
+        retryLabel={m.badgesRetry(childName)}
+        onRetry={() => void badges.refetch()}
+      />
+    )
+  } else {
+    const list = badges.data
+    const earnedCount = list.filter((badge) => badge.earned).length
+    body = (
+      <>
+        <p className="text-meta text-guardian-strong">
+          {m.badgesCount(earnedCount, list.length)}
+        </p>
+        <ul aria-labelledby={nameId} className="grid grid-cols-5 gap-1">
+          {list.map((badge) => (
+            <BadgeItem key={badge.id ?? badge.code} badge={badge} />
+          ))}
+        </ul>
+      </>
+    )
+  }
+
+  return (
+    <li
+      aria-labelledby={nameId}
+      className="flex flex-col gap-2 rounded-md bg-surface p-3"
+    >
+      <p id={nameId} className="text-body font-bold">
+        {childName}
+      </p>
+      {body}
+    </li>
+  )
+}
+
+function BadgeItem({ badge }: { badge: ChildBadge }) {
+  const earned = badge.earned === true
+  const image = badge.code ? badgeImageByCode[badge.code] : undefined
+  return (
+    <li className="flex flex-col items-center gap-1 text-center">
+      {image ? (
+        <img
+          src={image}
+          alt=""
+          className={`size-12 object-contain ${earned ? '' : 'opacity-40 grayscale'}`}
+        />
+      ) : (
+        // 그림이 없는 배지(더위 지킴이)는 학습 탭처럼 점선 원과 배지 아이콘으로 둔다.
+        <span
+          aria-hidden
+          className={`flex size-12 items-center justify-center rounded-full border-2 border-dashed ${
+            earned
+              ? 'border-accent bg-accent-soft text-ink'
+              : 'border-border text-ink-subtle'
+          }`}
+        >
+          <Icon name="badge" size={24} />
+        </span>
+      )}
+      <span className="text-meta break-keep text-ink">{badge.name}</span>
+      <span className="sr-only">
+        {earned ? m.badgeEarned : m.badgeNotEarned}
+      </span>
     </li>
   )
 }

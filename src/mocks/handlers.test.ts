@@ -52,6 +52,13 @@ describe('MSW 인증 핸들러', () => {
       401,
     ],
     ['/api/children/me/badges', () => undefined, 'UNAUTHORIZED', 401],
+    ['/api/guardians/me/children/10/badges', childToken, 'FORBIDDEN', 403],
+    [
+      '/api/guardians/me/children/10/badges',
+      () => undefined,
+      'UNAUTHORIZED',
+      401,
+    ],
     ['/api/regions', () => undefined, 'UNAUTHORIZED', 401],
     ['/api/guardians/me/alerts', childToken, 'FORBIDDEN', 403],
     ['/api/guardians/me/events', childToken, 'FORBIDDEN', 403],
@@ -187,6 +194,45 @@ describe('MSW 인증 핸들러', () => {
       token: guardianToken(1),
     })
     await expect(empty.json()).resolves.toEqual([])
+  })
+
+  it('보호자는 내 아이 배지를 아이 화면과 같은 값으로 보고, 남의 아이와 없는 아이는 CHILD_NOT_FOUND 다', async () => {
+    const mine = await call('GET', '/api/guardians/me/children/10/badges', {
+      token: guardianToken(1),
+    })
+    expect(mine.status).toBe(200)
+    const fromChild = await call('GET', '/api/children/me/badges', {
+      token: childToken(10),
+    })
+    await expect(mine.json()).resolves.toEqual(await fromChild.json())
+
+    // 학습 목데이터가 없는 둘째는 아직 훈련 전이다.
+    const second = await call('GET', '/api/guardians/me/children/11/badges', {
+      token: guardianToken(1),
+    })
+    const secondBadges = (await second.json()) as Array<{
+      earned: boolean
+      currentLessonCount: number
+    }>
+    expect(secondBadges).toHaveLength(5)
+    expect(secondBadges.every((badge) => !badge.earned)).toBe(true)
+    expect(secondBadges.every((badge) => badge.currentLessonCount === 0)).toBe(
+      true,
+    )
+
+    await call('POST', '/api/auth/guardian/signup', {
+      body: { loginId: 'other1', password: 'x'.repeat(8), name: '다른보호' },
+    })
+    const others = await call('GET', '/api/guardians/me/children/10/badges', {
+      token: guardianToken(2),
+    })
+    expect(others.status).toBe(404)
+    expect(await codeOf(others)).toBe('CHILD_NOT_FOUND')
+    const missing = await call('GET', '/api/guardians/me/children/999/badges', {
+      token: guardianToken(1),
+    })
+    expect(missing.status).toBe(404)
+    expect(await codeOf(missing)).toBe('CHILD_NOT_FOUND')
   })
 })
 

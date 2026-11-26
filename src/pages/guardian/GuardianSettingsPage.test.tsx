@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http } from 'msw'
 import { describe, expect, it } from 'vitest'
@@ -91,6 +91,62 @@ describe('GuardianSettingsPage', () => {
       screen.getByRole('button', { name: '아이 목록 다시 불러오기' }),
     )
     expect(await childrenList()).toBeVisible()
+  })
+
+  it('연결된 아이마다 배지 현황을 보여 준다', async () => {
+    renderSettings()
+    const card = await screen.findByRole('region', { name: '배지 현황' })
+    const items = within(
+      within(card).getByRole('list', { name: '배지 현황' }),
+    ).getAllByRole('listitem', { name: /김/ })
+    expect(items).toHaveLength(2)
+
+    // 김아이는 학습 목데이터에서 첫 레슨을 마쳐 준비 새싹을 받았다.
+    const first = within(items[0]!)
+    expect(items[0]).toHaveAccessibleName('김아이')
+    expect(await first.findByText('배지 5개 중 1개를 받았어요')).toBeVisible()
+    const firstBadges = within(
+      first.getByRole('list', { name: '김아이' }),
+    ).getAllByRole('listitem')
+    expect(firstBadges).toHaveLength(5)
+    expect(firstBadges[0]).toHaveTextContent('준비 새싹받음')
+    expect(firstBadges[1]).toHaveTextContent('튼튼 거북이아직')
+
+    expect(items[1]).toHaveAccessibleName('김둘째')
+    expect(
+      await within(items[1]!).findByText('배지 5개 중 0개를 받았어요'),
+    ).toBeVisible()
+  })
+
+  it('배지를 불러오지 못한 아이는 다시 불러오기를 보여 준다', async () => {
+    server.use(
+      http.get(`${CHILDREN_PATH}/:childId/badges`, () =>
+        problem(500, 'INTERNAL_ERROR', '잠시 후 다시 시도해 주세요.'),
+      ),
+    )
+    const { user } = renderSettings()
+    const card = await screen.findByRole('region', { name: '배지 현황' })
+    await waitFor(() =>
+      expect(
+        within(card).getAllByText('배지를 불러오지 못했어요.'),
+      ).toHaveLength(2),
+    )
+    server.resetHandlers()
+    await user.click(
+      within(card).getByRole('button', { name: '김아이 배지 다시 불러오기' }),
+    )
+    expect(
+      await within(card).findByText('배지 5개 중 1개를 받았어요'),
+    ).toBeVisible()
+  })
+
+  it('아이가 없으면 배지 현황을 두지 않는다 (scenario=empty)', async () => {
+    server.use(...scenarios.empty)
+    renderSettings()
+    expect(await screen.findByText('아직 연결된 아이가 없어요.')).toBeVisible()
+    expect(
+      screen.queryByRole('region', { name: '배지 현황' }),
+    ).not.toBeInTheDocument()
   })
 
   it('로그아웃하면 토큰을 지우고 시작 화면(/)으로 간다', async () => {

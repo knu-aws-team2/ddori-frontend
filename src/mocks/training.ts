@@ -8,7 +8,8 @@ import type {
   TrainingSection,
 } from '@/entities/training/api'
 import type { KnownSectionCode } from '@/features/training/section-meta'
-import { authenticateChild, problem } from '@/mocks/auth'
+import { authenticateChild, authenticateGuardian, problem } from '@/mocks/auth'
+import { findChildOf } from '@/mocks/db'
 
 // 학습 목데이터. 문제는 backend 시드(V11__seed_training_data.sql)를 그대로 옮겼다.
 // 지진 3단계("흔들림이 멈추면")는 backend 시드에 없다. 레슨 목록, 다음 레슨, 섹션 배지를 보기 위한 목데이터이고,
@@ -298,6 +299,9 @@ function createState() {
 
 let state = createState()
 
+/** 학습 목데이터(state)가 누구의 기록인지. childToken() 의 기본 아이(김아이)다. */
+const TRAINING_CHILD_ID = 10
+
 /** 테스트끼리 상태가 섞이지 않게 처음 상태로 되돌린다. */
 export function resetTrainingMock(): void {
   state = createState()
@@ -372,11 +376,15 @@ function newBadgeFor(lesson: MockLesson, alreadyCompleted: boolean) {
   return done === 3 ? SECTION_BADGES[lesson.sectionCode] : null
 }
 
-/** GET /api/children/me/badges. backend V12 시드와 같은 5종, 진행도는 ChildBadgeService와 같이 계산한다. */
-function badgeResponse(): ChildBadge[] {
+/**
+ * GET /api/children/me/badges. backend V12 시드와 같은 5종, 진행도는 ChildBadgeService와 같이 계산한다.
+ * completed 를 넘기지 않으면 학습 목데이터의 아이(김아이, id 10)의 완료 기록을 쓴다.
+ */
+function badgeResponse(
+  completed: ReadonlyMap<number, number> = state.completed,
+): ChildBadge[] {
   const doneIn = (code: KnownSectionCode) =>
-    lessons.filter((l) => l.sectionCode === code && state.completed.has(l.id))
-      .length
+    lessons.filter((l) => l.sectionCode === code && completed.has(l.id)).length
   const row = (
     id: number,
     code: string,
@@ -399,7 +407,7 @@ function badgeResponse(): ChildBadge[] {
     }
   }
   return [
-    row(1, 'FIRST_TRAINING', '준비 새싹', null, 1, state.completed.size),
+    row(1, 'FIRST_TRAINING', '준비 새싹', null, 1, completed.size),
     ...Object.entries(SECTION_BADGES).map(([code, b]) =>
       row(
         b.id,
@@ -428,6 +436,25 @@ export const trainingHandlers: RequestHandler[] = [
     if ('error' in auth) return auth.error
     return HttpResponse.json(badgeResponse())
   }),
+
+  // 보호자가 보는 내 아이 배지. 학습 목데이터는 김아이(id 10) 한 명 것이라, 다른 아이는 아직 훈련 전으로 둔다.
+  // backend 처럼 남의 아이와 없는 아이는 둘 다 404 CHILD_NOT_FOUND 다.
+  http.get(
+    '/api/guardians/me/children/:childId/badges',
+    ({ request, params }) => {
+      const auth = authenticateGuardian(request)
+      if ('error' in auth) return auth.error
+      const child = findChildOf(auth.guardian.id, Number(params.childId))
+      if (!child) {
+        return problem(404, 'CHILD_NOT_FOUND', '아이를 찾을 수 없어요.')
+      }
+      return HttpResponse.json(
+        badgeResponse(
+          child.id === TRAINING_CHILD_ID ? state.completed : new Map(),
+        ),
+      )
+    },
+  ),
 
   http.get(`${BASE}/lessons/:lessonId`, ({ request, params }) => {
     const auth = authenticateChild(request)

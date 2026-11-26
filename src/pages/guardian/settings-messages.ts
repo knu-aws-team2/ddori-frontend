@@ -19,6 +19,17 @@ export const settingsMessages = {
   linkCodeLabel: '연결 코드',
   linkCodeRemaining: (remaining: string) => `${remaining} 남았어요`,
 
+  badgesHeading: '배지 현황',
+  badgesDescription: '아이가 훈련을 마치면 배지를 받아요',
+  badgesCount: (earned: number, total: number) =>
+    `배지 ${total}개 중 ${earned}개를 받았어요`,
+  badgesLoading: '배지를 불러오는 중이에요.',
+  badgesError: '배지를 불러오지 못했어요.',
+  badgesOffline: '인터넷에 연결되어 있지 않아 배지를 불러오지 못했어요.',
+  badgesRetry: (childName: string) => `${childName} 배지 다시 불러오기`,
+  badgeEarned: '받음',
+  badgeNotEarned: '아직',
+
   accountHeading: '내 계정',
   accountLoading: '내 정보를 불러오는 중이에요.',
   accountError: '내 정보를 불러오지 못했어요.',
