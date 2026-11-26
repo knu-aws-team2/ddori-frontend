@@ -448,6 +448,27 @@ describe('useCurrentChildAlert: 다시 불러오기', () => {
     await advance(PENDING_REFETCH_MS * 3)
     expect(detail.count).toBe(2 + MAX_PENDING_REFETCHES)
   })
+
+  it('상세가 변환 중에 멈춰 있어도 목록이 DONE 으로 바뀌면 상세를 다시 불러와 쉬운 말을 보여 준다', async () => {
+    putMockAlert(rainAlert({ conversionStatus: 'PENDING' }))
+    const detail = countRequests(DETAIL_PATH)
+    renderChild({ fakeTimers: true })
+    await heading('재난 알림')
+    for (let poll = 1; poll <= MAX_PENDING_REFETCHES; poll += 1) {
+      await advance(PENDING_REFETCH_MS)
+    }
+    expect(await screen.findByText('바꾸기 멈춤')).toBeInTheDocument()
+    const stopped = detail.count
+
+    // 늦게 변환이 끝났다. 목록을 다시 불러올 때 알게 된다.
+    putMockAlert(rainAlert({ conversionStatus: 'DONE' }))
+    await advance(ALERT_LIST_REFETCH_MS)
+    expect(
+      await screen.findByText('비가 아주 많이 와요. 물가에 가지 말아요.'),
+    ).toBeVisible()
+    expect(screen.queryByText('바꾸는 중')).toBeNull()
+    expect(detail.count).toBeGreaterThan(stopped)
+  })
 })
 
 type GeoRequest = {

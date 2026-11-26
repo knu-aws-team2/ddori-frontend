@@ -45,7 +45,7 @@ export function useCurrentChildAlert() {
   const list = useChildAlerts()
   const latest = pickLatestAlert(list.data)
   const alertId = latest?.id ?? null
-  const detail = useChildAlertDetail(alertId)
+  const detail = useChildAlertDetail(alertId, latest)
   const data = detail.query.data
   const saved = data?.myReply?.status ?? null
   const reply = useAlertReply(alertId, saved)
