@@ -37,7 +37,7 @@
 - [x] P0 캐릭터 히어로 카드 (원 배경 + 캐릭터 + 제목·설명) — 거의 모든 화면에 나온다 (`src/shared/ui/HeroCard`)
 - [ ] P0 Step/행동카드 (기본·완료)
 - [ ] P0 StatusCard/보호자 (대기·응답대기·안전·긴급)
-- [ ] P0 Input/텍스트, Segmented/역할, Checkbox/동의, 코드 6칸 입력
+- [x] P0 Input/텍스트, Segmented/역할, Checkbox/동의, 코드 6칸 입력 (`src/shared/ui/TextInput`, `RoleSegmented`, `ConsentCheckbox`, `CodeInput`. 코드는 숫자만)
 - [ ] P1 Card/대피소, Row/기록, Bubble/아이, placeholder/지도
 
 ## 3단계 · 화면 (MSW 목데이터로 먼저) (11/26 ~ 11/27)
