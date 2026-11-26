@@ -106,6 +106,32 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/api/children/me/training/lessons/{lessonId}/completion': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * 레슨 완료 처리
+     * @description 레슨의 모든 문제를 맞힌 뒤 호출한다. 아이 토큰이 필요하다.
+     *     요청의 wrongQuestionIds에는 처음에 틀린 문제 id 목록을 보낸다(한 번에 다 맞혔으면 빈 배열).
+     *     최초 완료 시 처음 틀린 문제 수에 따라 포인트를 지급한다(0개 15P, 1개 10P, 2개 이상 8P). 이미 완료한 레슨을 다시 완료하면 0P다.
+     *     오답 목록은 최초 완료와 재완료 모두 누적 기록한다.
+     *     총 포인트로 레벨(30P당 1레벨)과 칭호를 계산하고, 생애 첫 완료(준비 새싹) 또는 섹션 3개 완료 배지를 새로 받으면 newBadge에 담는다.
+     *     wrongQuestionIds가 없거나 null 요소, 다른 레슨의 문제 id가 있으면 400(INVALID_INPUT), 본문이 없거나 JSON 형식 오류는 400(INVALID_REQUEST_BODY)이다. 잠긴 레슨은 403(LESSON_LOCKED), 없는 레슨은 404(LESSON_NOT_FOUND)이다.
+     *     토큰의 아이가 없으면 401(UNAUTHORIZED), 보호자나 관리자 토큰이면 403(FORBIDDEN)이다.
+     */
+    post: operations['completeLesson']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/api/auth/guardian/signup': {
     parameters: {
       query?: never
@@ -298,7 +324,7 @@ export interface paths {
     }
     /**
      * 아이 내 정보
-     * @description 로그인한 아이의 이름과 지역을 돌려준다. 아이 토큰이 필요하다.
+     * @description 로그인한 아이의 이름, 지역, 훈련 누적 포인트(totalPoints), 레벨(level), 칭호(levelTitle)를 돌려준다. 아이 토큰이 필요하다.
      *     지역이 없던 시절에 만든 아이는 regionName 이 null 이다.
      *     토큰은 유효한데 아이가 없으면 401(UNAUTHORIZED), 보호자 토큰이면 403(FORBIDDEN)을 돌려준다.
      */
@@ -326,6 +352,77 @@ export interface paths {
      *     토큰의 아이가 없으면 401(UNAUTHORIZED), 보호자 토큰이면 403(FORBIDDEN)이다.
      */
     get: operations['getSections']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/children/me/training/lessons/{lessonId}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * 레슨 문제 조회
+     * @description 레슨 한 건의 정보와 검수 완료된 문제 목록(정답, 해설 포함)을 questionOrder 순서대로 돌려준다. 아이 토큰이 필요하다.
+     *     채점과 틀린 문제 다시 풀기는 프론트엔드가 처리한다.
+     *     정답 위치가 드러나지 않게 MULTIPLE_CHOICE와 ORDERING의 options는 내려줄 때 섞는다. OX는 섞지 않고 저장된 순서 그대로 내려준다(시드는 ["O", "X"]).
+     *     ORDERING의 answer는 올바른 순서이며, options는 answer와 다른 순서로 내려준다.
+     *     AVAILABLE 또는 COMPLETED 상태의 레슨만 조회할 수 있다. LOCKED 레슨은 403(LESSON_LOCKED), 없는 레슨은 404(LESSON_NOT_FOUND)이다.
+     *     토큰의 아이가 없으면 401(UNAUTHORIZED), 보호자나 관리자 토큰이면 403(FORBIDDEN)이다.
+     */
+    get: operations['getLesson']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/children/me/shelters': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * 우리 동네 대피소 목록
+     * @description 아이 지역의 지진 옥외대피소(운동장, 공원)를 이름 순서대로 돌려준다. 아이 토큰이 필요하다.
+     *     지금은 시연 지역인 대구광역시 북구에만 데이터가 있다. 다른 지역이나 지역이 없는 아이는 빈 배열이다.
+     *     아이 위치는 받지 않는다. 거리 계산과 가까운 순 정렬은 프론트엔드가 기기 안에서 한다.
+     *     토큰의 아이가 없으면 401(UNAUTHORIZED), 보호자나 관리자 토큰이면 403(FORBIDDEN)이다.
+     */
+    get: operations['getShelters']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/children/me/badges': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * 내 배지 목록 조회
+     * @description 전체 훈련 배지 5종을 id 순서대로 돌려준다. 아이 토큰이 필요하다.
+     *     획득한 배지는 earned=true와 earnedAt이 채워지고, 아직 못 받은 배지는 earned=false, earnedAt=null이다.
+     *     currentLessonCount는 해당 배지 조건에 대해 현재까지 완료한 레슨 수이며, requiredLessonCount를 넘지 않는다.
+     *     토큰의 아이가 없으면 401(UNAUTHORIZED), 보호자나 관리자 토큰이면 403(FORBIDDEN)이다.
+     */
+    get: operations['getBadges']
     put?: never
     post?: never
     delete?: never
@@ -490,6 +587,33 @@ export interface components {
       /** Format: date-time */
       linkCodeExpiresAt?: string
     }
+    CompleteLessonRequest: {
+      wrongQuestionIds: number[]
+    }
+    CompleteLessonResponse: {
+      /** Format: int64 */
+      lessonId?: number
+      alreadyCompleted?: boolean
+      /** Format: int32 */
+      pointsEarned?: number
+      /** Format: int32 */
+      totalPoints?: number
+      /** Format: int32 */
+      level?: number
+      levelTitle?: string
+      leveledUp?: boolean
+      /** Format: int64 */
+      nextLessonId?: number
+      newBadge?: components['schemas']['EarnedBadgeResponse']
+    }
+    EarnedBadgeResponse: {
+      /** Format: int64 */
+      id?: number
+      code?: string
+      name?: string
+      /** Format: int64 */
+      sectionId?: number
+    }
     SignupRequest: {
       loginId: string
       password: string
@@ -556,6 +680,11 @@ export interface components {
       id?: number
       name?: string
       regionName?: string
+      /** Format: int32 */
+      totalPoints?: number
+      /** Format: int32 */
+      level?: number
+      levelTitle?: string
     }
     TrainingLessonSummaryResponse: {
       /** Format: int64 */
@@ -579,6 +708,58 @@ export interface components {
       /** Format: int32 */
       totalLessonCount?: number
       lessons?: components['schemas']['TrainingLessonSummaryResponse'][]
+    }
+    TrainingLessonDetailResponse: {
+      /** Format: int64 */
+      id?: number
+      /** Format: int64 */
+      sectionId?: number
+      sectionCode?: string
+      /** Format: int32 */
+      step?: number
+      title?: string
+      /** @enum {string} */
+      status?: 'COMPLETED' | 'AVAILABLE' | 'LOCKED'
+      questions?: components['schemas']['TrainingQuestionResponse'][]
+    }
+    TrainingQuestionResponse: {
+      /** Format: int64 */
+      id?: number
+      /** Format: int32 */
+      questionOrder?: number
+      /** @enum {string} */
+      type?: 'OX' | 'MULTIPLE_CHOICE' | 'ORDERING'
+      question?: string
+      options?: string[]
+      answer?: string[]
+      explanation?: string
+    }
+    ShelterResponse: {
+      /** Format: int64 */
+      id?: number
+      name?: string
+      address?: string
+      /** Format: double */
+      latitude?: number
+      /** Format: double */
+      longitude?: number
+      type?: string
+    }
+    ChildBadgeResponse: {
+      /** Format: int64 */
+      id?: number
+      code?: string
+      name?: string
+      /** Format: int64 */
+      sectionId?: number
+      sectionCode?: string
+      /** Format: int32 */
+      requiredLessonCount?: number
+      /** Format: int32 */
+      currentLessonCount?: number
+      earned?: boolean
+      /** Format: date-time */
+      earnedAt?: string
     }
     ChildAlertResponse: {
       /** Format: int64 */
@@ -751,6 +932,32 @@ export interface operations {
         }
         content: {
           '*/*': components['schemas']['LinkCodeResponse']
+        }
+      }
+    }
+  }
+  completeLesson: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        lessonId: number
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CompleteLessonRequest']
+      }
+    }
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          '*/*': components['schemas']['CompleteLessonResponse']
         }
       }
     }
@@ -967,6 +1174,68 @@ export interface operations {
         }
         content: {
           '*/*': components['schemas']['TrainingSectionResponse'][]
+        }
+      }
+    }
+  }
+  getLesson: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        lessonId: number
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          '*/*': components['schemas']['TrainingLessonDetailResponse']
+        }
+      }
+    }
+  }
+  getShelters: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          '*/*': components['schemas']['ShelterResponse'][]
+        }
+      }
+    }
+  }
+  getBadges: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          '*/*': components['schemas']['ChildBadgeResponse'][]
         }
       }
     }
