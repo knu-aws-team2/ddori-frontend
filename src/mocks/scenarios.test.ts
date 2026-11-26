@@ -67,6 +67,8 @@ describe('MSW 시나리오', () => {
     'alert-heat',
     'alert-no-cards',
     'reply-not-found',
+    'guardian-live',
+    'guardian-unauthorized',
     'error',
     'offline',
   ])('%s 는 시나리오 이름이다', (name) => {

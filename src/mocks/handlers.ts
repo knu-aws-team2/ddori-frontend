@@ -18,13 +18,15 @@ import {
   findGuardianByLoginId,
   issueLinkCode,
 } from '@/mocks/db'
+import { listGuardianAlertsFor } from '@/mocks/guardian-alerts'
 import { isMockRegion, mockRegions } from '@/mocks/regions'
 import { shelterHandlers } from '@/mocks/shelters'
+import { sseResponse } from '@/mocks/sse'
 import { childToken, guardianToken } from '@/mocks/token'
 import { trainingHandlers } from '@/mocks/training'
 import type { components } from '@/shared/api/schema'
 
-// backend README 의 "인증", "아이 로그인", "아이 지역과 재난 알림 조회", "아이 응답" 절과 같은 규칙으로 답한다.
+// backend README 의 "인증", "아이 로그인", "아이 지역과 재난 알림 조회", "아이 응답", "보호자 아이 상태 조회", "보호자 실시간 갱신 스트림" 절과 같은 규칙으로 답한다.
 
 type LoginRequest = components['schemas']['LoginRequest']
 type SignupRequest = components['schemas']['SignupRequest']
@@ -216,6 +218,20 @@ const guardianHandlers: RequestHandler[] = [
       return HttpResponse.json(issueLinkCode(child))
     },
   ),
+
+  http.get('/api/guardians/me/alerts', ({ request }) => {
+    const auth = authenticateGuardian(request)
+    if ('error' in auth) return auth.error
+    return HttpResponse.json(listGuardianAlertsFor(auth.guardian.id))
+  }),
+
+  // 실시간 스트림. 기본은 connected 만 보내고 열어 둔다(15초 ping 은 흉내 내지 않는다).
+  // 401, 403 은 backend 처럼 스트림이 열리기 전에 JSON 으로 준다.
+  http.get('/api/guardians/me/events', ({ request }) => {
+    const auth = authenticateGuardian(request)
+    if ('error' in auth) return auth.error
+    return sseResponse(request, (sink) => sink.send('connected', {}))
+  }),
 ]
 
 export const alertNotFound = () =>
@@ -345,8 +361,8 @@ export const handlers: RequestHandler[] = [
 ]
 
 /**
- * empty 시나리오용. 목록 API 인 지역 목록, 아이 알림 목록, 학습 섹션 목록, 대피소 목록이 빈 배열이다. 인증 규칙은 default 와 같다.
- * 아이 화면(/child)은 알림이 없어 평상시(K-01)가 되고, 학습 탭(/child/learn)과 대피소 탭(/child/shelter)은 빈 상태다.
+ * empty 시나리오용. 목록 API 인 지역 목록, 아이 알림 목록, 학습 섹션 목록, 대피소 목록, 보호자 아이 상태가 빈 배열이다. 인증 규칙은 default 와 같다.
+ * 아이 화면(/child)은 알림이 없어 평상시(K-01)가 되고, 학습 탭(/child/learn)과 대피소 탭(/child/shelter)은 빈 상태다. 보호자 화면(/guardian)은 대기(P-01)가 된다.
  */
 export const emptyListHandlers: RequestHandler[] = [
   ...adminEmptyListHandlers,
@@ -367,6 +383,11 @@ export const emptyListHandlers: RequestHandler[] = [
   }),
   http.get('/api/children/me/shelters', ({ request }) => {
     const auth = authenticateChild(request)
+    if ('error' in auth) return auth.error
+    return HttpResponse.json([])
+  }),
+  http.get('/api/guardians/me/alerts', ({ request }) => {
+    const auth = authenticateGuardian(request)
     if ('error' in auth) return auth.error
     return HttpResponse.json([])
   }),

@@ -28,14 +28,26 @@ async function readCode(response: Response): Promise<string | null> {
 }
 
 /**
+ * 지금 토큰을 Bearer 로 붙이고, 붙인 토큰을 돌려준다(없으면 null).
+ * openapi-fetch 를 쓰지 않는 요청(보호자 실시간 스트림)도 이 함수로 붙인다.
+ */
+export function attachAccessToken(headers: Headers): string | null {
+  const token = getAccessToken()
+  if (token) headers.set('Authorization', `${BEARER_PREFIX}${token}`)
+  return token
+}
+
+/**
  * 401 UNAUTHORIZED 를 받으면 요청에 쓴 토큰을 지운다. 토큰이 지워지면 경로 보호가 로그인 화면으로 보낸다.
  * 요청을 보낸 사이 다시 로그인해 토큰이 바뀌었으면 새 토큰은 지우지 않는다.
+ * openapi-fetch 를 쓰지 않는 요청(보호자 실시간 스트림)도 이 함수로 같은 규칙을 따른다.
  */
-function forgetRejectedToken(
+export function forgetRejectedToken(
   usedToken: string | null,
+  status: number,
   code: string | null,
 ): void {
-  if (!usedToken || code !== ErrorCode.UNAUTHORIZED) return
+  if (status !== 401 || !usedToken || code !== ErrorCode.UNAUTHORIZED) return
   if (usedToken === getAccessToken()) clearAccessToken()
 }
 
@@ -45,13 +57,16 @@ const authMiddleware: Middleware = {
       request.headers.delete('Authorization')
       return request
     }
-    const token = getAccessToken()
-    if (token) request.headers.set('Authorization', `${BEARER_PREFIX}${token}`)
+    attachAccessToken(request.headers)
     return request
   },
   async onResponse({ request, response }) {
     if (response.status !== 401) return undefined
-    forgetRejectedToken(tokenOf(request), await readCode(response))
+    forgetRejectedToken(
+      tokenOf(request),
+      response.status,
+      await readCode(response),
+    )
     return undefined
   },
 }

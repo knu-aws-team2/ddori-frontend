@@ -10,7 +10,7 @@ DDORI(또리) 프론트엔드 레포다. 아이, 보호자 화면을 PWA 하나�
 
 ## 지금 상태
 
-화면 경로마다 빈 화면이 있다. 로그인, 가입, 아이 등록, 연결 코드 API 연결과 세션, 경로 보호(#29), 아이 재난 알림 조회와 응답 저장 API, 훅(#30, #32)이 들어왔고, 화면은 이후 이슈에서 채운다. PWA는 이후 이슈에서 한다.
+화면 경로마다 빈 화면이 있다. 로그인, 가입, 아이 등록, 연결 코드 API 연결과 세션, 경로 보호(#29), 아이 재난 알림 조회와 응답 저장 API, 훅(#30, #32), 보호자 실시간 상태(SSE) API와 훅(#33)이 들어왔고, 화면은 이후 이슈에서 채운다. PWA는 이후 이슈에서 한다.
 
 ## 개발 환경
 
@@ -94,25 +94,28 @@ TypeScript는 typescript-eslint가 7을 아직 지원하지 않아 6.x에 맞춘
 
 개발 서버를 `?scenario=<이름>`으로 열면 MSW가 `/api` 응답을 흉내 낸다. `scenario`가 없으면 MSW를 켜지 않고 실제 backend로 프록시된다. 모르는 이름이면 `default`로 켜고 콘솔에 알린다. 시나리오는 앱을 처음 열 때 주소에서 읽으므로, 화면을 옮겨 주소에서 `?scenario=`가 빠진 뒤 새로고침하면 MSW가 꺼진다.
 
-| 이름              | 응답                                                                                                                                          |
-| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `default`         | 기본 목데이터. 인증, 아이 등록, 연결 코드, 내 정보, 지역 목록, 아이 재난 알림 목록과 상세, 아이 응답 API를 backend 규칙대로 흉내 낸다.        |
-| `loading`         | 모든 `/api` 요청이 끝나지 않는다.                                                                                                             |
-| `empty`           | 목록 API가 빈 목록을 돌려준다. 지역 목록(`/api/regions`), 아이 알림 목록(`/api/children/me/alerts`), 학습 섹션(`/api/children/me/training/sections`), 대피소 목록(`/api/children/me/shelters`)이 빈 배열이라 `/child`는 평상시(K-01)이고 학습 탭과 대피소 탭은 빈 상태다. |
-| `alert-failed`    | 아이의 가장 최근 알림이 쉬운 말 변환에 실패한(`FAILED`) 알림이다. 기본 문장만 있고 단어 풀이가 없다. 행동 카드는 `FAILED`여도 backend처럼 호우 묶음 4장이 있다.                              |
-| `alert-water`     | 아이의 가장 최근 알림이 변환이 끝난(`DONE`) 호우 알림이다. 행동 카드 4장(WATER 묶음, 호우, 홍수, 태풍, 산사태 공통)이 있다.                  |
-| `alert-fire`      | 아이의 가장 최근 알림이 `DONE` 화재 알림이다. 행동 카드 4장(FIRE 묶음)이 있다.                                                                 |
-| `alert-heat`      | 아이의 가장 최근 알림이 `DONE` 폭염 알림이다. 행동 카드 4장(HEAT 묶음)이 있다.                                                                 |
-| `alert-no-cards`  | 아이의 가장 최근 알림이 `DONE` 미세먼지 알림이다. 묶음이 없는 종류라 행동 카드가 0장이다.                                                      |
-| `reply-not-found` | 아이 응답(`PUT .../reply`)이 `404`(`ALERT_NOT_FOUND`)다. 목록과 상세는 `default`와 같다.                                                      |
-| `error`           | 모든 `/api` 요청이 `500`(`INTERNAL_ERROR`)이다.                                                                                               |
-| `offline`         | 모든 `/api` 요청이 네트워크 오류다.                                                                                                           |
+| 이름                    | 응답                                                                                                                                                                                                                                                                                                                                |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `default`               | 기본 목데이터. 인증, 아이 등록, 연결 코드, 내 정보, 지역 목록, 아이 재난 알림 목록과 상세, 아이 응답, 보호자 아이 상태와 실시간 스트림 API를 backend 규칙대로 흉내 낸다.                                                                                                                                                            |
+| `loading`               | 모든 `/api` 요청이 끝나지 않는다.                                                                                                                                                                                                                                                                                                   |
+| `empty`                 | 목록 API가 빈 목록을 돌려준다. 지역 목록(`/api/regions`), 아이 알림 목록(`/api/children/me/alerts`), 학습 섹션(`/api/children/me/training/sections`), 대피소 목록(`/api/children/me/shelters`), 보호자 아이 상태(`/api/guardians/me/alerts`)가 빈 배열이라 `/child`는 평상시(K-01)이고 학습 탭과 대피소 탭은 빈 상태다. `/guardian`은 대기(P-01)다. |
+| `alert-failed`          | 아이의 가장 최근 알림이 쉬운 말 변환에 실패한(`FAILED`) 알림이다. 기본 문장만 있고 단어 풀이가 없다. 행동 카드는 `FAILED`여도 backend처럼 호우 묶음 4장이 있다.                                                                                                                                                                     |
+| `alert-water`           | 아이의 가장 최근 알림이 변환이 끝난(`DONE`) 호우 알림이다. 행동 카드 4장(WATER 묶음, 호우, 홍수, 태풍, 산사태 공통)이 있다.                                                                                                                                                                                                         |
+| `alert-fire`            | 아이의 가장 최근 알림이 `DONE` 화재 알림이다. 행동 카드 4장(FIRE 묶음)이 있다.                                                                                                                                                                                                                                                      |
+| `alert-heat`            | 아이의 가장 최근 알림이 `DONE` 폭염 알림이다. 행동 카드 4장(HEAT 묶음)이 있다.                                                                                                                                                                                                                                                      |
+| `alert-no-cards`        | 아이의 가장 최근 알림이 `DONE` 미세먼지 알림이다. 묶음이 없는 종류라 행동 카드가 0장이다.                                                                                                                                                                                                                                           |
+| `reply-not-found`       | 아이 응답(`PUT .../reply`)이 `404`(`ALERT_NOT_FOUND`)다. 목록과 상세는 `default`와 같다.                                                                                                                                                                                                                                            |
+| `guardian-live`         | 보호자 아이 상태 맨 위에 응답 전인 새 지진 알림이 있고(응답대기, P-02), 스트림을 열면 3초마다 응답 없음(재알림 1번), 괜찮아요(안전, P-03), 도와줘요(긴급, P-04, 위치 있음), 위치만 바뀜 이벤트가 온다. 다시 연결하면 처음부터 다시 보낸다.                                                                                          |
+| `guardian-unauthorized` | 보호자 아이 상태 조회와 실시간 스트림이 `401`(`UNAUTHORIZED`)이다. 토큰을 지우고 로그인 화면으로 간다.                                                                                                                                                                                                                              |
+| `error`                 | 모든 `/api` 요청이 `500`(`INTERNAL_ERROR`)이다.                                                                                                                                                                                                                                                                                     |
+| `offline`               | 모든 `/api` 요청이 네트워크 오류다.                                                                                                                                                                                                                                                                                                 |
 
 예: http://localhost:5173/child?scenario=loading
 
 - 시나리오는 `src/mocks/scenarios.ts`, 기본 핸들러는 `src/mocks/handlers.ts`에 둔다. 시나리오를 더하면 이 표도 고친다.
 - 목데이터는 `src/mocks/db.ts`의 메모리에 있고 새로고침하면 처음으로 돌아간다. 보호자 로그인은 가짜 계정 `guardian1`(비밀번호는 `db.ts`의 `mockGuardian`), 아이 로그인은 처음부터 발급해 둔 연결 코드 `024680`(10분, 한 번)으로 해 본다. 새로 가입하거나 아이를 등록해도 된다.
 - 아이 재난 알림 목데이터는 `src/mocks/alerts.ts`에 있다. 김아이(`대구광역시 북구`)의 가장 최근 알림은 5번 지진 알림으로, 상세를 두 번 읽으면 변환 중(`PENDING`)에서 `DONE`이 되고 행동 카드 4장이 있다. 행동 카드는 backend와 같이 재난 종류로 묶음을 고른다(지진 4장, 호우, 홍수, 태풍, 산사태 4장, 화재 4장, 폭염 4장, 그 밖은 0장). 그 밖에 `DONE`(3번 호우), `FAILED`(2번 폭염), 단어 풀이 없는 `DONE`(7번 미세먼지), 받지 않는 다른 지역 알림(1번)과 7일 지난 알림(6번)이 있다.
+- 보호자 아이 상태 목데이터는 `src/mocks/guardian-alerts.ts`에 있다. 김아이가 5번 지진에 도와줘요(위치 있음, 가장 최근이라 `/guardian`은 긴급), 3번 호우에 도와줘요(위치 없음), 8번 한파에 응답 전, 2번 폭염에 응답 없음(재알림 2번), 7번 미세먼지에 괜찮아요로 답한 값이다. 아이 쪽 목데이터와 따로 두어 아이 화면에서 응답해도 바뀌지 않는다. 스트림은 `connected`만 보내고 열어 둔다(`:ping`은 흉내 내지 않는다). `loading`, `error`, `offline`은 스트림과 조회에 같이 적용된다.
 - 테스트도 같은 핸들러로 시작하고, `server.use(...scenarios.error)`처럼 시나리오를 고른다. 처리하지 않은 요청은 오류로 본다(`onUnhandledFrame: 'error'`).
 - `public/mockServiceWorker.js`는 `npx msw init public`이 만든 파일이라 손으로 고치지 않는다. `package.json`의 `msw.workerDirectory`가 있어 msw를 설치하거나 올리면 다시 만들어진다.
 - 운영 빌드에는 MSW가 들어가지 않는다. MSW 코드는 개발 서버에서만 불러오고(`import.meta.env.DEV`), `dist`에 복사된 `mockServiceWorker.js`는 빌드 끝에 지운다(`vite.config.ts`).
@@ -128,6 +131,8 @@ API 명세는 backend Swagger가 원본이다. backend를 로컬에서 실행한
 - API 타입(`src/shared/api/schema.d.ts`)은 손으로 고치지 않는다. 로컬 backend를 띄운 뒤 `npm run api:types`로 다시 만든다(openapi-typescript가 http://localhost:8080/v3/api-docs 를 읽는다).
 - API는 `src/shared/api/client.ts`의 `apiClient`(openapi-fetch) 하나로 부르고, `callApi`로 감싸 실패를 `ApiError`(`kind`, `status`, `code`, `fieldErrors`)로 받는다. `/api/auth/**` 밖의 요청에는 토큰을 `Authorization: Bearer`로 붙인다.
 - 조회는 4xx면 다시 시도하지 않고 바로 오류를 보여 준다(`src/shared/lib/query-client.ts`).
+- 보호자 실시간 스트림(SSE)만 `src/shared/api/event-stream.ts`에서 `fetch`로 연다. `EventSource`는 `Authorization` 헤더를 붙일 수 없기 때문이다. 토큰 첨부와 `401` 처리는 `client.ts`의 `attachAccessToken`, `forgetRejectedToken`을 같이 쓰고, 경로는 같은 출처의 `/api`(상대 경로)만 쓴다. 토큰은 URL에 넣지 않는다.
+- 명세에 SSE 이벤트 본문 스키마가 없어서 이벤트 모양(`reply-changed`, `no-response`)은 backend README를 따라 `src/entities/alert/guardian-events.ts`에 손으로 적고, 받은 값을 검사한 뒤 쓴다.
 
 ### 아이 재난 알림
 
@@ -148,20 +153,50 @@ API 명세는 backend Swagger가 원본이다. backend를 로컬에서 실행한
 - 목록과 상세를 처음 불러오는 동안은 훈련도 잠금 카드도 그리지 않는다. 목록을 한 번도 못 불러왔으면(오류, 오프라인) 잠그지 않고 각 화면의 오류, 오프라인 안내를 보여 준다.
 - 개발 서버에서는 `?locked=1`(강제 잠금), `?locked=0`(강제 해제)으로 바로 확인할 수 있다.
 
-| 값                                      | 내용                                                                                                                                   |
-| --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `mode`                                  | `loading`, `error`(목록을 한 번도 못 불러옴), `idle`(K-01), `alert`(K-02~K-04)                                                         |
-| `alert`                                 | `mode`가 `alert`일 때 보여 줄 알림. 상세를 불러왔으면 상세 값이다.                                                                     |
-| `actionCards`                           | 행동 카드를 `step` 순서로 정리한 값. 진행 상태는 `useActionCards`가 메모리에만 두고(화면을 닫거나 새로고침하면 처음부터), 알림 id와 카드 문구가 같은 동안 유지한다. 둘 중 하나가 바뀌면 처음으로 돌아가고 되돌아오지 않는다. 카드가 0장이면 `allDone`은 false다. #21은 `useActionCards(current.alert?.id ?? null, current.actionCards)`를 부르고 `StepCard`로 그린다.                                                                       |
-| `conversion`                            | `converting`(변환 중, 기본 문장), `gaveUp`(다시 부르기를 멈춤), `justConverted`(보는 중에 `DONE`이 됨)                                 |
-| `reply.view.kind`                       | `none`, `saving`, `safe`(K-04), `help`, `helpLocating`, `helpLocationFailed`(K-03), `error`. 문구는 `replyViewMessage(view)`로 받는다. |
-| `reply.press`, `retry`, `retryLocation` | 응답 보내기, 못 보낸 응답 다시 보내기, 위치 다시 보내기                                                                                |
-| `problem`                               | 다시 부르지 못함(`error`, `offline`). 전에 받은 값은 그대로 둔다.                                                                      |
+| 값                                      | 내용                                                                                                                                                                                                                                                                                                                                                                  |
+| --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `mode`                                  | `loading`, `error`(목록을 한 번도 못 불러옴), `idle`(K-01), `alert`(K-02~K-04)                                                                                                                                                                                                                                                                                        |
+| `alert`                                 | `mode`가 `alert`일 때 보여 줄 알림. 상세를 불러왔으면 상세 값이다.                                                                                                                                                                                                                                                                                                    |
+| `actionCards`                           | 행동 카드를 `step` 순서로 정리한 값. 진행 상태는 `useActionCards`가 메모리에만 두고(화면을 닫거나 새로고침하면 처음부터), 알림 id와 카드 문구가 같은 동안 유지한다. 둘 중 하나가 바뀌면 처음으로 돌아가고 되돌아오지 않는다. 카드가 0장이면 `allDone`은 false다. #21은 `useActionCards(current.alert?.id ?? null, current.actionCards)`를 부르고 `StepCard`로 그린다. |
+| `conversion`                            | `converting`(변환 중, 기본 문장), `gaveUp`(다시 부르기를 멈춤), `justConverted`(보는 중에 `DONE`이 됨)                                                                                                                                                                                                                                                                |
+| `reply.view.kind`                       | `none`, `saving`, `safe`(K-04), `help`, `helpLocating`, `helpLocationFailed`(K-03), `error`. 문구는 `replyViewMessage(view)`로 받는다.                                                                                                                                                                                                                                |
+| `reply.press`, `retry`, `retryLocation` | 응답 보내기, 못 보낸 응답 다시 보내기, 위치 다시 보내기                                                                                                                                                                                                                                                                                                               |
+| `problem`                               | 다시 부르지 못함(`error`, `offline`). 전에 받은 값은 그대로 둔다.                                                                                                                                                                                                                                                                                                     |
 
 - 목록은 화면이 보이는 동안 10초마다 다시 부르고, 백그라운드 탭에서는 멈추고, 돌아오면 바로 부른다. 변환 중(`PENDING`)인 상세는 3초마다 최대 10번 다시 부르고, 백그라운드 탭에서는 멈춘다. `401`, `403`이면 둘 다 멈춘다.
 - 응답은 누른 순서대로 하나씩 보낸다. 같은 값을 보내는 중이거나 이미 저장된 값을 다시 누르면 보내지 않는다. 자동으로 다시 보내지 않고, 15초가 지나면 끊고 다시 보내기를 보여 준다.
 - 위치는 "도와줘요"를 누를 때만 찾는다(권한도 이때 묻는다). "도와줘요"를 먼저 보내고, 위치를 찾으면 붙여 다시 보낸다. 위치를 못 찾거나 못 보내도 "도와줘요"는 저장된 채로 두고 위치만 못 보냈다고 알린다. 찾는 사이 "괜찮아요"를 누르거나 다른 알림으로 바뀌면 찾은 위치는 버린다.
 - 위치는 보내는 요청에만 담는다. 로그, URL, localStorage, Query 캐시에 남기지 않고, 상세의 `myReply`에서도 위치를 뺀다.
+
+### 보호자 실시간 상태
+
+`/guardian` 한 화면이 대기(P-01), 응답대기(P-02), 안전(P-03), 긴급(P-04)을 오간다. 화면은 `useGuardianStatus`(`src/features/guardian-alerts/use-guardian-status.ts`) 하나로 지금 보여 줄 StatusCard, 아이별 상태, 도와줘요 위치, 최근 기록, 연결 상태를 받는다.
+
+StatusCard는 이렇게 고른다(`src/features/guardian-alerts/child-state.ts`의 `cardKindOf`).
+
+1. 보호자 알림 목록(`GET /api/guardians/me/alerts`, 최근 7일)에서 받은 시각(`issuedAt`)이 가장 늦은 알림 하나만 본다. 그보다 앞선 알림은 카드에 쓰지 않는다.
+2. 그 알림의 아이마다 상태를 정한다. `reply`가 있으면 응답(괜찮아요, 도와줘요), 없고 `noResponseSince`가 있으면 응답 없음, 둘 다 없으면 응답 전이다.
+3. 알림이 없으면(맞춰 볼 아이가 없어도) 대기다.
+4. 한 아이라도 도와줘요면 긴급이다. 다른 아이가 응답 전이거나 괜찮아요여도 긴급이 먼저다.
+5. 모든 아이가 괜찮아요면 안전이다.
+6. 그 밖(응답 전이나 응답 없음인 아이가 있음)은 응답대기다.
+
+| 값                  | 내용                                                                                                                       |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `mode`              | `loading`, `error`(한 번도 못 받음), `idle`(대기), `waiting`(응답대기), `safe`(안전), `emergency`(긴급)                    |
+| `card`              | StatusCard 제목과 설명(`cardText`). `loading`, `error`면 `null`                                                            |
+| `alert`, `children` | 카드에 쓴 가장 최근 알림과 그 아이별 상태. 상태 글은 `childStateLabel(state)`                                              |
+| `helpLocations`     | 도와줘요라고 답한 아이와 위치(못 받았으면 `null`). 글은 `helpLocationText(help)`                                           |
+| `records`           | 최근 기록. 알림 수신, 아이 응답, 응답 없음(재알림)을 최신순으로. 글은 `recordText(record)`. 새 API 없이 받은 값으로 만든다 |
+| `connection`        | `connecting`, `open`, `reconnecting`, `stopped`. 안내 글은 `connectionNotice`                                              |
+| `problem`           | 다시 받지 못함(`error`, `offline`). 전에 받은 값은 그대로 둔다                                                             |
+| `announcement`      | 스트림으로 바뀐 상태. 글은 `announcementText`. 같은 응답을 다시 받으면 바뀌지 않는다                                       |
+| `retry`             | 연결돼 있으면 조회를 다시 부르고, 아니면 재연결을 기다리지 않고 스트림을 다시 연다                                         |
+
+- 실시간 갱신은 `GET /api/guardians/me/events`(SSE)다. 스트림을 먼저 열고 `connected`를 받은 뒤 초기 조회를 부른다. 다시 연결할 때도 `connected` 뒤에 다시 부른다.
+- 이벤트(`reply-changed`, `no-response`)는 Query 캐시의 그 (알림, 아이)에 합친다(`merge.ts`). 같은 (알림, 아이)는 `respondedAt`을 문자열이 아니라 시각으로 읽어 더 늦은 값을 남기고, `statusChanged`가 `false`면 위치만 바꾸고, 응답이 있는 아이의 `no-response`는 무시한다. 캐시에 없는 알림이나 아이면 초기 조회를 다시 부른다. 조회 결과에도 같은 규칙으로 그 사이 받은 이벤트 값을 지킨다.
+- 끊기거나 네트워크 오류면 1초부터 두 배씩 최대 30초(±20% 흔들림)를 기다려 다시 연결한다. `connected`를 받으면 다시 1초부터다. 서버가 30분 뒤 연결을 끝내도 같은 방법으로 다시 붙는다. `401`이면 멈추고 토큰을 지워 로그인 화면으로 간다. `403`이면 멈추고 앱 공통 403 처리(`src/app/RootLayout.tsx`)로 넘긴다. 화면을 떠나거나, 로그아웃하거나, 토큰이 바뀌면 끊고 기다리던 재연결도 지운다. 백그라운드 탭에서도 연결은 둔다.
+- 위치는 메모리의 Query 캐시와 화면에만 둔다. 로그, URL, `localStorage`에 남기지 않고, 최근 기록과 읽기 프로그램 알림 글에도 넣지 않는다.
 
 ## 작업 방법
 

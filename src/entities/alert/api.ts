@@ -34,7 +34,27 @@ export const alertKeys = {
   childList: () => [...alertKeys.all, 'child-list'] as const,
   childDetail: (alertId: number) =>
     [...alertKeys.all, 'child-detail', alertId] as const,
+  guardianList: () => [...alertKeys.all, 'guardian-list'] as const,
 }
+
+/**
+ * 보호자가 보는 알림 한 건. children 에 그 알림 지역에 맞는 내 아이의 응답 상태가 아이 id 순으로 온다.
+ * 명세 타입에는 null 이 없지만 backend 는 reply, location, noResponseSince 가 없으면 null 을 준다.
+ */
+export type GuardianAlert = components['schemas']['GuardianAlertResponse']
+export type GuardianChildReply = components['schemas']['ChildReply']
+/** 보호자 쪽 응답. 아이 쪽(SavedReply)과 달리 "도와줘요" 위치를 담는다. 위치는 메모리의 Query 캐시에만 둔다. */
+export type AlertReply = components['schemas']['AlertReplyResponse']
+
+/** 보호자 토큰. 최근 7일, 내 아이 지역 알림, 최신순, 최대 20건. 해당하는 알림이 없으면 빈 배열이다. */
+export function fetchGuardianAlerts(
+  signal?: AbortSignal,
+): Promise<GuardianAlert[]> {
+  return callApi(() => apiClient.GET('/api/guardians/me/alerts', { signal }))
+}
+
+/** 보호자 실시간 갱신 스트림 경로. 보호자 토큰이 필요하다. 같은 출처의 상대 경로만 쓴다. */
+export const GUARDIAN_EVENTS_PATH = '/api/guardians/me/events'
 
 export function fetchChildAlerts(signal?: AbortSignal): Promise<ChildAlert[]> {
   return callApi(() => apiClient.GET('/api/children/me/alerts', { signal }))

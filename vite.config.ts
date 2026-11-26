@@ -41,5 +41,7 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     setupFiles: ['./src/setup-tests.ts'],
+    // 여러 파일을 함께 돌리면 스트림과 재연결을 기다리는 테스트가 몇 초 걸린다. 기본 5초는 여유가 적다.
+    testTimeout: 15_000,
   },
 })
