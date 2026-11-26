@@ -45,12 +45,13 @@ export function useCurrentChildAlert() {
   const list = useChildAlerts()
   const latest = pickLatestAlert(list.data)
   const alertId = latest?.id ?? null
-  const detail = useChildAlertDetail(alertId)
+  const detail = useChildAlertDetail(alertId, latest)
   const data = detail.query.data
   const saved = data?.myReply?.status ?? null
   const reply = useAlertReply(alertId, saved)
 
-  const holdEndsAt = replyHoldEndsAt(data?.myReply)
+  const holdEndsAt = replyHoldEndsAt(data?.myReply, reply.localReply)
+
   // 응답 뒤 화면을 보여 주는 시간이 지나면 값을 바꿔 다시 계산하게 한다.
   const [holdTick, setHoldTick] = useState(0)
   const showing = useMemo(
@@ -64,7 +65,8 @@ export function useCurrentChildAlert() {
     const delay = Math.min(Math.max(holdEndsAt - Date.now(), 0), MAX_TIMEOUT_MS)
     const timer = window.setTimeout(() => setHoldTick((n) => n + 1), delay)
     return () => window.clearTimeout(timer)
-  }, [holdEndsAt, showing])
+    // holdTick 은 타이머가 조금 일찍 울려 아직 보여 줄 때 남은 시간만큼 다시 맞추려고 넣는다.
+  }, [holdEndsAt, showing, holdTick])
 
   let mode: CurrentAlertMode
   if (!list.data) mode = list.isError ? 'error' : 'loading'

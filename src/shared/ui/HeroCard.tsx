@@ -1,0 +1,111 @@
+import riri from '@/shared/assets/characters/riri.png'
+import toto from '@/shared/assets/characters/toto.png'
+import totoCheer from '@/shared/assets/characters/toto-cheer.png'
+import totoEvacuate from '@/shared/assets/characters/toto-evacuate.png'
+import { Icon, type IconName } from '@/shared/ui/Icon'
+
+export type HeroCharacter = 'toto' | 'toto-evacuate' | 'toto-cheer' | 'riri'
+export type HeroTone = 'green' | 'red' | 'pink' | 'yellow'
+
+type HeroCardProps = {
+  /** 캐릭터 그림. 그림마다 Figma 크기와 위치가 달라서 이름으로 고른다 */
+  character: HeroCharacter
+  /**
+   * 카드 배경과 원 색. 초록(아이 평상시, 완료), 빨강(재난 알림), 분홍(보호자), 노랑(Figma에 없음).
+   * 캐릭터와 따로 고를 수 있다(예: 리리 + 초록)
+   */
+  tone: HeroTone
+  /** 제목. \n 으로 줄을 바꾼다 */
+  title: string
+  /** 제목 아래 설명. 없으면 그리지 않는다 */
+  description?: string
+  /** 오른쪽 위 작은 아이콘 배지. label은 스크린 리더가 읽는 이름(예: 지진) */
+  badge?: { icon: IconName; label: string }
+  className?: string
+}
+
+/*
+ * 그림 칸(266×277) 안에서의 Figma 크기와 위치.
+ * 37:1085 toto, 55:1498 toto-evacuate, 55:1934 toto-cheer, 43:219 riri
+ */
+const characters: Record<HeroCharacter, { src: string; className: string }> = {
+  toto: { src: toto, className: 'top-8 left-9.5 h-57.75 w-48.25' },
+  'toto-evacuate': {
+    src: totoEvacuate,
+    className: 'top-3 left-0 h-70.25 w-58.75',
+  },
+  'toto-cheer': {
+    src: totoCheer,
+    className: 'top-2.75 left-5.5 h-66.5 w-55.5',
+  },
+  riri: { src: riri, className: 'top-8 left-7.75 h-61 w-51.25' },
+}
+
+const tones: Record<HeroTone, { card: string; circle: string }> = {
+  green: { card: 'bg-success-status', circle: 'bg-primary' },
+  red: { card: 'bg-danger-hero', circle: 'bg-danger-muted' },
+  // Figma 원 색은 #FF8CB7 이지만 토큰이 없어서 guardian(#FC93BB)으로 맞췄다
+  pink: { card: 'bg-guardian-muted', circle: 'bg-guardian' },
+  // Figma에 없는 색. 요청으로 추가했고 기존 노랑 토큰으로 맞췄다
+  yellow: { card: 'bg-accent-soft', circle: 'bg-accent' },
+}
+
+/**
+ * 화면 위쪽의 "원 배경 + 캐릭터 + 제목, 설명" 카드.
+ * Figma 37:1085(아이 평상시), 55:1498(재난 알림), 55:1934(괜찮아요 완료), 43:219(보호자).
+ * 폭은 부모 폭 전체(콘텐츠 폭 342px).
+ */
+export function HeroCard({
+  character,
+  tone,
+  title,
+  description,
+  badge,
+  className,
+}: HeroCardProps) {
+  const c = characters[character]
+  const t = tones[tone]
+  return (
+    <section
+      data-tone={tone}
+      className={[
+        'flex w-full flex-col items-center overflow-hidden rounded-hero px-9.5 py-6 text-center text-ink',
+        t.card,
+        className,
+      ]
+        .filter(Boolean)
+        .join(' ')}
+    >
+      <div className="relative h-69.25 w-66.5 shrink-0 overflow-hidden">
+        <span
+          data-hero-circle
+          className={`absolute top-0 left-3.75 size-59.25 rounded-full ${t.circle}`}
+        />
+        <img
+          src={c.src}
+          alt=""
+          data-character={character}
+          className={`absolute max-w-none object-contain ${c.className}`}
+        />
+        {badge && (
+          <span
+            role="img"
+            aria-label={badge.label}
+            className="absolute top-3.75 left-48.75 flex items-center justify-center rounded-full bg-danger p-2.5"
+          >
+            <Icon name={badge.icon} size={26} className="text-surface" />
+          </span>
+        )}
+      </div>
+
+      <h2 className="w-67.5 font-display text-hero whitespace-pre-line">
+        {title}
+      </h2>
+      {description && (
+        <p className="w-61.5 text-label leading-[1.45] font-medium">
+          {description}
+        </p>
+      )}
+    </section>
+  )
+}

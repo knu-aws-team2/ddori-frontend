@@ -1,5 +1,5 @@
 import { delay, http, HttpResponse, type RequestHandler } from 'msw'
-import { ensureLatestFailedAlert } from '@/mocks/alerts'
+import { ensureLatestAlert, type MockAlert } from '@/mocks/alerts'
 import { ensureLiveAlert, runLiveTimeline } from '@/mocks/guardian-alerts'
 import {
   alertNotFound,
@@ -13,6 +13,35 @@ import { sseResponse } from '@/mocks/sse'
 
 // 개발 서버에서 ?scenario=<이름> 으로 고르는 MSW 응답 묶음. 테스트에서는 server.use(...scenarios.<이름>) 로 고른다.
 // 이름별 동작은 README 의 "MSW 시나리오" 표에 적는다.
+type LatestAlert = Parameters<typeof ensureLatestAlert>[0]
+
+const NO_TERMS = { easyMessage: '', terms: [] } satisfies MockAlert['converted']
+
+// 요청이 올 때마다 가장 최근 알림을 (한 번만) 더하고, 응답은 default 핸들러에 맡긴다.
+function withLatestAlert(alert: LatestAlert): RequestHandler[] {
+  return [
+    http.all('/api/*', () => {
+      ensureLatestAlert(alert)
+    }),
+    ...handlers,
+  ]
+}
+
+const doneAlert = (
+  id: number,
+  disasterType: string,
+  originalMessage: string,
+  easyMessage: string,
+): LatestAlert => ({
+  id,
+  disasterType,
+  emergencyStep: '긴급재난',
+  originalMessage,
+  conversionStatus: 'DONE',
+  converted: { easyMessage, terms: [] },
+  pendingReadsLeft: null,
+})
+
 export const scenarios = {
   default: handlers,
   // 모든 /api 요청이 끝나지 않는다.
@@ -25,13 +54,50 @@ export const scenarios = {
   // 목록 API(지역 목록, 아이 알림 목록, 보호자 아이 상태)가 빈 목록을 돌려준다. 나머지는 default 와 같다.
   empty: [...emptyListHandlers, ...handlers],
   // 아이의 가장 최근 알림이 쉬운 말 변환에 실패한(FAILED) 알림이다. 기본 문장만 있고 단어 풀이가 없다.
-  // 응답을 돌려주지 않으면 다음 핸들러(default)가 응답한다.
-  'alert-failed': [
-    http.all('/api/*', () => {
-      ensureLatestFailedAlert()
-    }),
-    ...handlers,
-  ],
+  // 응답을 돌려주지 않으면 다음 핸들러(default)가 응답한다. (alert-water 부터 alert-no-cards 까지도 같다.)
+  'alert-failed': withLatestAlert({
+    id: 8,
+    disasterType: '호우',
+    emergencyStep: '긴급재난',
+    originalMessage:
+      '[대구광역시] 북구 일대 시간당 50mm 이상 강한 비. 하천변, 지하차도 이용을 자제하세요.',
+    conversionStatus: 'FAILED',
+    converted: NO_TERMS,
+    pendingReadsLeft: null,
+  }),
+  // 아이의 가장 최근 알림이 호우(WATER 묶음, 카드 9장), 화재(FIRE, 8장), 폭염(HEAT, 8장), 미세먼지(묶음 없음, 카드 0장)다. 변환은 끝났다(DONE).
+  'alert-water': withLatestAlert(
+    doneAlert(
+      20,
+      '호우',
+      '[대구광역시] 북구 일대 호우경보 발효. 하천변과 지하차도 이용을 자제하세요.',
+      '비가 아주 많이 와요. 물가에 가지 말고 안전한 곳에 있어요.',
+    ),
+  ),
+  'alert-fire': withLatestAlert(
+    doneAlert(
+      21,
+      '화재',
+      '[대구광역시] 북구 일대 화재 발생. 인근 주민은 창문을 닫고 안전에 유의 바랍니다.',
+      '근처에 불이 났어요. 어른 말을 잘 듣고 안전한 곳으로 가요.',
+    ),
+  ),
+  'alert-heat': withLatestAlert(
+    doneAlert(
+      22,
+      '폭염',
+      '[대구광역시] 북구 일대 폭염경보 발효. 야외활동을 자제하고 물을 충분히 마시세요.',
+      '아주 더운 날이에요. 물을 자주 마시고 그늘에서 쉬어요.',
+    ),
+  ),
+  'alert-no-cards': withLatestAlert(
+    doneAlert(
+      23,
+      '미세먼지',
+      '[환경부] 대구 북구 미세먼지 농도가 매우 높습니다. 외출 시 마스크를 착용하세요.',
+      '공기가 많이 나빠요. 밖에 나갈 때 마스크를 써요.',
+    ),
+  ),
   // 아이 응답("괜찮아요", "도와줘요")이 응답할 수 없는 알림(ALERT_NOT_FOUND)으로 실패한다. 목록과 상세는 default 와 같다.
   'reply-not-found': [
     http.put('/api/children/me/alerts/:alertId/reply', ({ request }) => {

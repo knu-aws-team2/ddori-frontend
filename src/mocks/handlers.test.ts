@@ -68,7 +68,18 @@ describe('MSW 인증 핸들러', () => {
       id: 10,
       name: '김아이',
       regionName: '대구광역시 북구',
+      totalPoints: 0,
+      level: 1,
+      levelTitle: '새싹 대원',
     })
+  })
+
+  it('지역이 없는 아이의 내 정보는 regionName 키를 null 로 보낸다', async () => {
+    const response = await call('GET', '/api/children/me', {
+      token: childToken(11),
+    })
+    const body = (await response.json()) as Record<string, unknown>
+    expect(body).toHaveProperty('regionName', null)
   })
 
   it('보호자 토큰으로 내 정보를 본다', async () => {

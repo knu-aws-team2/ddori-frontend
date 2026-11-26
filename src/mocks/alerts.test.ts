@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { mockReplyOf } from '@/mocks/alerts'
+import { mockReplyOf, putMockAlert, type MockAlert } from '@/mocks/alerts'
 import { server } from '@/mocks/node'
 import { scenarios } from '@/mocks/scenarios'
 import { childToken, guardianToken } from '@/mocks/token'
@@ -187,5 +187,67 @@ describe('MSW 아이 알림 핸들러', () => {
     })
     expect(response.status).toBe(404)
     expect(mockReplyOf(10, 3)).toBeUndefined()
+  })
+})
+
+// 재난 종류에서 행동 카드 묶음을 고르는 규칙과 문장은 backend 의 R__seed_action_cards.sql 을 따른다.
+describe('MSW 행동 카드 묶음', () => {
+  function alertOf(id: number, disasterType: string): MockAlert {
+    return {
+      id,
+      regionName: '대구광역시 북구',
+      disasterType,
+      emergencyStep: '긴급재난',
+      issuedAt: Date.now(),
+      originalMessage: `[테스트] ${disasterType}`,
+      conversionStatus: 'DONE',
+      converted: { easyMessage: '쉬운 말', terms: [] },
+      pendingReadsLeft: null,
+    }
+  }
+
+  async function cardsOf(
+    id: number,
+    disasterType: string,
+  ): Promise<{ step: number; text: string }[]> {
+    putMockAlert(alertOf(id, disasterType))
+    const detail = await json<{
+      actionCards: { step: number; text: string }[]
+    }>(await call('GET', `/api/children/me/alerts/${id}`))
+    return detail.actionCards
+  }
+
+  it.each([
+    ['지진', 6, '흔들리면 책상 밑으로 들어가 책상 다리를 꼭 잡아요.'],
+    ['호우', 9, '건물 안에 있어요.'],
+    ['홍수', 9, '건물 안에 있어요.'],
+    ['태풍', 9, '건물 안에 있어요.'],
+    ['산사태', 9, '건물 안에 있어요.'],
+    ['화재', 8, '연기가 안 들어오면 창문을 닫고 기다려요.'],
+    ['폭염', 8, '되도록 밖에서 놀지 않아요.'],
+  ])('%s 는 카드 %i장이고 첫 문장이 backend 와 같다', async (type, count, first) => {
+    const cards = await cardsOf(40, type)
+    expect(cards).toHaveLength(count)
+    expect(cards.map((card) => card.step)).toEqual(
+      Array.from({ length: count }, (_, index) => index + 1),
+    )
+    expect(cards[0]?.text).toBe(first)
+  })
+
+  it('묶음이 없는 재난 종류(미세먼지)는 카드가 없다', async () => {
+    await expect(cardsOf(41, '미세먼지')).resolves.toEqual([])
+  })
+
+  it('변환에 실패한(FAILED) 호우 알림 상세에도 카드 9장이 있다', async () => {
+    server.use(...scenarios['alert-failed'])
+    const list = await json<{ id: number }[]>(
+      await call('GET', '/api/children/me/alerts'),
+    )
+    const latest = list[0]
+    const detail = await json<Detail>(
+      await call('GET', `/api/children/me/alerts/${latest?.id}`),
+    )
+    expect(detail.conversionStatus).toBe('FAILED')
+    expect(detail.actionCards).toHaveLength(9)
   })
 })

@@ -327,7 +327,18 @@ const childHandlers: RequestHandler[] = [
     const auth = authenticateChild(request)
     if ('error' in auth) return auth.error
     const { id, name, regionName } = auth.child
-    return HttpResponse.json({ id, name, regionName })
+    // backend 는 지역이 없으면 regionName 을 null 로 보낸다(Spring 기본값). 생성 타입은 string? 이라 null 을 넓혀 적는다.
+    const body: Omit<components['schemas']['ChildMeResponse'], 'regionName'> & {
+      regionName: string | null
+    } = {
+      id,
+      name,
+      regionName,
+      totalPoints: 0,
+      level: 1,
+      levelTitle: '새싹 대원',
+    }
+    return HttpResponse.json(body)
   }),
 
   http.get('/api/children/me/alerts', ({ request }) => {

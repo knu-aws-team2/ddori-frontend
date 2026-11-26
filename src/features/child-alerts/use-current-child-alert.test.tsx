@@ -24,7 +24,7 @@ import {
   saveReplyFor,
   type MockAlert,
 } from '@/mocks/alerts'
-import { resetMockDb } from '@/mocks/db'
+import { addChild, resetMockDb } from '@/mocks/db'
 import { alertNotFound, problem } from '@/mocks/handlers'
 import { server } from '@/mocks/node'
 import { scenarios } from '@/mocks/scenarios'
@@ -145,7 +145,7 @@ function countRequests(path: string) {
   return counter
 }
 
-/** 가장 최근 알림이 되게 넣는 변환이 끝난(DONE) 호우 알림. 행동 카드는 mocks/alerts.ts 기준 없음. */
+/** 가장 최근 알림이 되게 넣는 변환이 끝난(DONE) 호우 알림. 행동 카드는 mocks/alerts.ts 기준 호우 묶음 9장. */
 function rainAlert(overrides: Partial<MockAlert> = {}): MockAlert {
   return {
     id: 9,
@@ -220,6 +220,57 @@ describe('useCurrentChildAlert: 지금 보여 줄 알림', () => {
     expect(await heading('평상시')).toBeInTheDocument()
   })
 
+  it('타이머가 예정보다 조금 일찍 울려도 남은 시간 뒤에 다시 맞춰 평상시로 바뀐다', async () => {
+    // 시계(Date)는 두고 타이머만 가짜로 돌려, 타이머가 시계보다 앞서 울리는 경우를 만든다.
+    vi.useFakeTimers({
+      toFake: ['setTimeout', 'clearTimeout'],
+      shouldAdvanceTime: true,
+    })
+    putMockAlert(rainAlert())
+    const { user } = renderChild({ fakeTimers: true })
+    await heading('재난 알림')
+    await user.click(button('괜찮아요'))
+    expect(await replyKind('safe')).toBeInTheDocument()
+
+    // 응답 뒤 화면은 기기 시계로 저장된 시각부터 센다. 이 시각은 그보다 조금 늦다.
+    const savedAt = Date.now()
+    const now = vi.spyOn(Date, 'now')
+    try {
+      // 타이머는 예정대로 울렸지만 시계는 5초 덜 갔다.
+      now.mockReturnValue(savedAt + REPLIED_ALERT_HOLD_MS - 5_000)
+      await advance(REPLIED_ALERT_HOLD_MS)
+      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
+        '재난 알림',
+      )
+      now.mockReturnValue(savedAt + REPLIED_ALERT_HOLD_MS)
+      await advance(5_000)
+      expect(await heading('평상시')).toBeInTheDocument()
+    } finally {
+      // 정리 단계의 목데이터 초기화가 어긋난 시계를 쓰지 않게, 단언이 실패해도 바로 되돌린다.
+      now.mockRestore()
+    }
+  })
+
+  it('기기 시계가 서버보다 30분 넘게 앞서도 방금 한 응답의 화면은 바로 사라지지 않는다', async () => {
+    putMockAlert(rainAlert())
+    const realNow = Date.now.bind(Date)
+    const now = vi
+      .spyOn(Date, 'now')
+      .mockImplementation(() => realNow() + REPLIED_ALERT_HOLD_MS + 60_000)
+    try {
+      const { user } = renderChild()
+      await heading('재난 알림')
+      await user.click(button('괜찮아요'))
+      expect(await replyKind('safe')).toBeInTheDocument()
+      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
+        '재난 알림',
+      )
+    } finally {
+      // 정리 단계의 목데이터 초기화가 어긋난 시계를 쓰지 않게, 단언이 실패해도 바로 되돌린다.
+      now.mockRestore()
+    }
+  })
+
   it('목록에 새 알림이 생기면 다음 조회에서 그 알림으로 바뀐다', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     renderChild({ fakeTimers: true })
@@ -246,6 +297,21 @@ describe('useCurrentChildAlert: 지금 보여 줄 알림', () => {
     expect(await heading('재난 알림')).toBeInTheDocument()
     expect(await screen.findByText('문제: error')).toBeInTheDocument()
     expect(button('도와줘요')).toBeEnabled()
+  })
+
+  it('상세를 못 불러온 채로 응답해도 보낸 값이 저장됐다고 보여 준다', async () => {
+    server.use(
+      http.get(DETAIL_PATH, () =>
+        problem(500, 'INTERNAL_ERROR', '잠시 후 다시 시도해 주세요.'),
+      ),
+    )
+    const { user } = renderChild()
+    expect(await heading('재난 알림')).toBeInTheDocument()
+    expect(await screen.findByText('문제: error')).toBeInTheDocument()
+
+    await user.click(button('괜찮아요'))
+    expect(await replyKind('safe')).toBeInTheDocument()
+    expect(mockReplyOf(CHILD.id, 5)?.status).toBe('SAFE')
   })
 
   it('상세가 ALERT_NOT_FOUND 면 평상시로 두고 목록을 다시 부른다', async () => {
@@ -387,6 +453,27 @@ describe('useCurrentChildAlert: 다시 불러오기', () => {
     expect(await screen.findByText('바꾸기 멈춤')).toBeInTheDocument()
     await advance(PENDING_REFETCH_MS * 3)
     expect(detail.count).toBe(2 + MAX_PENDING_REFETCHES)
+  })
+
+  it('상세가 변환 중에 멈춰 있어도 목록이 DONE 으로 바뀌면 상세를 다시 불러와 쉬운 말을 보여 준다', async () => {
+    putMockAlert(rainAlert({ conversionStatus: 'PENDING' }))
+    const detail = countRequests(DETAIL_PATH)
+    renderChild({ fakeTimers: true })
+    await heading('재난 알림')
+    for (let poll = 1; poll <= MAX_PENDING_REFETCHES; poll += 1) {
+      await advance(PENDING_REFETCH_MS)
+    }
+    expect(await screen.findByText('바꾸기 멈춤')).toBeInTheDocument()
+    const stopped = detail.count
+
+    // 늦게 변환이 끝났다. 목록을 다시 불러올 때 알게 된다.
+    putMockAlert(rainAlert({ conversionStatus: 'DONE' }))
+    await advance(ALERT_LIST_REFETCH_MS)
+    expect(
+      await screen.findByText('비가 아주 많이 와요. 물가에 가지 말아요.'),
+    ).toBeVisible()
+    expect(screen.queryByText('바꾸는 중')).toBeNull()
+    expect(detail.count).toBeGreaterThan(stopped)
   })
 })
 
@@ -730,6 +817,59 @@ describe('useCurrentChildAlert: 응답 보내기', () => {
       expect(screen.queryByRole('alert')).toBeNull()
     },
   )
+
+  it('같은 화면에서 다른 아이의 토큰으로 바뀌면 앞 아이의 저장된 응답을 보여 주지 않고 새 아이의 응답을 보낸다', async () => {
+    const authorizations: (string | null)[] = []
+    server.use(
+      http.put(REPLY_PATH, ({ request }) => {
+        authorizations.push(request.headers.get('authorization'))
+        return undefined
+      }),
+    )
+    const { user } = await openRainAlert()
+    await user.click(button('괜찮아요'))
+    expect(await replyKind('safe')).toBeInTheDocument()
+    expect(authorizations).toHaveLength(1)
+
+    // 다른 탭에서 같은 지역의 다른 아이로 로그인했다(화면은 그대로 열려 있다).
+    const other = addChild({
+      guardianId: 1,
+      name: '박아이',
+      regionName: CHILD.regionName,
+    })
+    const otherToken = childToken(other.id)
+    act(() => setAccessToken(otherToken))
+
+    expect(await replyKind('none')).toBeInTheDocument()
+    await user.click(button('괜찮아요'))
+    expect(await replyKind('safe')).toBeInTheDocument()
+    expect(authorizations).toHaveLength(2)
+    expect(authorizations[1]).toBe(`Bearer ${otherToken}`)
+  })
+
+  it('실패한 뒤 같은 값을 거의 동시에 두 번 눌러도 한 번만 보낸다', async () => {
+    server.use(
+      http.put(
+        REPLY_PATH,
+        () => problem(500, 'INTERNAL_ERROR', '잠시 후 다시 시도해 주세요.'),
+        { once: true },
+      ),
+    )
+    const { user } = await openRainAlert()
+    await user.click(button('괜찮아요'))
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+
+    const replies = holdReplies()
+    // 다시 그려지기 전에 두 번 눌린 것처럼 같은 조작 안에서 연달아 누른다.
+    act(() => {
+      button('괜찮아요').click()
+      button('괜찮아요').click()
+    })
+    await replies.release(0)
+    await advance(1_000)
+    expect(replies.held).toHaveLength(1)
+    await replyKind('safe')
+  })
 
   it('오프라인이어도 바로 보내 보고, 못 보냈으면 어른에게 말하라고 하며 저절로 다시 보내지 않는다', async () => {
     let count = 0

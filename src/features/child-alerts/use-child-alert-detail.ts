@@ -1,6 +1,11 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
-import { alertKeys, childAlertQuery } from '@/entities/alert/api'
+import { useEffect, useRef, useState } from 'react'
+import {
+  alertKeys,
+  childAlertQuery,
+  type ChildAlert,
+  type ChildAlertDetail,
+} from '@/entities/alert/api'
 import { isAuthError } from '@/features/child-alerts/use-child-alerts'
 import { ErrorCode, hasErrorCode } from '@/shared/api/api-error'
 import { useDocumentVisible } from '@/shared/lib/use-document-visible'
@@ -9,14 +14,28 @@ import { useDocumentVisible } from '@/shared/lib/use-document-visible'
 export const PENDING_REFETCH_MS = 3_000
 export const MAX_PENDING_REFETCHES = 10
 
+/** 목록과 상세가 같은 알림을 같은 상태로 보고 있는지 비교하는 값. */
+function stateSignature(alert: ChildAlert | ChildAlertDetail): string {
+  return [
+    alert.conversionStatus ?? '',
+    alert.remindCount ?? 0,
+    alert.lastRemindedAt ?? '',
+  ].join('|')
+}
+
 /**
  * 알림 한 건. alertId 가 null 이면 부르지 않는다.
  * - PENDING 이면 3초마다 최대 10번 다시 부르고 멈춘다. 횟수는 알림마다 새로 센다.
  *   백그라운드 탭에서는 멈추고, 401, 403, ALERT_NOT_FOUND 에서도 멈춘다.
  * - 이 훅이 PENDING 을 본 뒤 DONE 이 되면 justConverted 가 true 다. 화면은 문장이 바뀌었다고 알린다.
  * - ALERT_NOT_FOUND 면 목록도 다시 부른다(목록에서 사라졌을 수 있다).
+ * - listed(목록의 같은 알림)의 변환 상태나 재알림 값이 바뀌었는데 상세와 다르면 상세를 다시 부른다.
+ *   변환이 늦게 끝나거나 재알림이 와도 화면을 나가지 않고 따라간다.
  */
-export function useChildAlertDetail(alertId: number | null) {
+export function useChildAlertDetail(
+  alertId: number | null,
+  listed: ChildAlert | null = null,
+) {
   const queryClient = useQueryClient()
   const visible = useDocumentVisible()
   const query = useQuery({
@@ -57,6 +76,22 @@ export function useChildAlertDetail(alertId: number | null) {
     }, PENDING_REFETCH_MS)
     return () => window.clearTimeout(timer)
   }, [alertId, canPoll, isFetching, pendingRefetches, refetch])
+
+  // 상세 값은 ref 로 읽어 목록 값이 바뀔 때만 비교한다. 상세만 바뀌었을 때(폴링)는 다시 부르지 않는다.
+  const detailRef = useRef(query.data)
+  useEffect(() => {
+    detailRef.current = query.data
+  })
+  const listedSignature = listed ? stateSignature(listed) : null
+  useEffect(() => {
+    const current = detailRef.current
+    if (alertId === null || listedSignature === null || !current) return
+    if (stateSignature(current) === listedSignature) return
+    void queryClient.invalidateQueries({
+      queryKey: alertKeys.childDetail(alertId),
+      exact: true,
+    })
+  }, [alertId, listedSignature, queryClient])
 
   useEffect(() => {
     if (!notFound) return

@@ -3,7 +3,13 @@ import {
   useQueryClient,
   type QueryClient,
 } from '@tanstack/react-query'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react'
 import {
   alertKeys,
   childAlertQuery,
@@ -13,6 +19,7 @@ import {
   type ReplyStatus,
   type SavedReply,
 } from '@/entities/alert/api'
+import type { LocalReply } from '@/features/child-alerts/current-alert'
 import { findHelpLocation } from '@/features/child-alerts/help-location'
 import {
   replyViewOf,
@@ -20,7 +27,7 @@ import {
   type ReplyFailureReason,
   type ReplyView,
 } from '@/features/child-alerts/reply-view'
-import { getAccessToken } from '@/shared/api/access-token'
+import { getAccessToken, subscribeAccessToken } from '@/shared/api/access-token'
 import { ErrorCode, hasErrorCode, isApiError } from '@/shared/api/api-error'
 
 /** 응답이 이만큼 늦으면 아직 보내는 중이라고 따로 알린다. */
@@ -44,6 +51,8 @@ type Job = {
 /** 알림 한 건에 대한 화면 상태. 알림이 바뀌면 처음 값으로 돌아간다. */
 type UiState = {
   alertId: number | null
+  /** 이 상태를 만든 때의 토큰. 다른 사용자의 토큰으로 바뀌면 이 상태는 버린다. */
+  token: string | null
   /** 마지막에 누른 값. */
   pressed: ReplyStatus | null
   /** 보내는 중이거나 차례를 기다리는, 위치 없는 요청 수. */
@@ -56,9 +65,10 @@ type UiState = {
   locationNotice: LocationNotice | null
 }
 
-function initialUi(alertId: number | null): UiState {
+function initialUi(alertId: number | null, token: string | null): UiState {
   return {
     alertId,
+    token,
     pressed: null,
     primaryWaiting: 0,
     followUpWaiting: 0,
@@ -101,7 +111,7 @@ function failureReason(error: unknown, timedOut: boolean): ReplyFailureReason {
  */
 export function useAlertReply(
   alertId: number | null,
-  saved: ReplyStatus | null,
+  savedFromServer: ReplyStatus | null,
 ): {
   view: ReplyView
   press: (status: ReplyStatus) => void
@@ -109,6 +119,8 @@ export function useAlertReply(
   retry: () => void
   /** view 가 helpLocationFailed 일 때 위치를 다시 찾아 보낸다. */
   retryLocation: () => void
+  /** 이 화면에서 방금 저장된 응답. 응답 뒤 화면을 보여 주는 시간을 기기 시계로 세는 데 쓴다. */
+  localReply: LocalReply | null
 } {
   const queryClient = useQueryClient()
   const { mutateAsync, reset } = useMutation({
@@ -124,8 +136,28 @@ export function useAlertReply(
     retry: false,
   })
 
-  const [rawUi, setRawUi] = useState(() => initialUi(alertId))
-  const ui = rawUi.alertId === alertId ? rawUi : initialUi(alertId)
+  // 같은 화면이 열린 채 다른 아이의 토큰으로 바뀌면(다른 탭의 로그인) 앞 아이의 상태를 쓰지 않는다.
+  const token = useSyncExternalStore(subscribeAccessToken, getAccessToken)
+  const [rawUi, setRawUi] = useState(() => initialUi(alertId, token))
+  const ui =
+    rawUi.alertId === alertId && rawUi.token === token
+      ? rawUi
+      : initialUi(alertId, token)
+  // 상세를 못 불러와 캐시에 myReply 를 넣을 수 없을 때도 방금 저장된 값을 보여 주려고 이 훅이 따로 기억한다.
+  const [localSaved, setLocalSaved] = useState<{
+    alertId: number
+    token: string | null
+    status: ReplyStatus
+    respondedAt: string | undefined
+    savedAt: number
+  } | null>(null)
+  const saved =
+    savedFromServer ??
+    (localSaved !== null &&
+    localSaved.alertId === alertId &&
+    localSaved.token === token
+      ? localSaved.status
+      : null)
 
   const currentAlertId = useRef(alertId)
   const latest = useRef<{
@@ -162,9 +194,14 @@ export function useAlertReply(
   /** 지금 보고 있는 알림의 화면 상태만 바꾼다. 앞 알림의 요청이 늦게 끝나도 새 알림 화면을 바꾸지 않는다. */
   const update = useCallback(
     (target: number, change: (state: UiState) => UiState) => {
+      const now = getAccessToken()
       setRawUi((previous) => {
-        if (previous.alertId === target) return change(previous)
-        if (currentAlertId.current === target) return change(initialUi(target))
+        if (previous.alertId === target && previous.token === now) {
+          return change(previous)
+        }
+        if (currentAlertId.current === target) {
+          return change(initialUi(target, now))
+        }
         return previous
       })
     },
@@ -219,6 +256,13 @@ export function useAlertReply(
         })
         if (getAccessToken() !== job.token) return
         await saveToCache(job.alertId, reply)
+        setLocalSaved({
+          alertId: job.alertId,
+          token: job.token,
+          status: reply.status ?? job.status,
+          respondedAt: reply.respondedAt,
+          savedAt: Date.now(),
+        })
         if (job.seq === latest.current.seq) {
           update(job.alertId, (state) => ({
             ...state,
@@ -336,11 +380,10 @@ export function useAlertReply(
     (status: ReplyStatus, force: boolean) => {
       if (alertId === null) return
       const last = latest.current
-      if (!force) {
-        // 같은 값을 보내는 중이거나, 보낼 것 없이 이미 저장된 값이면 다시 보내지 않는다.
-        if (last.pending && last.status === status) return
-        if (!last.pending && saved === status) return
-      }
+      // 같은 값을 보내는 중이면 실패 뒤에 빠르게 연달아 눌러도 다시 보내지 않는다.
+      if (last.pending && last.status === status) return
+      // 이미 저장된 값은 다시 보내지 않는다. 실패 뒤 다시 보낼 때(force)는 보낸다.
+      if (!force && !last.pending && saved === status) return
       const seq = last.seq + 1
       latest.current = { seq, status, pending: true }
       const token = getAccessToken()
@@ -393,5 +436,12 @@ export function useAlertReply(
     press,
     retry,
     retryLocation,
+    localReply:
+      localSaved !== null &&
+      localSaved.alertId === alertId &&
+      localSaved.token === token &&
+      localSaved.respondedAt !== undefined
+        ? { respondedAt: localSaved.respondedAt, savedAt: localSaved.savedAt }
+        : null,
   }
 }
