@@ -11,8 +11,8 @@ export type LessonSummary = {
   title: string
   status: LessonStatus
   /**
-   * 아이가 섹션을 끝낸 뒤 새로 생긴 레슨인지. backend에 아직 없다(backend #45 댓글로 요청).
-   * 값이 없으면 "새 레슨 도착!" 대신 "이어 하기"를 보여 준다.
+   * 아이가 섹션을 끝낸 뒤 새로 생긴 레슨인지. backend #87(PR #90)에서 추가해 늘 온다.
+   * 배포 전 서버처럼 값이 없으면 "새 레슨 도착!" 대신 "이어 하기"를 보여 준다.
    */
   isNew?: boolean
 }
