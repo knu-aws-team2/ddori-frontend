@@ -8,7 +8,7 @@ export function LoginPage() {
   const [searchParams] = useSearchParams()
   const isChild = searchParams.get('role') === 'child'
   return (
-    <main className="p-6">
+    <main className="py-6">
       <h1 className="text-2xl font-bold">
         {isChild ? '아이 로그인' : '보호자 로그인'}
       </h1>

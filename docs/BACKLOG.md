@@ -25,15 +25,15 @@
 ## 1단계 · 디자인 기반 (11/26)
 
 - [x] P0 Figma에서 색·글꼴·글자 크기·radius·그림자를 읽어 Tailwind `@theme` 토큰으로 정리 (`src/app/styles.css`, 본문 글꼴은 Pretendard로 통일, Button 주황 없음)
-- [ ] P0 캐릭터(또또·리리), 배지 6종, 아이콘을 export해서 `src/assets`에 넣기
-- [ ] P0 모바일 레이아웃: 390px 기준 가운데 정렬, 데스크톱에서는 폰 폭으로 보이게
+- [x] P0 캐릭터(또또·리리), 배지 6종, 아이콘을 export해서 `src/shared/assets`에 넣기 (아이콘은 `src/shared/ui/Icon`)
+- [x] P0 모바일 레이아웃: 390px 기준 가운데 정렬, 데스크톱에서는 폰 폭으로 보이게 (`src/app/AppLayout.tsx`, 좌우 여백은 레이아웃이 넣음)
 
 ## 2단계 · 공통 컴포넌트 (11/26)
 
-- [ ] P0 Button (색 5 × 크기 2)
-- [ ] P0 Button/응답 (괜찮아요·도와줘요·119 × 기본·눌림)
-- [ ] P0 Header/아이, Header/보호자
-- [ ] P0 TabBar/아이, TabBar/보호자 + 탭 레이아웃(Outlet)
+- [x] P0 Button (색 4 × 크기 2, `src/shared/ui/Button`. Figma에 주황이 없어 4색)
+- [x] P0 Button/응답 (괜찮아요·도와줘요·119 × 기본·눌림, `src/shared/ui/ResponseButton`. 눌림은 Figma에 없어 직접 정함)
+- [x] P0 Header/아이, Header/보호자 (`src/shared/ui/Header`)
+- [x] P0 TabBar/아이, TabBar/보호자 + 탭 레이아웃(Outlet) (`src/shared/ui/TabBar`, `TabLayout`. 라우터 연결은 #2 뒤에)
 - [ ] P0 캐릭터 히어로 카드 (원 배경 + 캐릭터 + 제목·설명) — 거의 모든 화면에 나온다
 - [ ] P0 Step/행동카드 (기본·완료)
 - [ ] P0 StatusCard/보호자 (대기·응답대기·안전·긴급)
