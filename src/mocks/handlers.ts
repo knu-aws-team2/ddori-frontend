@@ -1,4 +1,5 @@
 import { http, HttpResponse, type RequestHandler } from 'msw'
+import { listAlertsFor, readAlertFor, saveReplyFor } from '@/mocks/alerts'
 import {
   addChild,
   addGuardian,
@@ -15,12 +16,14 @@ import { isMockRegion, mockRegions } from '@/mocks/regions'
 import { childToken, guardianToken, readMockToken } from '@/mocks/token'
 import type { components } from '@/shared/api/schema'
 
-// backend README 의 "인증", "아이 로그인", "아이 지역" 절과 같은 규칙으로 답한다.
+// backend README 의 "인증", "아이 로그인", "아이 지역과 재난 알림 조회", "아이 응답" 절과 같은 규칙으로 답한다.
 
 type LoginRequest = components['schemas']['LoginRequest']
 type SignupRequest = components['schemas']['SignupRequest']
 type ChildLoginRequest = components['schemas']['ChildLoginRequest']
 type ChildCreateRequest = components['schemas']['ChildCreateRequest']
+type AlertReplyRequest = components['schemas']['AlertReplyRequest']
+type ReplyLocation = components['schemas']['ReplyLocation']
 type FieldError = { field: string; message: string }
 
 const TITLES: Record<number, string> = {
@@ -33,7 +36,7 @@ const TITLES: Record<number, string> = {
 }
 
 /** backend 와 같은 ProblemDetail + code 응답. */
-function problem(
+export function problem(
   status: number,
   code: string,
   detail: string,
@@ -197,7 +200,7 @@ function authenticateGuardian(
 }
 
 /** /api/children/** 용. 아이 토큰이고 그 아이가 있어야 통과한다. */
-function authenticateChild(
+export function authenticateChild(
   request: Request,
 ): { child: MockChild } | { error: Response } {
   const result = authenticate(request, ['CHILD'])
@@ -270,6 +273,38 @@ const guardianHandlers: RequestHandler[] = [
   ),
 ]
 
+export const alertNotFound = () =>
+  problem(404, 'ALERT_NOT_FOUND', '재난 알림을 찾을 수 없어요.')
+
+/** backend 의 ReplyLocation 검증(위도 -90~90, 경도 -180~180, 정확도 0 이상)과 같다. */
+function validateReplyLocation(location: Partial<ReplyLocation>): FieldError[] {
+  const errors: FieldError[] = []
+  const { latitude, longitude, accuracyMeters } = location
+  if (typeof latitude !== 'number' || latitude < -90 || latitude > 90) {
+    errors.push({
+      field: 'location.latitude',
+      message: '위도가 올바르지 않아요.',
+    })
+  }
+  if (typeof longitude !== 'number' || longitude < -180 || longitude > 180) {
+    errors.push({
+      field: 'location.longitude',
+      message: '경도가 올바르지 않아요.',
+    })
+  }
+  if (
+    accuracyMeters !== undefined &&
+    accuracyMeters !== null &&
+    (typeof accuracyMeters !== 'number' || accuracyMeters < 0)
+  ) {
+    errors.push({
+      field: 'location.accuracyMeters',
+      message: '정확도가 올바르지 않아요.',
+    })
+  }
+  return errors
+}
+
 const childHandlers: RequestHandler[] = [
   http.get('/api/children/me', ({ request }) => {
     const auth = authenticateChild(request)
@@ -277,6 +312,59 @@ const childHandlers: RequestHandler[] = [
     const { id, name, regionName } = auth.child
     return HttpResponse.json({ id, name, regionName })
   }),
+
+  http.get('/api/children/me/alerts', ({ request }) => {
+    const auth = authenticateChild(request)
+    if ('error' in auth) return auth.error
+    return HttpResponse.json(listAlertsFor(auth.child.regionName))
+  }),
+
+  http.get('/api/children/me/alerts/:alertId', ({ request, params }) => {
+    const auth = authenticateChild(request)
+    if ('error' in auth) return auth.error
+    const alertId = Number(params.alertId)
+    // 화면은 목록에서 받은 id 만 보낸다. 그 밖의 값은 없는 알림으로 본다.
+    const alert = Number.isSafeInteger(alertId)
+      ? readAlertFor(auth.child, alertId)
+      : undefined
+    if (!alert) return alertNotFound()
+    return HttpResponse.json(alert)
+  }),
+
+  http.put(
+    '/api/children/me/alerts/:alertId/reply',
+    async ({ request, params }) => {
+      const auth = authenticateChild(request)
+      if ('error' in auth) return auth.error
+      const body = await readJson<AlertReplyRequest>(request)
+      if (!body) return invalidBody()
+      const { status } = body
+      if (status === undefined || status === null) {
+        return invalidInput([
+          { field: 'status', message: '응답을 골라 주세요.' },
+        ])
+      }
+      if (status !== 'SAFE' && status !== 'HELP') return invalidBody()
+      const location = body.location ?? null
+      if (location !== null) {
+        const errors = validateReplyLocation(location)
+        if (errors.length > 0) return invalidInput(errors)
+      }
+      if (status === 'SAFE' && location !== null) {
+        return problem(
+          400,
+          'LOCATION_NOT_ALLOWED',
+          '괜찮아요에는 위치를 보내지 않아요.',
+        )
+      }
+      const alertId = Number(params.alertId)
+      const saved = Number.isSafeInteger(alertId)
+        ? saveReplyFor(auth.child, alertId, status, location)
+        : undefined
+      if (!saved) return alertNotFound()
+      return HttpResponse.json(saved)
+    },
+  ),
 ]
 
 const commonHandlers: RequestHandler[] = [
@@ -296,10 +384,18 @@ export const handlers: RequestHandler[] = [
   ...commonHandlers,
 ]
 
-/** empty 시나리오용. 목록 API 인 지역 목록이 빈 배열이다. 인증 규칙은 default 와 같다. */
+/**
+ * empty 시나리오용. 목록 API 인 지역 목록과 아이 알림 목록이 빈 배열이다. 인증 규칙은 default 와 같다.
+ * 아이 화면(/child)은 알림이 없어 평상시(K-01)가 된다.
+ */
 export const emptyListHandlers: RequestHandler[] = [
   http.get('/api/regions', ({ request }) => {
     const auth = authenticate(request, ['GUARDIAN', 'CHILD'])
+    if ('error' in auth) return auth.error
+    return HttpResponse.json([])
+  }),
+  http.get('/api/children/me/alerts', ({ request }) => {
+    const auth = authenticateChild(request)
     if ('error' in auth) return auth.error
     return HttpResponse.json([])
   }),

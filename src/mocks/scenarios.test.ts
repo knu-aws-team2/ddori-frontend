@@ -56,12 +56,17 @@ describe('MSW 시나리오', () => {
     await expect(fetch(url())).rejects.toMatchObject(unhandled)
   })
 
-  it.each(['default', 'loading', 'empty', 'error', 'offline'])(
-    '%s 는 시나리오 이름이다',
-    (name) => {
-      expect(isScenarioName(name)).toBe(true)
-    },
-  )
+  it.each([
+    'default',
+    'loading',
+    'empty',
+    'alert-failed',
+    'reply-not-found',
+    'error',
+    'offline',
+  ])('%s 는 시나리오 이름이다', (name) => {
+    expect(isScenarioName(name)).toBe(true)
+  })
 
   it.each(['', 'unknown', 'toString'])(
     '%s 는 시나리오 이름이 아니다',

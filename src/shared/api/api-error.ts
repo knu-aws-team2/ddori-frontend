@@ -9,6 +9,7 @@ export const ErrorCode = {
   UNAUTHORIZED: 'UNAUTHORIZED',
   FORBIDDEN: 'FORBIDDEN',
   CHILD_NOT_FOUND: 'CHILD_NOT_FOUND',
+  ALERT_NOT_FOUND: 'ALERT_NOT_FOUND',
 } as const
 
 /**
