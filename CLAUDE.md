@@ -68,18 +68,25 @@ React 19 · Vite 8 · TypeScript 6 · React Router · TanStack Query 5 · Tailwi
 | 아이콘 (icon/*) | 47:6 ~ 62:426 | 24px |
 | 캐릭터·배지 이미지 | character 섹션 33:787 | 또또(초록, 아이), 리리(분홍, 보호자) |
 
-## 폴더 구조
+## 팀 규칙
 
-```
-src/
-  app/          라우터, Provider(QueryClient 등)
-  components/   공통 컴포넌트 (Figma components 섹션과 1:1)
-  features/     기능별 화면과 로직 (auth, alert, learn, shelter, guardian)
-  api/          API 함수와 타입
-  mocks/        MSW 핸들러와 목데이터
-  styles/       Tailwind 토큰(@theme)
-  assets/       캐릭터·배지·아이콘 이미지
-```
+팀 frontend 레포의 규칙을 그대로 따른다. 폴더 구조, API, 상태 관리, 테스트, UI 문구 규칙은 아래 파일이 기준이다.
+
+@docs/AGENTS.md
+
+- 디자인 토큰(@theme)은 `src/app`에, Figma 공통 컴포넌트는 `src/shared/ui`에 둔다.
+- 캐릭터·배지·아이콘 이미지는 `src/shared/assets`에 둔다.
+- 관리자(admin) 화면은 이번 범위가 아니다.
+- UI 문구에 중간점(·)을 쓰지 않는 규칙 때문에, Figma 문구에 ·가 있으면 쉼표나 줄바꿈으로 바꾼다.
+
+## Git, 커밋, PR 규칙 (팀 ddori-docs AGENTS.md 요약)
+
+- main에 직접 커밋·push하지 않는다. 작업은 브랜치에서 하고 PR로 머지한다.
+- 브랜치 이름: `feat/<기능ID>-<짧은-영문>` (예: `feat/ALERT-04-child-response`). 기능 ID가 없는 작업은 `feat/design-tokens`처럼 쓴다.
+- 커밋 메시지: `type(scope): 한국어 요약` (feat, fix, docs, refactor, test, chore). 예: `feat(alert): 재난 알림 화면 추가`
+- PR은 `.github/pull_request_template.md` 양식을 채운다. 이슈가 있으면 `Closes #번호`를 쓴다.
+- 커밋에 `Co-authored-by` 트레일러를 넣지 않고, PR 설명에 "Generated with Claude Code" 같은 AI 생성 문구를 넣지 않는다.
+- 커밋 전: typecheck → lint → test. PR 전: build까지.
 
 ## 작업 규칙
 
