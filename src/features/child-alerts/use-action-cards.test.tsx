@@ -71,7 +71,48 @@ describe('useActionCards', () => {
       return useActionCards(1, make('a', 'b', 'c'))
     })
     act(() => result.current.setDone(0, true))
-    expect(renders).toBeLessThanOrEqual(4)
+    expect(renders).toBeLessThanOrEqual(3)
     expect(result.current.doneCount).toBe(1)
+  })
+
+  it('알림을 오가도 이전 체크가 되살아나지 않는다', () => {
+    const { result, rerender } = setup({ alertId: 1, cards: make('a', 'b') })
+    act(() => result.current.setDone(0, true))
+    rerender({ alertId: 2, cards: make('a', 'b') })
+    rerender({ alertId: 1, cards: make('a', 'b') })
+    expect(result.current.doneCount).toBe(0)
+  })
+
+  it('글이 a, x, a 로 바뀌어도 체크가 되살아나지 않는다', () => {
+    const { result, rerender } = setup({ alertId: 1, cards: make('a', 'b') })
+    act(() => result.current.setDone(0, true))
+    rerender({ alertId: 1, cards: make('x', 'b') })
+    rerender({ alertId: 1, cards: make('a', 'b') })
+    expect(result.current.doneCount).toBe(0)
+  })
+
+  it('키가 바뀐 뒤 setDone 은 빈 상태에서 시작한다', () => {
+    const { result, rerender } = setup({ alertId: 1, cards: make('a', 'b') })
+    act(() => result.current.setDone(0, true))
+    rerender({ alertId: 2, cards: make('a', 'b') })
+    act(() => result.current.setDone(1, true))
+    expect(result.current.doneCount).toBe(1)
+    expect(result.current.items[0].done).toBe(false)
+  })
+
+  it('한 번의 act 에서 두 번 체크해도 둘 다 남는다', () => {
+    const { result } = setup({ alertId: 1, cards: make('a', 'b') })
+    act(() => {
+      result.current.setDone(0, true)
+      result.current.setDone(1, true)
+    })
+    expect(result.current.doneCount).toBe(2)
+  })
+
+  it('setDone 은 같은 글의 새 배열로 다시 그려도 그대로다', () => {
+    const { result, rerender } = setup({ alertId: 1, cards: make('a', 'b') })
+    const first = result.current.setDone
+    rerender({ alertId: 1, cards: make('a', 'b') })
+    expect(result.current.setDone).toBe(first)
   })
 })
