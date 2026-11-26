@@ -1,9 +1,103 @@
-/** K-01~K-04 아이 메인(/child). 알림 상태에 따라 한 화면에서 바뀐다. 화면 이슈에서 채운다. */
-export function ChildHomePage() {
+import { useChildMe } from '@/entities/child/api'
+import { alertMessages } from '@/features/child-alerts/messages'
+import { AlertView } from '@/features/child-alerts/ui/AlertView'
+import {
+  useCurrentChildAlert,
+  type CurrentAlertProblem,
+} from '@/features/child-alerts/use-current-child-alert'
+import { Button } from '@/shared/ui/Button'
+import { Header } from '@/shared/ui/Header'
+import { Icon } from '@/shared/ui/Icon'
+
+// 이름, 레벨을 불러오기 전에도 헤더 높이가 흔들리지 않게 빈칸을 둔다.
+const BLANK = ' '
+
+function StaleNotice({ problem }: { problem: CurrentAlertProblem }) {
+  if (!problem) return null
   return (
-    <main className="py-6">
-      <h1 className="text-2xl font-bold">아이 화면</h1>
-      <p className="mt-2 text-ink-muted">준비 중</p>
+    <p
+      role="status"
+      className="flex items-center gap-2 rounded-sm bg-accent-soft px-3 py-2 text-body-sm font-medium text-ink"
+    >
+      <Icon name="warning" size={18} className="shrink-0" />
+      {problem === 'offline'
+        ? alertMessages.staleOffline
+        : alertMessages.staleError}
+    </p>
+  )
+}
+
+function LoadError({
+  offline,
+  onRetry,
+}: {
+  offline: boolean
+  onRetry: () => void
+}) {
+  return (
+    <section
+      role="alert"
+      className="flex flex-col items-center gap-3 rounded-hero bg-surface-muted px-6 py-8 text-center"
+    >
+      <Icon name="warning" size={32} className="text-ink-muted" />
+      <p className="font-display text-section text-ink">
+        {offline ? alertMessages.offline : alertMessages.error}
+      </p>
+      <Button onClick={onRetry}>{alertMessages.retry}</Button>
+    </section>
+  )
+}
+
+/**
+ * K-01~K-04 아이 메인(/child). 알림 상태에 따라 한 화면에서 바뀐다.
+ * 알림 화면(K-02~K-04)은 AlertView 가 그린다. 평상시(K-01)는 별도 이슈에서 채운다.
+ */
+export function ChildHomePage() {
+  const current = useCurrentChildAlert()
+  const { data: me } = useChildMe()
+  const name = me?.name ?? BLANK
+  const badge =
+    me?.level !== undefined && me?.levelTitle
+      ? `LV.${me.level} ${me.levelTitle}`
+      : BLANK
+
+  return (
+    <main className="flex flex-col gap-3 pt-7.5 pb-4">
+      <Header role="child" name={name} badge={badge} />
+      <h1 className="sr-only">아이 화면</h1>
+
+      {current.mode === 'loading' && (
+        <p role="status" className="py-10 text-center text-ink-muted">
+          {alertMessages.loading}
+        </p>
+      )}
+
+      {current.mode === 'error' && (
+        <LoadError
+          offline={current.problem === 'offline'}
+          onRetry={current.refetch}
+        />
+      )}
+
+      {current.mode === 'idle' && (
+        <>
+          <StaleNotice problem={current.problem} />
+          {/* TODO: K-01 평상시 화면 이슈에서 채운다 */}
+          <p className="text-ink-muted">준비 중</p>
+        </>
+      )}
+
+      {current.mode === 'alert' && (
+        <>
+          <StaleNotice problem={current.problem} />
+          <AlertView
+            alert={current.alert}
+            actionCards={current.actionCards}
+            conversion={current.conversion}
+            reply={current.reply}
+          />
+        </>
+      )}
     </main>
   )
 }
