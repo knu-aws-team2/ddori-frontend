@@ -10,7 +10,7 @@ import { clearAccessToken, setAccessToken } from '@/shared/api/access-token'
 import { renderWithProviders } from '@/shared/test/render-with-providers'
 
 // /child 아래는 아이만 들어올 수 있어서(RequireRole) 테스트마다 아이 토큰을 넣는다.
-// 기본 목데이터의 가장 최근 알림은 5번 지진 알림이다(행동 카드 6장, 단어 풀이 2개).
+// 기본 목데이터의 가장 최근 알림은 5번 지진 알림이다(행동 카드 4장, 단어 풀이 2개).
 beforeEach(() => setAccessToken(childToken()))
 afterEach(() => {
   clearAccessToken()
@@ -20,7 +20,7 @@ afterEach(() => {
 const REPLY = '/api/children/me/alerts/:alertId/reply'
 // 제목은 줄바꿈(\n)으로 두 줄이라 사이 공백을 넉넉히 본다.
 const SAFE_TITLE = /잘했어요!\s*보호자에게 전달됐어요/
-const LAST_CARD = '안내 방송을 잘 듣고 따라 해요.'
+const LAST_CARD = '운동장처럼 넓은 곳으로 가요'
 
 // 첫 화면은 목록, 상세, 내 정보를 불러온 뒤에 뜬다. 전체 테스트를 함께 돌리면 느려서 넉넉히 기다린다.
 const FIRST_SCREEN = { timeout: 5000 }
@@ -62,7 +62,7 @@ describe('아이 메인의 재난 알림 흐름', () => {
     expect(screen.getByText(/대구 북구 북쪽 4km 지역/)).toBeInTheDocument()
 
     const follow = within(screen.getByRole('region', { name: '따라 해요' }))
-    expect(follow.getAllByRole('button')).toHaveLength(6)
+    expect(follow.getAllByRole('button')).toHaveLength(4)
     expect(
       screen.queryByRole('link', { name: '119 전화하기' }),
     ).not.toBeInTheDocument()

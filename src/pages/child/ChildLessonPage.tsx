@@ -15,6 +15,7 @@ import {
   LessonResult,
   LessonResultPending,
 } from '@/features/training/ui/LessonResult'
+import { LockChecking } from '@/features/training/ui/LockChecking'
 import { LockedCard } from '@/features/training/ui/LockedCard'
 import { QuestionCard } from '@/features/training/ui/QuestionCard'
 import { useLearningLock } from '@/features/training/use-learning-lock'
@@ -220,11 +221,15 @@ function LessonContent({ id }: { id: number }) {
 /** 레슨 풀이(/child/learn/lessons/:lessonId). 탭바 없이 문제에만 집중한다. */
 export function ChildLessonPage() {
   const { lessonId } = useParams()
-  const locked = useLearningLock()
+  const lock = useLearningLock()
 
   return (
     <main className="min-h-dvh pt-2 pb-4">
-      {locked ? (
+      {lock === 'loading' ? (
+        <div className="pt-4">
+          <LockChecking />
+        </div>
+      ) : lock === 'locked' ? (
         <div className="pt-4">
           <h1 className="sr-only">훈련 잠금</h1>
           <LockedCard />

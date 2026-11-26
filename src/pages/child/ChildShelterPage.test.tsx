@@ -1,0 +1,226 @@
+import { onlineManager } from '@tanstack/react-query'
+import { act, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { http, HttpResponse } from 'msw'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { routes } from '@/app/routes'
+import { server } from '@/mocks/node'
+import { scenarios } from '@/mocks/scenarios'
+import { childToken } from '@/mocks/token'
+import { clearAccessToken, setAccessToken } from '@/shared/api/access-token'
+import { renderWithProviders } from '@/shared/test/render-with-providers'
+
+const SHELTERS_PATH = '/api/children/me/shelters'
+
+const originalGeolocation = navigator.geolocation
+
+function mockGeolocation(
+  getCurrentPosition: Geolocation['getCurrentPosition'],
+) {
+  Object.defineProperty(navigator, 'geolocation', {
+    configurable: true,
+    value: {
+      getCurrentPosition,
+      watchPosition: vi.fn(),
+      clearWatch: vi.fn(),
+    } satisfies Geolocation,
+  })
+}
+
+beforeEach(() => {
+  setAccessToken(childToken(10))
+})
+
+afterEach(() => {
+  clearAccessToken()
+  onlineManager.setOnline(true)
+  Object.defineProperty(navigator, 'geolocation', {
+    configurable: true,
+    value: originalGeolocation,
+  })
+})
+
+describe('K-08 대피소 탭 (/child/shelter)', () => {
+  it('헤더, 가까운 대피소 제목, 지도 자리, 대피소 카드 목록을 보여 주고 진입 시 위치 권한을 묻지 않는다', async () => {
+    const getCurrentPosition = vi.fn()
+    mockGeolocation(getCurrentPosition)
+
+    renderWithProviders(routes, { initialEntries: ['/child/shelter'] })
+
+    expect(await screen.findByText('김아이')).toBeInTheDocument()
+    expect(screen.getByText('LV.1 새싹 대원')).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', { level: 2, name: '가까운 대피소' }),
+    ).toBeInTheDocument()
+
+    const list = await screen.findByRole('list', { name: '대피소 목록' })
+    expect(within(list).getAllByRole('listitem')).toHaveLength(6)
+    expect(
+      screen.getByRole('img', { name: '경진초등학교 위치 지도' }),
+    ).toBeInTheDocument()
+    expect(
+      within(list).getByRole('button', {
+        name: '산격초등학교, 운동장, 대구광역시 북구 산격로10길 14',
+      }),
+    ).toBeInTheDocument()
+
+    // 아이 위치 권한은 미리 묻지 않는다.
+    expect(getCurrentPosition).not.toHaveBeenCalled()
+  })
+
+  it('대피소 카드를 누르면 지도 핀과 선택된 대피소 주소가 바뀐다', async () => {
+    const user = userEvent.setup()
+    renderWithProviders(routes, { initialEntries: ['/child/shelter'] })
+
+    const list = await screen.findByRole('list', { name: '대피소 목록' })
+    const pinBefore = document.querySelector('[data-map-pin]') as HTMLElement
+    const posBefore = `${pinBefore.style.left},${pinBefore.style.top}`
+
+    await user.click(
+      within(list).getByRole('button', {
+        name: '침산공원 야외공연장, 공원, 대구광역시 북구 침산남로9길 118',
+      }),
+    )
+
+    expect(
+      screen.getByRole('img', { name: '침산공원 야외공연장 위치 지도' }),
+    ).toBeInTheDocument()
+    const mapSection = screen.getByRole('region', { name: '대피소 지도' })
+    expect(
+      within(mapSection).getByText('대구광역시 북구 침산남로9길 118'),
+    ).toBeInTheDocument()
+
+    const pinAfter = document.querySelector('[data-map-pin]') as HTMLElement
+    const posAfter = `${pinAfter.style.left},${pinAfter.style.top}`
+    expect(posAfter).not.toBe(posBefore)
+  })
+
+  it('내 위치로 찾기를 누르면 기기 안에서 거리를 계산해 가까운 순으로 정렬하고 도보 시간을 보여 준다', async () => {
+    const user = userEvent.setup()
+    // 산격초등학교(35.8944, 128.6070) 바로 옆 좌표
+    mockGeolocation((success) => {
+      success({
+        coords: {
+          latitude: 35.8945,
+          longitude: 128.607,
+          accuracy: 15,
+          altitude: null,
+          altitudeAccuracy: null,
+          heading: null,
+          speed: null,
+          toJSON: () => ({}),
+        },
+        timestamp: Date.now(),
+        toJSON: () => ({}),
+      })
+    })
+
+    renderWithProviders(routes, { initialEntries: ['/child/shelter'] })
+
+    const locateButton = await screen.findByRole('button', {
+      name: '내 위치로 찾기',
+    })
+    await user.click(locateButton)
+
+    expect(
+      await screen.findByRole('button', { name: '가까운 순' }),
+    ).toBeInTheDocument()
+
+    const list = screen.getByRole('list', { name: '대피소 목록' })
+    const buttons = within(list).getAllByRole('button')
+    expect(buttons[0]).toHaveAccessibleName(/^산격초등학교, \d+m, 도보 \d+분$/)
+    expect(
+      screen.getByRole('img', { name: '산격초등학교 위치 지도' }),
+    ).toBeInTheDocument()
+  })
+
+  it('위치 권한이 거부돼도 목록은 유지하고 안내 문구를 보여 준다', async () => {
+    const user = userEvent.setup()
+    mockGeolocation((_success, error) => {
+      error?.({
+        code: 1,
+        message: 'User denied Geolocation',
+        PERMISSION_DENIED: 1,
+        POSITION_UNAVAILABLE: 2,
+        TIMEOUT: 3,
+      })
+    })
+
+    renderWithProviders(routes, { initialEntries: ['/child/shelter'] })
+
+    await user.click(
+      await screen.findByRole('button', { name: '내 위치로 찾기' }),
+    )
+
+    expect(screen.getByRole('status')).toHaveTextContent(
+      '위치 권한이 꺼져 있어요',
+    )
+    expect(
+      screen.getByRole('list', { name: '대피소 목록' }),
+    ).toBeInTheDocument()
+  })
+
+  it('대피소가 10곳을 넘으면 10곳을 먼저 보여 주고 더 보기로 전체를 펼친다', async () => {
+    const user = userEvent.setup()
+    const manyShelters = Array.from({ length: 12 }, (_, index) => ({
+      id: index + 1,
+      name: `대피소 ${String(index + 1).padStart(2, '0')}`,
+      address: `대구광역시 북구 안전로 ${index + 1}`,
+      latitude: 35.89 + index * 0.001,
+      longitude: 128.6 + index * 0.001,
+      type: '운동장',
+    }))
+    server.use(http.get(SHELTERS_PATH, () => HttpResponse.json(manyShelters)))
+
+    renderWithProviders(routes, { initialEntries: ['/child/shelter'] })
+
+    const list = await screen.findByRole('list', { name: '대피소 목록' })
+    expect(within(list).getAllByRole('listitem')).toHaveLength(10)
+
+    await user.click(
+      screen.getByRole('button', { name: '대피소 더 보기 (2곳)' }),
+    )
+    expect(within(list).getAllByRole('listitem')).toHaveLength(12)
+  })
+
+  it('목록이 비면 빈 상태를, 오류면 다시 불러오기를 보여 준다', async () => {
+    server.use(...scenarios.empty)
+    const { unmount } = renderWithProviders(routes, {
+      initialEntries: ['/child/shelter'],
+    })
+    expect(
+      await screen.findByText('우리 동네 대피소가 아직 없어요'),
+    ).toBeInTheDocument()
+    unmount()
+
+    server.use(
+      http.get(SHELTERS_PATH, () =>
+        HttpResponse.json({ code: 'INTERNAL_ERROR' }, { status: 500 }),
+      ),
+    )
+    renderWithProviders(routes, { initialEntries: ['/child/shelter'] })
+    expect(
+      await screen.findByText('대피소를 불러오지 못했어요'),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: '다시 불러오기' }),
+    ).toBeInTheDocument()
+  })
+
+  it('오프라인이면 인터넷 안내를 보여 주고, 다시 연결되면 대피소 목록을 불러온다', async () => {
+    onlineManager.setOnline(false)
+    renderWithProviders(routes, { initialEntries: ['/child/shelter'] })
+
+    expect(await screen.findByText('인터넷이 끊겼어요')).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: '다시 불러오기' }),
+    ).toBeInTheDocument()
+
+    act(() => {
+      onlineManager.setOnline(true)
+    })
+    expect(
+      await screen.findByRole('list', { name: '대피소 목록' }),
+    ).toBeInTheDocument()
+  })
+})

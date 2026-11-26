@@ -1,7 +1,9 @@
 import { act, screen } from '@testing-library/react'
+import { http, HttpResponse } from 'msw'
 import { describe, expect, it, vi } from 'vitest'
 import { RouteErrorPage } from '@/app/RouteErrorPage'
 import { routes } from '@/app/routes'
+import { server } from '@/mocks/node'
 import { childToken, createMockToken, guardianToken } from '@/mocks/token'
 import { clearAccessToken, setAccessToken } from '@/shared/api/access-token'
 import { renderWithProviders } from '@/shared/test/render-with-providers'
@@ -26,7 +28,7 @@ describe('화면 경로', () => {
       ['/login', '보호자 로그인'],
       ['/login?role=child', '아이 로그인'],
       ['/login?role=guardian', '보호자 로그인'],
-      ['/signup', '보호자 회원가입'],
+      ['/signup', '회원가입'],
     ])('%s 에서 %s 제목을 보여 준다', (path, title) => {
       renderAt(path)
       expectHeading(title)
@@ -157,6 +159,10 @@ describe('화면 경로', () => {
 
     it('레슨 풀이 화면은 문제에만 집중하도록 탭바가 없다', async () => {
       setAccessToken(childToken())
+      // 기본 목데이터의 미응답 지진 알림이 있으면 학습이 잠겨(K-07) 레슨이 열리지 않아 알림을 비운다.
+      server.use(
+        http.get('/api/children/me/alerts', () => HttpResponse.json([])),
+      )
       renderAt('/child/learn/lessons/1')
       expect(
         await screen.findByRole('heading', {

@@ -18,12 +18,16 @@ export function Bubble({ children, footer, className }: BubbleProps) {
     <div
       className={['flex items-end gap-2', className].filter(Boolean).join(' ')}
     >
-      <img src={toto} alt="또또" className="size-15 shrink-0 object-contain" />
-      <div className="min-w-0 flex-1 rounded-lg rounded-bl-sm bg-primary-soft px-4 py-3.5">
+      <img
+        src={toto}
+        alt="또또"
+        className="h-19.25 w-16 shrink-0 object-contain"
+      />
+      <div className="min-w-0 flex-1 rounded-lg rounded-bl-[4px] bg-primary-soft px-4 py-3">
         <div className="font-display text-title-sm leading-snug text-ink">
           {children}
         </div>
-        {footer ? <div className="mt-2">{footer}</div> : null}
+        {footer ? <div className="mt-1.5">{footer}</div> : null}
       </div>
     </div>
   )
