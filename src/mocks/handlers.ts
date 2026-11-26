@@ -319,7 +319,7 @@ const childHandlers: RequestHandler[] = [
       regionName,
       totalPoints: 0,
       level: 1,
-      levelTitle: '새내기 지킴이',
+      levelTitle: '새싹 대원',
     }
     return HttpResponse.json(body)
   }),
