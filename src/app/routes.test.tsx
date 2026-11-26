@@ -54,15 +54,15 @@ describe('화면 경로', () => {
       },
     )
 
-    it('/ 에서 아이, 보호자 화면으로 가는 링크를 보여 준다', () => {
+    it('/ 에서 회원가입, 로그인 화면으로 가는 링크를 보여 준다', () => {
       renderAt('/')
-      expect(screen.getByRole('link', { name: '아이 화면' })).toHaveAttribute(
+      expect(screen.getByRole('link', { name: '시작하기' })).toHaveAttribute(
         'href',
-        '/child',
+        '/signup',
       )
-      expect(screen.getByRole('link', { name: '보호자 화면' })).toHaveAttribute(
+      expect(screen.getByRole('link', { name: '로그인' })).toHaveAttribute(
         'href',
-        '/guardian',
+        '/login',
       )
     })
   })

@@ -3,6 +3,7 @@
 export const paths = {
   guardianLogin: '/login',
   childLogin: '/login?role=child',
+  signup: '/signup',
   signupDone: '/signup/done',
   guardianHome: '/guardian',
   childHome: '/child',
