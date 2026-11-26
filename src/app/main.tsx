@@ -5,10 +5,27 @@ import { Providers } from '@/app/providers'
 import { router } from '@/app/routes'
 import '@/app/styles.css'
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <Providers>
-      <RouterProvider router={router} />
-    </Providers>
-  </StrictMode>,
-)
+// 개발 서버에서 ?scenario=<이름> 으로 열 때만 MSW 를 켠다. 없으면 실제 backend 로 프록시된다.
+// 운영 빌드에서는 import.meta.env.DEV 가 false 라 MSW 코드가 번들에 들어가지 않는다.
+async function enableMocking(): Promise<void> {
+  if (!import.meta.env.DEV) return
+  const scenario = new URLSearchParams(window.location.search).get('scenario')
+  if (!scenario) return
+  const { startMockWorker } = await import('@/mocks/browser')
+  await startMockWorker(scenario)
+}
+
+// MSW 를 켜지 못해도(예: 폰에서 http://192.168.x.x 로 열어 Service Worker 를 못 쓸 때) 화면은 그린다.
+void enableMocking()
+  .catch((error: unknown) => {
+    console.error('[MSW] 시작하지 못해 MSW 없이 엽니다.', error)
+  })
+  .finally(() => {
+    createRoot(document.getElementById('root')!).render(
+      <StrictMode>
+        <Providers>
+          <RouterProvider router={router} />
+        </Providers>
+      </StrictMode>,
+    )
+  })
