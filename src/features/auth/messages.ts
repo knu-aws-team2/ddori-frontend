@@ -7,6 +7,32 @@ export const messages = {
   invalidInput: '입력한 내용을 확인해 주세요.',
 } as const
 
+/** S-02, S-03 로그인 화면 문구(Figma 62:465, 62:500). */
+export const loginScreenMessages = {
+  title: '다시 만나서 반가워요!',
+  back: '뒤로 가기',
+  roleLabel: '역할',
+  notice: '만 14세 미만 아동은 보호자 가입 후 아이 계정을 연결해요.',
+  guardian: {
+    heading: '보호자 로그인',
+    subtitle: '로그인하고 아이를 지켜봐요',
+    // Figma 는 "이메일"이지만 backend loginId 는 영문 소문자와 숫자 4~20자다.
+    loginIdLabel: '아이디',
+    loginIdPlaceholder: '아이디를 입력해 주세요',
+    passwordLabel: '비밀번호',
+    passwordPlaceholder: '비밀번호를 입력해 주세요',
+    submit: '로그인',
+    signup: '회원가입',
+  },
+  child: {
+    heading: '아이 로그인',
+    subtitle: '보호자에게 받은 코드로 연결해요',
+    codeLabel: '연결 코드',
+    codeHint: '보호자 앱 설정에서 받은 코드 6자리를 넣어요',
+    submit: '연결하기',
+  },
+} as const
+
 /** 아이 로그인 문구. 초등 저학년이 읽을 수 있게 쉽고 짧게 쓴다. */
 export const childLoginMessages = {
   incomplete: '숫자 6개를 모두 넣어 주세요.',
