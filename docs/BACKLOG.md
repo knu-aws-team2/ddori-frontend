@@ -36,7 +36,7 @@
 - [x] P0 TabBar/아이, TabBar/보호자 + 탭 레이아웃(Outlet) (`src/shared/ui/TabBar`, `TabLayout`. 라우터 연결은 #2 뒤에)
 - [x] P0 캐릭터 히어로 카드 (원 배경 + 캐릭터 + 제목·설명) — 거의 모든 화면에 나온다 (`src/shared/ui/HeroCard`)
 - [ ] P0 Step/행동카드 (기본·완료)
-- [ ] P0 StatusCard/보호자 (대기·응답대기·안전·긴급)
+- [x] P0 StatusCard/보호자 (대기·응답대기·안전·긴급) → 따로 만들지 않고 HeroCard(리리)로 대신함. 대기 pink, 응답대기 yellow, 안전 green, 긴급 red(K-02와 같은 톤)
 - [x] P0 Input/텍스트, Segmented/역할, Checkbox/동의, 코드 6칸 입력 (`src/shared/ui/TextInput`, `RoleSegmented`, `ConsentCheckbox`, `CodeInput`. 코드는 숫자만)
 - [ ] P1 Card/대피소, Row/기록, Bubble/아이, placeholder/지도
 
