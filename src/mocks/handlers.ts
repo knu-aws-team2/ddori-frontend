@@ -1,5 +1,6 @@
 import { http, HttpResponse, type RequestHandler } from 'msw'
 import { listAlertsFor, readAlertFor, saveReplyFor } from '@/mocks/alerts'
+import { askHandlers } from '@/mocks/ask'
 import {
   addChild,
   addGuardian,
@@ -14,6 +15,7 @@ import {
 } from '@/mocks/db'
 import { isMockRegion, mockRegions } from '@/mocks/regions'
 import { childToken, guardianToken, readMockToken } from '@/mocks/token'
+import { trainingHandlers } from '@/mocks/training'
 import type { components } from '@/shared/api/schema'
 
 // backend README 의 "인증", "아이 로그인", "아이 지역과 재난 알림 조회", "아이 응답" 절과 같은 규칙으로 답한다.
@@ -392,6 +394,8 @@ export const handlers: RequestHandler[] = [
   ...authHandlers,
   ...guardianHandlers,
   ...childHandlers,
+  ...trainingHandlers,
+  ...askHandlers,
   ...commonHandlers,
 ]
 

@@ -1,9 +1,115 @@
-/** K-05~K-07 학습(/child/learn). 화면 이슈에서 채운다. */
-export function ChildLearnPage() {
+import { Link } from 'react-router'
+import { useChildBadges, useTrainingSections } from '@/features/training/api'
+import {
+  badgeOfSection,
+  sectionProgress,
+} from '@/features/training/section-progress'
+import { LoadError } from '@/features/training/ui/LoadError'
+import { LockedCard } from '@/features/training/ui/LockedCard'
+import { SectionCard } from '@/features/training/ui/SectionCard'
+import { useLearningLock } from '@/features/training/use-learning-lock'
+import { isApiError } from '@/shared/api/api-error'
+import { Bubble } from '@/shared/ui/Bubble'
+import { Header } from '@/shared/ui/Header'
+import { Icon } from '@/shared/ui/Icon'
+
+// 이름과 레벨은 GET /api/children/me(PR #48)가 들어오면 그 값으로 바꾼다.
+const DEMO_CHILD = { name: '김민우', badge: 'LV.1 새싹 대원' }
+
+function AskLink() {
   return (
-    <main className="py-6">
-      <h1 className="text-2xl font-bold">학습</h1>
-      <p className="mt-2 text-ink-muted">준비 중</p>
+    <div className="flex h-full items-center justify-end">
+      <Link
+        to="/child/learn/ask"
+        aria-label="또또에게 묻기"
+        className="flex h-11 items-center gap-1.5 rounded-full bg-primary-soft px-3.5 font-display text-label whitespace-nowrap text-ink transition-transform focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink active:translate-y-px"
+      >
+        <Icon name="chat" size={18} className="text-primary-strong" />
+        물어보기
+      </Link>
+    </div>
+  )
+}
+
+function BoardSkeleton() {
+  return (
+    <div aria-hidden className="mt-3 grid grid-cols-2 gap-3">
+      {[0, 1, 2, 3].map((i) => (
+        <div
+          key={i}
+          className="h-58 animate-pulse rounded-card bg-surface-sunken"
+        />
+      ))}
+    </div>
+  )
+}
+
+function SectionBoard() {
+  const { data, isPending, isError, isPaused, error, refetch } =
+    useTrainingSections()
+  // 배지 API가 늦거나 실패해도 판은 섹션 완료 수로 그린다(section-progress).
+  const { data: badges } = useChildBadges()
+
+  if (isPending && isPaused) {
+    return <LoadError offline onRetry={() => void refetch()} />
+  }
+
+  if (isPending) {
+    return (
+      <>
+        <p className="sr-only">훈련을 불러오고 있어요</p>
+        <BoardSkeleton />
+      </>
+    )
+  }
+
+  if (isError) {
+    return (
+      <LoadError
+        offline={isApiError(error) && error.kind === 'network'}
+        onRetry={() => void refetch()}
+      />
+    )
+  }
+
+  if (data.length === 0) {
+    return (
+      <section className="mt-5 rounded-hero bg-surface-muted px-6 py-10 text-center">
+        <p className="font-display text-section text-ink">아직 훈련이 없어요</p>
+        <p className="mt-1 text-body-sm text-ink-muted">곧 새 훈련이 생겨요.</p>
+      </section>
+    )
+  }
+
+  const sections = [...data].sort((a, b) => a.displayOrder - b.displayOrder)
+
+  return (
+    <>
+      <Bubble className="mt-1">레슨마다 도장을 찍어 줄게!</Bubble>
+      <ul aria-label="재난별 훈련" className="mt-3 grid grid-cols-2 gap-3">
+        {sections.map((section) => (
+          <SectionCard
+            key={section.code}
+            section={section}
+            progress={sectionProgress(section, badgeOfSection(badges, section))}
+          />
+        ))}
+      </ul>
+    </>
+  )
+}
+
+/** K-05~K-07 학습(/child/learn). 재난별 배지 모으기판. 카드를 누르면 재난 상세로 간다. */
+export function ChildLearnPage() {
+  const locked = useLearningLock()
+
+  return (
+    <main className="pt-7.5 pb-4">
+      <Header role="child" name={DEMO_CHILD.name} badge={DEMO_CHILD.badge}>
+        <AskLink />
+      </Header>
+      <h1 className="sr-only">학습</h1>
+      {locked ? <LockedCard /> : <SectionBoard />}
     </main>
   )
 }

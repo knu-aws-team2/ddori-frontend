@@ -55,19 +55,22 @@ TypeScript는 typescript-eslint가 7을 아직 지원하지 않아 6.x에 맞춘
 
 화면 코드와 Figma nodeId는 [CLAUDE.md](CLAUDE.md)의 "화면 nodeId" 표에 있다. 지금은 모두 빈 화면이다.
 
-| 경로                 | 화면                                                               |
-| -------------------- | ------------------------------------------------------------------ |
-| `/`                  | S-01 시작. 시작하기는 `/signup`, 로그인은 `/login` 으로 간다.      |
-| `/login`             | S-02 보호자 로그인. `?role=child` 이면 S-03 아이 연결 코드 로그인. |
-| `/signup`            | S-04 보호자 회원가입                                               |
-| `/signup/done`       | S-05 가입 완료, 아이 연결 코드                                     |
-| `/child`             | K-01~K-04 아이 메인(알림 상태에 따라 한 화면)                      |
-| `/child/learn`       | K-05~K-07 학습                                                     |
-| `/child/shelter`     | K-08 대피소                                                        |
-| `/guardian`          | P-01~P-04 보호자 메인(아이 상태에 따라 한 화면)                    |
-| `/guardian/history`  | P-05 기록                                                          |
-| `/guardian/shelter`  | 대피처(K-08과 같은 화면, 보호자 탭)                                |
-| `/guardian/settings` | P-06 설정                                                          |
+| 경로                                 | 화면                                                               |
+| ------------------------------------ | ------------------------------------------------------------------ |
+| `/`                                  | S-01 시작. 시작하기는 `/signup`, 로그인은 `/login` 으로 간다.      |
+| `/login`                             | S-02 보호자 로그인. `?role=child` 이면 S-03 아이 연결 코드 로그인. |
+| `/signup`                            | S-04 보호자 회원가입                                               |
+| `/signup/done`                       | S-05 가입 완료, 아이 연결 코드                                     |
+| `/child`                             | K-01~K-04 아이 메인(알림 상태에 따라 한 화면)                      |
+| `/child/learn`                       | K-05~K-07 학습                                                     |
+| `/child/learn/sections/:sectionCode` | 재난 상세(배지 진행, 레슨 목록)                                    |
+| `/child/learn/lessons/:lessonId`     | 레슨 풀이(탭바 없음)                                               |
+| `/child/learn/ask`                   | 또또에게 묻기                                                      |
+| `/child/shelter`                     | K-08 대피소                                                        |
+| `/guardian`                          | P-01~P-04 보호자 메인(아이 상태에 따라 한 화면)                    |
+| `/guardian/history`                  | P-05 기록                                                          |
+| `/guardian/shelter`                  | 대피처(K-08과 같은 화면, 보호자 탭)                                |
+| `/guardian/settings`                 | P-06 설정                                                          |
 
 없는 경로는 404 화면, 화면에서 오류가 나면 오류 화면을 보여 준다. `/child`, `/guardian` 아래는 중첩 라우트라 탭 레이아웃과 경로 보호를 부모 라우트에 끼운다.
 
@@ -95,7 +98,7 @@ TypeScript는 typescript-eslint가 7을 아직 지원하지 않아 6.x에 맞춘
 | ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
 | `default`         | 기본 목데이터. 인증, 아이 등록, 연결 코드, 내 정보, 지역 목록, 아이 재난 알림 목록과 상세, 아이 응답 API를 backend 규칙대로 흉내 낸다.        |
 | `loading`         | 모든 `/api` 요청이 끝나지 않는다.                                                                                                             |
-| `empty`           | 목록 API가 빈 목록을 돌려준다. 지역 목록(`/api/regions`)과 아이 알림 목록(`/api/children/me/alerts`)이 빈 배열이라 `/child`는 평상시(K-01)다. |
+| `empty`           | 목록 API가 빈 목록을 돌려준다. 지역 목록(`/api/regions`), 아이 알림 목록(`/api/children/me/alerts`), 학습 섹션(`/api/children/me/training/sections`)이 빈 배열이라 `/child`는 평상시(K-01)이고 학습 탭은 빈 상태다. |
 | `alert-failed`    | 아이의 가장 최근 알림이 쉬운 말 변환에 실패한(`FAILED`) 알림이다. 기본 문장만 있고 단어 풀이가 없다. 행동 카드는 `FAILED`여도 backend처럼 호우 묶음 9장이 있다.                              |
 | `alert-water`     | 아이의 가장 최근 알림이 변환이 끝난(`DONE`) 호우 알림이다. 행동 카드 9장(WATER 묶음, 호우, 홍수, 태풍, 산사태 공통)이 있다.                  |
 | `alert-fire`      | 아이의 가장 최근 알림이 `DONE` 화재 알림이다. 행동 카드 8장(FIRE 묶음)이 있다.                                                                 |
