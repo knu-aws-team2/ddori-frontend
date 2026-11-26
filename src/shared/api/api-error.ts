@@ -12,6 +12,11 @@ export const ErrorCode = {
   ALERT_NOT_FOUND: 'ALERT_NOT_FOUND',
   LESSON_NOT_FOUND: 'LESSON_NOT_FOUND',
   LESSON_LOCKED: 'LESSON_LOCKED',
+  SECTION_NOT_FOUND: 'SECTION_NOT_FOUND',
+  GROUNDING_NOT_FOUND: 'GROUNDING_NOT_FOUND',
+  INVALID_QUESTION: 'INVALID_QUESTION',
+  QUESTION_GENERATION_FAILED: 'QUESTION_GENERATION_FAILED',
+  QUESTION_GENERATION_UNAVAILABLE: 'QUESTION_GENERATION_UNAVAILABLE',
 } as const
 
 /**
@@ -27,12 +32,18 @@ export class ApiError extends Error {
   readonly code: string | null
   /** 필드 이름별 첫 번째 메시지. INVALID_INPUT 일 때만 채운다. */
   readonly fieldErrors: Readonly<Record<string, string>>
+  /**
+   * ProblemDetail 본문 전체. code 마다 붙는 값(예: INVALID_QUESTION 의 rejections)을 읽을 때 쓴다.
+   * kind 가 problem 이 아니면 빈 객체다.
+   */
+  readonly body: Readonly<Record<string, unknown>>
 
   constructor(options: {
     kind: ApiErrorKind
     status?: number | null
     code?: string | null
     fieldErrors?: Record<string, string>
+    body?: Record<string, unknown>
   }) {
     super(
       `API 오류(${options.kind}, ${options.status ?? '-'}, ${options.code ?? '-'})`,
@@ -42,6 +53,7 @@ export class ApiError extends Error {
     this.status = options.status ?? null
     this.code = options.code ?? null
     this.fieldErrors = options.fieldErrors ?? {}
+    this.body = options.body ?? {}
   }
 }
 
@@ -80,5 +92,6 @@ export function toApiError(status: number, body: unknown): ApiError {
     status,
     code: body.code,
     fieldErrors: readFieldErrors(body.errors),
+    body,
   })
 }

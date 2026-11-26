@@ -10,7 +10,7 @@ import {
   AdminLayout,
   AdminLoginPage,
   AdminMockAlertsPage,
-  AdminNewLessonPlaceholderPage,
+  AdminNewLessonPage,
   AdminNotFoundPage,
   AdminSectionsPage,
 } from '@/pages/admin/AdminLazyPages'
@@ -58,7 +58,7 @@ export const routes: RouteObject[] = [
                   { path: 'mock-alerts', element: <AdminMockAlertsPage /> },
                   {
                     path: 'sections/:sectionId/new-lesson',
-                    element: <AdminNewLessonPlaceholderPage />,
+                    element: <AdminNewLessonPage />,
                   },
                   { path: '*', element: <AdminNotFoundPage /> },
                 ],

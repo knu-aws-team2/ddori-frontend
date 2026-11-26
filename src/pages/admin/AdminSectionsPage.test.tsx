@@ -60,7 +60,7 @@ describe('AdminSectionsPage (/admin)', () => {
     expect(
       await screen.findByRole('heading', {
         level: 1,
-        name: '레슨 만들기와 문제 검수',
+        name: '레슨 만들기: 불이 났을 때 대피하기',
       }),
     ).toBeInTheDocument()
     expect(router.state.location.pathname).toBe('/admin/sections/3/new-lesson')
