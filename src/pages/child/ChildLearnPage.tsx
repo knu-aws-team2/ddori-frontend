@@ -7,6 +7,7 @@ import {
   sectionProgress,
 } from '@/features/training/section-progress'
 import { LoadError } from '@/features/training/ui/LoadError'
+import { LockChecking } from '@/features/training/ui/LockChecking'
 import { LockedCard } from '@/features/training/ui/LockedCard'
 import { SectionCard } from '@/features/training/ui/SectionCard'
 import { useLearningLock } from '@/features/training/use-learning-lock'
@@ -105,7 +106,7 @@ function SectionBoard() {
 
 /** K-05~K-07 학습(/child/learn). 재난별 배지 모으기판. 카드를 누르면 재난 상세로 간다. */
 export function ChildLearnPage() {
-  const locked = useLearningLock()
+  const lock = useLearningLock()
   const { data: me } = useChildMe()
   const name = me?.name ?? BLANK
   const badge =
@@ -119,7 +120,13 @@ export function ChildLearnPage() {
         <AskLink />
       </Header>
       <h1 className="sr-only">학습</h1>
-      {locked ? <LockedCard /> : <SectionBoard />}
+      {lock === 'loading' ? (
+        <LockChecking />
+      ) : lock === 'locked' ? (
+        <LockedCard />
+      ) : (
+        <SectionBoard />
+      )}
     </main>
   )
 }

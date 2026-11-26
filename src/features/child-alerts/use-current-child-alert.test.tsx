@@ -4,7 +4,7 @@ import { delay, http, HttpResponse } from 'msw'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { RequireRole } from '@/app/guards'
 import { RootLayout } from '@/app/RootLayout'
-import { REPLIED_ALERT_HOLD_MS } from '@/features/child-alerts/current-alert'
+import { REPLIED_ALERT_HOLD_MS } from '@/entities/alert/latest'
 import { LOCATION_GIVE_UP_MS } from '@/features/child-alerts/help-location'
 import { replyViewMessage } from '@/features/child-alerts/reply-view'
 import {
@@ -174,9 +174,9 @@ describe('useCurrentChildAlert: 지금 보여 줄 알림', () => {
     expect(within(alert).getByRole('heading', { name: '지진' })).toBeVisible()
     expect(await replyKind('none')).toBeInTheDocument()
     const cards = within(screen.getByRole('list', { name: '행동 카드' }))
-    expect(cards.getAllByRole('listitem')).toHaveLength(6)
+    expect(cards.getAllByRole('listitem')).toHaveLength(4)
     expect(cards.getAllByRole('listitem')[0]).toHaveTextContent(
-      '흔들리면 책상 밑으로 들어가 책상 다리를 꼭 잡아요.',
+      '책상 밑으로 들어가 다리를 잡아요',
     )
   })
 
