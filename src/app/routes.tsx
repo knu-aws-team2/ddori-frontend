@@ -1,6 +1,8 @@
 import { createBrowserRouter, type RouteObject } from 'react-router'
 import { AppLayout } from '@/app/AppLayout'
+import { GuestOnly, RequireRole } from '@/app/guards'
 import { NotFoundPage } from '@/app/NotFoundPage'
+import { RootLayout } from '@/app/RootLayout'
 import { RouteErrorPage } from '@/app/RouteErrorPage'
 import { LoginPage } from '@/pages/auth/LoginPage'
 import { SignupDonePage } from '@/pages/auth/SignupDonePage'
@@ -16,41 +18,69 @@ import { GuardianSettingsPage } from '@/pages/guardian/GuardianSettingsPage'
 import { TabLayout } from '@/shared/ui/TabLayout'
 
 // 경로는 CLAUDE.md 의 "화면 nodeId" 표를 따른다.
-// /child, /guardian 아래는 탭 레이아웃(#10)으로 감싼다. 경로 보호(#29)는 그 바깥에 끼운다.
+// RootLayout(토큰, 403 처리) → AppLayout(폰 프레임) → 경로 보호 → 탭 레이아웃 → 화면 순서로 감싼다.
+// /child, /guardian 아래 없는 경로도 경로 보호를 거친 뒤 404 를 보여 준다.
 export const routes: RouteObject[] = [
   {
     path: '/',
-    element: <AppLayout />,
+    element: <RootLayout />,
     errorElement: <RouteErrorPage />,
     children: [
       {
-        // 화면에서 난 오류도 폰 프레임 안에 보이도록 한 단계 안쪽에서 받는다.
-        errorElement: <RouteErrorPage />,
+        element: <AppLayout />,
         children: [
-          { index: true, element: <StartPage /> },
-          { path: 'login', element: <LoginPage /> },
-          { path: 'signup', element: <SignupPage /> },
-          { path: 'signup/done', element: <SignupDonePage /> },
           {
-            path: 'child',
-            element: <TabLayout role="child" />,
+            // 화면에서 난 오류도 폰 프레임 안에 보이도록 한 단계 안쪽에서 받는다.
+            errorElement: <RouteErrorPage />,
             children: [
-              { index: true, element: <ChildHomePage /> },
-              { path: 'learn', element: <ChildLearnPage /> },
-              { path: 'shelter', element: <ChildShelterPage /> },
+              {
+                element: <GuestOnly />,
+                children: [
+                  { index: true, element: <StartPage /> },
+                  { path: 'login', element: <LoginPage /> },
+                  { path: 'signup', element: <SignupPage /> },
+                ],
+              },
+              {
+                // 가입 직후 아이 연결 코드를 보여 주는 화면이라 보호자만 들어온다.
+                path: 'signup/done',
+                element: <RequireRole role="GUARDIAN" />,
+                children: [{ index: true, element: <SignupDonePage /> }],
+              },
+              {
+                path: 'child',
+                element: <RequireRole role="CHILD" />,
+                children: [
+                  {
+                    element: <TabLayout role="child" />,
+                    children: [
+                      { index: true, element: <ChildHomePage /> },
+                      { path: 'learn', element: <ChildLearnPage /> },
+                      { path: 'shelter', element: <ChildShelterPage /> },
+                      { path: '*', element: <NotFoundPage /> },
+                    ],
+                  },
+                ],
+              },
+              {
+                path: 'guardian',
+                element: <RequireRole role="GUARDIAN" />,
+                children: [
+                  {
+                    element: <TabLayout role="guardian" />,
+                    children: [
+                      { index: true, element: <GuardianHomePage /> },
+                      { path: 'history', element: <GuardianHistoryPage /> },
+                      { path: 'shelter', element: <GuardianShelterPage /> },
+                      { path: 'settings', element: <GuardianSettingsPage /> },
+                      { path: '*', element: <NotFoundPage /> },
+                    ],
+                  },
+                ],
+              },
+              { path: '*', element: <NotFoundPage /> },
             ],
           },
-          {
-            path: 'guardian',
-            element: <TabLayout role="guardian" />,
-            children: [
-              { index: true, element: <GuardianHomePage /> },
-              { path: 'history', element: <GuardianHistoryPage /> },
-              { path: 'shelter', element: <GuardianShelterPage /> },
-              { path: 'settings', element: <GuardianSettingsPage /> },
-            ],
-          },
-          { path: '*', element: <NotFoundPage /> },
         ],
       },
     ],
