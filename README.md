@@ -141,7 +141,7 @@ API 명세는 backend Swagger가 원본이다. backend를 로컬에서 실행한
 | --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
 | `mode`                                  | `loading`, `error`(목록을 한 번도 못 불러옴), `idle`(K-01), `alert`(K-02~K-04)                                                         |
 | `alert`                                 | `mode`가 `alert`일 때 보여 줄 알림. 상세를 불러왔으면 상세 값이다.                                                                     |
-| `actionCards`                           | 행동 카드를 `step` 순서로 정리한 값. 진행 상태는 #31에서 다룬다. #21은 `useActionCards(current.alert?.id ?? null, current.actionCards)`로 받는다.                                                                       |
+| `actionCards`                           | 행동 카드를 `step` 순서로 정리한 값. 진행 상태는 `useActionCards`가 메모리에만 두고(화면을 닫거나 새로고침하면 처음부터), 알림 id와 카드 문구가 같은 동안 유지한다. 둘 중 하나가 바뀌면 처음으로 돌아가고 되돌아오지 않는다. 카드가 0장이면 `allDone`은 false다. #21은 `useActionCards(current.alert?.id ?? null, current.actionCards)`를 부르고 `StepCard`로 그린다.                                                                       |
 | `conversion`                            | `converting`(변환 중, 기본 문장), `gaveUp`(다시 부르기를 멈춤), `justConverted`(보는 중에 `DONE`이 됨)                                 |
 | `reply.view.kind`                       | `none`, `saving`, `safe`(K-04), `help`, `helpLocating`, `helpLocationFailed`(K-03), `error`. 문구는 `replyViewMessage(view)`로 받는다. |
 | `reply.press`, `retry`, `retryLocation` | 응답 보내기, 못 보낸 응답 다시 보내기, 위치 다시 보내기                                                                                |
