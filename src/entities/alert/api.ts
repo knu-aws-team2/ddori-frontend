@@ -39,7 +39,8 @@ export const alertKeys = {
 
 /**
  * 보호자가 보는 알림 한 건. children 에 그 알림 지역에 맞는 내 아이의 응답 상태가 아이 id 순으로 온다.
- * 명세 타입에는 null 이 없지만 backend 는 reply, location, noResponseSince 가 없으면 null 을 준다.
+ * 명세 타입에는 null 이 없지만 backend 는 reply, location, noResponseSince, lastRemindedAt 이 없으면 null 을 준다.
+ * noResponseSince 는 첫 재알림 시각, lastRemindedAt 은 마지막 재알림 시각이다. 한 번만 재알림했으면 둘이 같다.
  */
 export type GuardianAlert = components['schemas']['GuardianAlertResponse']
 export type GuardianChildReply = components['schemas']['ChildReply']

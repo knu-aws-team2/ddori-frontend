@@ -34,6 +34,7 @@ function child(overrides: Partial<ChildReply>): ChildReply {
     reply: NULL,
     remindCount: 0,
     noResponseSince: NULL,
+    lastRemindedAt: NULL,
     ...overrides,
   }
 }
@@ -82,7 +83,9 @@ function seedGuardianAlerts(now: number) {
     alert(2, '폭염', '안전안내', now - DAY_MS, [
       child({
         remindCount: 2,
+        // 재알림 간격은 3분이다. 첫 재알림이 noResponseSince, 두 번째가 lastRemindedAt.
         noResponseSince: iso(now - DAY_MS + 10 * MINUTE_MS),
+        lastRemindedAt: iso(now - DAY_MS + 13 * MINUTE_MS),
       }),
     ]),
     alert(7, '미세먼지', '안전안내', now - 3 * DAY_MS, [
@@ -153,6 +156,7 @@ export function runLiveTimeline(sink: SseSink): () => void {
               ...c,
               remindCount: 1,
               noResponseSince: c.noResponseSince || remindedAt,
+              lastRemindedAt: remindedAt,
             },
       )
       sink.send('no-response', {

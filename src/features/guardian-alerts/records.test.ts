@@ -65,6 +65,19 @@ describe('최근 기록', () => {
     expect(JSON.stringify(records)).not.toContain('latitude')
   })
 
+  it('응답 없음 줄의 시각은 마지막 재알림 시각이고, 없으면 처음 응답 없음 시각이다', () => {
+    const value = alert()
+    value.children![1]!.lastRemindedAt = '2026-11-25T03:23:00.123456Z'
+    expect(
+      alertRecordsOf(value).find((record) => record.kind === 'no-response'),
+    ).toMatchObject({ at: '2026-11-25T03:23:00.123456Z', remindCount: 2 })
+
+    value.children![1]!.lastRemindedAt = NULL
+    expect(
+      alertRecordsOf(value).find((record) => record.kind === 'no-response'),
+    ).toMatchObject({ at: '2026-11-25T03:20:00.123456789Z' })
+  })
+
   it('응답 없음 뒤에 응답했으면 둘 다 남긴다', () => {
     const value = alert()
     value.children![1]!.reply = {

@@ -13,6 +13,7 @@ import { parseUtc } from '@/shared/lib/format-seoul-time'
 // - 같은 (알림, 아이)는 respondedAt 이 더 늦은 응답을 남긴다. 문자열이 아니라 시각으로 읽어 비교한다(소수 자릿수가 다를 수 있다).
 // - statusChanged 가 false 면 위치만 바꾼다.
 // - 그 아이에 응답(reply)이 있으면 no-response 는 무시한다.
+// - no-response 는 noResponseSince(처음 응답 없음이 된 시각)는 두고 lastRemindedAt(마지막 재알림 시각)을 이벤트의 remindedAt 으로 바꾼다.
 // - 캐시에 없는 알림이나 아이의 이벤트면 unknown 을 돌려준다(부르는 쪽이 초기 조회를 다시 부른다).
 
 /** 화면이 읽기 프로그램에 알릴 상태 변화. 같은 응답을 다시 받으면 만들지 않는다. */
@@ -34,6 +35,13 @@ export type MergeResult =
 function timeOf(value: string | null | undefined): number {
   const time = parseUtc(value)
   return Number.isFinite(time) ? time : Number.NEGATIVE_INFINITY
+}
+
+/** 둘 중 늦은 시각. 하나만 있으면 그것을, 둘 다 없으면 첫 값(null 이나 undefined)을 돌려준다. */
+function laterOf<T extends string | null | undefined>(a: T, b: T): T {
+  if (!a) return b || a
+  if (!b) return a
+  return timeOf(b) > timeOf(a) ? b : a
 }
 
 function findChild(
@@ -125,6 +133,7 @@ export function applyNoResponse(
       remindCount: nextCount,
       // 처음 응답 없음이 된 시각은 바꾸지 않는다.
       noResponseSince: item.noResponseSince || event.remindedAt,
+      lastRemindedAt: event.remindedAt,
     })),
     change: {
       kind: 'no-response',
@@ -136,7 +145,7 @@ export function applyNoResponse(
 
 /**
  * 초기 조회(또는 다시 부른 조회) 결과에 캐시를 합친다. 알림과 아이 목록은 조회 결과를 따르되,
- * 조회가 시작된 뒤 이벤트로 받은 더 늦은 응답과 재알림 횟수는 지킨다.
+ * 조회가 시작된 뒤 이벤트로 받은 더 늦은 응답과 재알림 횟수, 마지막 재알림 시각은 지킨다.
  */
 export function mergeSnapshot(
   cached: readonly GuardianAlert[] | undefined,
@@ -164,6 +173,7 @@ export function mergeSnapshot(
         reply: reply ?? child.reply,
         remindCount: Math.max(child.remindCount ?? 0, known.remindCount ?? 0),
         noResponseSince: child.noResponseSince || known.noResponseSince,
+        lastRemindedAt: laterOf(child.lastRemindedAt, known.lastRemindedAt),
       }
     }),
   }))
