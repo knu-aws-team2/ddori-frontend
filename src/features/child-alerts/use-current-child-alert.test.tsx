@@ -746,6 +746,30 @@ describe('useCurrentChildAlert: 응답 보내기', () => {
     },
   )
 
+  it('실패한 뒤 같은 값을 거의 동시에 두 번 눌러도 한 번만 보낸다', async () => {
+    server.use(
+      http.put(
+        REPLY_PATH,
+        () => problem(500, 'INTERNAL_ERROR', '잠시 후 다시 시도해 주세요.'),
+        { once: true },
+      ),
+    )
+    const { user } = await openRainAlert()
+    await user.click(button('괜찮아요'))
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+
+    const replies = holdReplies()
+    // 다시 그려지기 전에 두 번 눌린 것처럼 같은 조작 안에서 연달아 누른다.
+    act(() => {
+      button('괜찮아요').click()
+      button('괜찮아요').click()
+    })
+    await replies.release(0)
+    await advance(1_000)
+    expect(replies.held).toHaveLength(1)
+    await replyKind('safe')
+  })
+
   it('오프라인이어도 바로 보내 보고, 못 보냈으면 어른에게 말하라고 하며 저절로 다시 보내지 않는다', async () => {
     let count = 0
     server.use(

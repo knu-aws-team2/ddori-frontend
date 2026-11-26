@@ -350,11 +350,10 @@ export function useAlertReply(
     (status: ReplyStatus, force: boolean) => {
       if (alertId === null) return
       const last = latest.current
-      if (!force) {
-        // 같은 값을 보내는 중이거나, 보낼 것 없이 이미 저장된 값이면 다시 보내지 않는다.
-        if (last.pending && last.status === status) return
-        if (!last.pending && saved === status) return
-      }
+      // 같은 값을 보내는 중이면 실패 뒤에 빠르게 연달아 눌러도 다시 보내지 않는다.
+      if (last.pending && last.status === status) return
+      // 이미 저장된 값은 다시 보내지 않는다. 실패 뒤 다시 보낼 때(force)는 보낸다.
+      if (!force && !last.pending && saved === status) return
       const seq = last.seq + 1
       latest.current = { seq, status, pending: true }
       const token = getAccessToken()
