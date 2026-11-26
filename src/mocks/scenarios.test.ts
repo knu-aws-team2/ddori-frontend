@@ -1,0 +1,106 @@
+import { describe, expect, it } from 'vitest'
+import { server } from '@/mocks/node'
+import { childToken } from '@/mocks/token'
+import { isScenarioName, scenarios } from '@/mocks/scenarios'
+
+// 실제 API 핸들러가 아직 없어, 테스트 전용 경로로 시나리오가 응답을 바꾸는지만 확인한다.
+const url = () => new URL('/api/example', window.location.origin)
+
+// onUnhandledFrame: 'error' 가 막은 요청은 fetch 가 이 원인으로 실패한다.
+const unhandled = {
+  cause: expect.objectContaining({
+    message: expect.stringContaining('onUnhandledFrame'),
+  }),
+}
+
+describe('MSW 시나리오', () => {
+  it('loading 은 /api 요청을 끝내지 않는다', async () => {
+    server.use(...scenarios.loading)
+    const controller = new AbortController()
+    const request = fetch(url(), { signal: controller.signal })
+    const result = await Promise.race([
+      request.then(() => 'done'),
+      new Promise((resolve) => setTimeout(() => resolve('pending'), 50)),
+    ])
+    expect(result).toBe('pending')
+    controller.abort()
+    await expect(request).rejects.toThrow()
+  })
+
+  it('error 는 /api 요청에 500 INTERNAL_ERROR 를 돌려준다', async () => {
+    server.use(...scenarios.error)
+    const response = await fetch(url())
+    expect(response.status).toBe(500)
+    expect(response.headers.get('Content-Type')).toBe(
+      'application/problem+json',
+    )
+    await expect(response.json()).resolves.toMatchObject({
+      status: 500,
+      code: 'INTERNAL_ERROR',
+    })
+  })
+
+  it('offline 은 /api 요청을 네트워크 오류로 끝낸다', async () => {
+    server.use(...scenarios.offline)
+    await expect(fetch(url())).rejects.toThrow(TypeError)
+  })
+
+  it('처리하지 않은 요청은 실제 네트워크로 보내지 않고 오류로 끝낸다', async () => {
+    server.use(...scenarios.default)
+    await expect(fetch(url())).rejects.toMatchObject(unhandled)
+  })
+
+  it('resetHandlers 뒤에는 고른 시나리오가 풀린다', async () => {
+    server.use(...scenarios.error)
+    server.resetHandlers()
+    // error 의 500 응답 대신, 처리하지 않은 요청 오류가 난다.
+    await expect(fetch(url())).rejects.toMatchObject(unhandled)
+  })
+
+  it.each([
+    'default',
+    'loading',
+    'empty',
+    'alert-failed',
+    'alert-water',
+    'alert-fire',
+    'alert-heat',
+    'alert-no-cards',
+    'reply-not-found',
+    'error',
+    'offline',
+  ])('%s 는 시나리오 이름이다', (name) => {
+    expect(isScenarioName(name)).toBe(true)
+  })
+
+  it.each([
+    ['alert-water', 20, '호우', 9],
+    ['alert-fire', 21, '화재', 8],
+    ['alert-heat', 22, '폭염', 8],
+    ['alert-no-cards', 23, '미세먼지', 0],
+  ] as const)(
+    '%s 는 가장 최근 알림(%i번, %s)을 더하고 행동 카드가 %i장이다',
+    async (name, id, disasterType, cards) => {
+      server.use(...scenarios[name])
+      const origin = window.location.origin
+      const headers = { Authorization: `Bearer ${childToken(10)}` }
+      const list = (await (
+        await fetch(new URL('/api/children/me/alerts', origin), { headers })
+      ).json()) as { id: number; disasterType: string }[]
+      expect(list[0]).toMatchObject({ id, disasterType })
+      const detail = (await (
+        await fetch(new URL(`/api/children/me/alerts/${id}`, origin), {
+          headers,
+        })
+      ).json()) as { actionCards: unknown[] }
+      expect(detail.actionCards).toHaveLength(cards)
+    },
+  )
+
+  it.each(['', 'unknown', 'toString'])(
+    '%s 는 시나리오 이름이 아니다',
+    (name) => {
+      expect(isScenarioName(name)).toBe(false)
+    },
+  )
+})

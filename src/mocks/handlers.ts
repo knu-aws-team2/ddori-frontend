@@ -1,3 +1,363 @@
-import type { RequestHandler } from 'msw'
+import { http, HttpResponse, type RequestHandler } from 'msw'
+import { listAlertsFor, readAlertFor, saveReplyFor } from '@/mocks/alerts'
+import { askHandlers } from '@/mocks/ask'
+import {
+  authenticate,
+  authenticateChild,
+  authenticateGuardian,
+  type FieldError,
+  problem,
+  unauthorized,
+} from '@/mocks/auth'
+import {
+  addChild,
+  addGuardian,
+  consumeLinkCode,
+  findChildOf,
+  findGuardianByLoginId,
+  issueLinkCode,
+} from '@/mocks/db'
+import { isMockRegion, mockRegions } from '@/mocks/regions'
+import { childToken, guardianToken } from '@/mocks/token'
+import { trainingHandlers } from '@/mocks/training'
+import type { components } from '@/shared/api/schema'
 
-export const handlers: RequestHandler[] = []
+// backend README 의 "인증", "아이 로그인", "아이 지역과 재난 알림 조회", "아이 응답" 절과 같은 규칙으로 답한다.
+
+type LoginRequest = components['schemas']['LoginRequest']
+type SignupRequest = components['schemas']['SignupRequest']
+type ChildLoginRequest = components['schemas']['ChildLoginRequest']
+type ChildCreateRequest = components['schemas']['ChildCreateRequest']
+type AlertReplyRequest = components['schemas']['AlertReplyRequest']
+type ReplyLocation = components['schemas']['ReplyLocation']
+
+function invalidInput(errors: FieldError[]) {
+  return problem(400, 'INVALID_INPUT', '입력값을 확인해 주세요.', { errors })
+}
+
+async function readJson<T>(request: Request): Promise<Partial<T> | null> {
+  try {
+    const body: unknown = await request.json()
+    return typeof body === 'object' && body !== null
+      ? (body as Partial<T>)
+      : null
+  } catch {
+    return null
+  }
+}
+
+const invalidBody = () =>
+  problem(400, 'INVALID_REQUEST_BODY', '요청 형식이 올바르지 않아요.')
+
+// backend 처럼 /api/auth/** 에 토큰이 붙어 오면 401 을 준다. 프론트가 토큰을 붙이지 않는지 확인하는 용도다.
+function rejectsToken(request: Request) {
+  return request.headers.has('Authorization') ? unauthorized() : null
+}
+
+function validateSignup(body: Partial<SignupRequest>): FieldError[] {
+  const errors: FieldError[] = []
+  if (!/^[a-z0-9]{4,20}$/.test(body.loginId ?? '')) {
+    errors.push({
+      field: 'loginId',
+      message: '아이디는 영문 소문자와 숫자로 4~20자여야 해요.',
+    })
+  }
+  if (!/^[\x21-\x7E]{8,64}$/.test(body.password ?? '')) {
+    errors.push({
+      field: 'password',
+      message: '비밀번호는 공백 없이 8~64자여야 해요.',
+    })
+  }
+  const name = body.name ?? ''
+  if (name.trim().length < 1 || name.length > 20) {
+    errors.push({ field: 'name', message: '이름은 1~20자여야 해요.' })
+  }
+  return errors
+}
+
+// 토큰 유효 시간(초). 보호자 24시간, 아이 30일.
+const GUARDIAN_TOKEN_SECONDS = 86_400
+const CHILD_TOKEN_SECONDS = 2_592_000
+
+const authHandlers: RequestHandler[] = [
+  http.post('/api/auth/guardian/signup', async ({ request }) => {
+    const rejected = rejectsToken(request)
+    if (rejected) return rejected
+    const body = await readJson<SignupRequest>(request)
+    if (!body) return invalidBody()
+    const errors = validateSignup(body)
+    if (errors.length > 0) return invalidInput(errors)
+    if (findGuardianByLoginId(body.loginId!)) {
+      return problem(409, 'DUPLICATE_LOGIN_ID', '이미 사용 중인 아이디예요.')
+    }
+    const created = addGuardian({
+      loginId: body.loginId!,
+      password: body.password!,
+      name: body.name!,
+    })
+    return HttpResponse.json({ id: created.id }, { status: 201 })
+  }),
+
+  http.post('/api/auth/guardian/login', async ({ request }) => {
+    const rejected = rejectsToken(request)
+    if (rejected) return rejected
+    const body = await readJson<LoginRequest>(request)
+    if (!body) return invalidBody()
+    const errors: FieldError[] = []
+    if (!body.loginId) {
+      errors.push({ field: 'loginId', message: '아이디를 입력해 주세요.' })
+    }
+    if (!body.password) {
+      errors.push({ field: 'password', message: '비밀번호를 입력해 주세요.' })
+    }
+    if (errors.length > 0) return invalidInput(errors)
+    // 아이디가 없을 때와 비밀번호가 틀릴 때 같은 오류다.
+    const guardian = findGuardianByLoginId(body.loginId!)
+    if (!guardian || guardian.password !== body.password) {
+      return problem(
+        401,
+        'INVALID_CREDENTIALS',
+        '아이디 또는 비밀번호가 맞지 않아요.',
+      )
+    }
+    return HttpResponse.json({
+      accessToken: guardianToken(guardian.id),
+      expiresIn: GUARDIAN_TOKEN_SECONDS,
+    })
+  }),
+
+  http.post('/api/auth/child/login', async ({ request }) => {
+    const rejected = rejectsToken(request)
+    if (rejected) return rejected
+    const body = await readJson<ChildLoginRequest>(request)
+    if (!body) return invalidBody()
+    const { linkCode } = body
+    if (typeof linkCode !== 'string' || !/^\d{6}$/.test(linkCode)) {
+      return invalidInput([
+        { field: 'linkCode', message: '연결 코드는 숫자 6자리여야 해요.' },
+      ])
+    }
+    // 없는 코드, 만료된 코드, 이미 쓴 코드는 모두 같은 오류다.
+    const child = consumeLinkCode(linkCode)
+    if (!child) {
+      return problem(
+        401,
+        'INVALID_LINK_CODE',
+        '연결 코드가 올바르지 않거나 만료됐어요.',
+      )
+    }
+    return HttpResponse.json({
+      accessToken: childToken(child.id),
+      expiresIn: CHILD_TOKEN_SECONDS,
+    })
+  }),
+]
+
+// backend 의 ChildCreateRequest 검증(이름 공백 아님, 20자 이하, 지역은 GET /api/regions 목록 안)과 같다.
+function validateChildCreate(body: Partial<ChildCreateRequest>): FieldError[] {
+  const errors: FieldError[] = []
+  const name = typeof body.name === 'string' ? body.name : ''
+  if (name.trim().length < 1 || name.length > 20) {
+    errors.push({ field: 'name', message: '이름은 1~20자여야 해요.' })
+  }
+  const regionName = typeof body.regionName === 'string' ? body.regionName : ''
+  if (!isMockRegion(regionName)) {
+    errors.push({
+      field: 'regionName',
+      message: '지역을 목록에서 골라 주세요.',
+    })
+  }
+  return errors
+}
+
+const guardianHandlers: RequestHandler[] = [
+  http.get('/api/guardians/me', ({ request }) => {
+    const auth = authenticateGuardian(request)
+    if ('error' in auth) return auth.error
+    const { id, loginId, name } = auth.guardian
+    return HttpResponse.json({ id, loginId, name })
+  }),
+
+  http.post('/api/guardians/me/children', async ({ request }) => {
+    const auth = authenticateGuardian(request)
+    if ('error' in auth) return auth.error
+    const body = await readJson<ChildCreateRequest>(request)
+    if (!body) return invalidBody()
+    const errors = validateChildCreate(body)
+    if (errors.length > 0) return invalidInput(errors)
+    const child = addChild({
+      guardianId: auth.guardian.id,
+      name: body.name!,
+      regionName: body.regionName!,
+    })
+    return HttpResponse.json(
+      {
+        id: child.id,
+        name: child.name,
+        regionName: child.regionName,
+        ...issueLinkCode(child),
+      },
+      { status: 201 },
+    )
+  }),
+
+  http.post(
+    '/api/guardians/me/children/:childId/link-code',
+    ({ request, params }) => {
+      const auth = authenticateGuardian(request)
+      if ('error' in auth) return auth.error
+      // 다른 보호자의 아이도 없는 아이와 같이 본다.
+      const child = findChildOf(auth.guardian.id, Number(params.childId))
+      if (!child) {
+        return problem(404, 'CHILD_NOT_FOUND', '아이를 찾을 수 없어요.')
+      }
+      return HttpResponse.json(issueLinkCode(child))
+    },
+  ),
+]
+
+export const alertNotFound = () =>
+  problem(404, 'ALERT_NOT_FOUND', '재난 알림을 찾을 수 없어요.')
+
+/** backend 의 ReplyLocation 검증(위도 -90~90, 경도 -180~180, 정확도 0 이상)과 같다. */
+function validateReplyLocation(location: Partial<ReplyLocation>): FieldError[] {
+  const errors: FieldError[] = []
+  const { latitude, longitude, accuracyMeters } = location
+  if (typeof latitude !== 'number' || latitude < -90 || latitude > 90) {
+    errors.push({
+      field: 'location.latitude',
+      message: '위도가 올바르지 않아요.',
+    })
+  }
+  if (typeof longitude !== 'number' || longitude < -180 || longitude > 180) {
+    errors.push({
+      field: 'location.longitude',
+      message: '경도가 올바르지 않아요.',
+    })
+  }
+  if (
+    accuracyMeters !== undefined &&
+    accuracyMeters !== null &&
+    (typeof accuracyMeters !== 'number' || accuracyMeters < 0)
+  ) {
+    errors.push({
+      field: 'location.accuracyMeters',
+      message: '정확도가 올바르지 않아요.',
+    })
+  }
+  return errors
+}
+
+const childHandlers: RequestHandler[] = [
+  http.get('/api/children/me', ({ request }) => {
+    const auth = authenticateChild(request)
+    if ('error' in auth) return auth.error
+    const { id, name, regionName } = auth.child
+    // backend 는 지역이 없으면 regionName 을 null 로 보낸다(Spring 기본값). 생성 타입은 string? 이라 null 을 넓혀 적는다.
+    const body: Omit<components['schemas']['ChildMeResponse'], 'regionName'> & {
+      regionName: string | null
+    } = {
+      id,
+      name,
+      regionName,
+      totalPoints: 0,
+      level: 1,
+      levelTitle: '새싹 대원',
+    }
+    return HttpResponse.json(body)
+  }),
+
+  http.get('/api/children/me/alerts', ({ request }) => {
+    const auth = authenticateChild(request)
+    if ('error' in auth) return auth.error
+    return HttpResponse.json(listAlertsFor(auth.child.regionName))
+  }),
+
+  http.get('/api/children/me/alerts/:alertId', ({ request, params }) => {
+    const auth = authenticateChild(request)
+    if ('error' in auth) return auth.error
+    const alertId = Number(params.alertId)
+    // 화면은 목록에서 받은 id 만 보낸다. 그 밖의 값은 없는 알림으로 본다.
+    const alert = Number.isSafeInteger(alertId)
+      ? readAlertFor(auth.child, alertId)
+      : undefined
+    if (!alert) return alertNotFound()
+    return HttpResponse.json(alert)
+  }),
+
+  http.put(
+    '/api/children/me/alerts/:alertId/reply',
+    async ({ request, params }) => {
+      const auth = authenticateChild(request)
+      if ('error' in auth) return auth.error
+      const body = await readJson<AlertReplyRequest>(request)
+      if (!body) return invalidBody()
+      const { status } = body
+      if (status === undefined || status === null) {
+        return invalidInput([
+          { field: 'status', message: '응답을 골라 주세요.' },
+        ])
+      }
+      if (status !== 'SAFE' && status !== 'HELP') return invalidBody()
+      const location = body.location ?? null
+      if (location !== null) {
+        const errors = validateReplyLocation(location)
+        if (errors.length > 0) return invalidInput(errors)
+      }
+      if (status === 'SAFE' && location !== null) {
+        return problem(
+          400,
+          'LOCATION_NOT_ALLOWED',
+          '괜찮아요에는 위치를 보내지 않아요.',
+        )
+      }
+      const alertId = Number(params.alertId)
+      const saved = Number.isSafeInteger(alertId)
+        ? saveReplyFor(auth.child, alertId, status, location)
+        : undefined
+      if (!saved) return alertNotFound()
+      return HttpResponse.json(saved)
+    },
+  ),
+]
+
+const commonHandlers: RequestHandler[] = [
+  // 로그인한 사용자면 역할과 상관없이 볼 수 있다.
+  http.get('/api/regions', ({ request }) => {
+    const auth = authenticate(request, ['GUARDIAN', 'CHILD'])
+    if ('error' in auth) return auth.error
+    return HttpResponse.json(mockRegions)
+  }),
+]
+
+/** 기본(default) 시나리오. 테스트도 이 핸들러로 시작한다. */
+export const handlers: RequestHandler[] = [
+  ...authHandlers,
+  ...guardianHandlers,
+  ...childHandlers,
+  ...trainingHandlers,
+  ...askHandlers,
+  ...commonHandlers,
+]
+
+/**
+ * empty 시나리오용. 목록 API 인 지역 목록, 아이 알림 목록, 학습 섹션 목록이 빈 배열이다. 인증 규칙은 default 와 같다.
+ * 아이 화면(/child)은 알림이 없어 평상시(K-01)가 되고, 학습 탭(/child/learn)은 빈 상태다.
+ */
+export const emptyListHandlers: RequestHandler[] = [
+  http.get('/api/regions', ({ request }) => {
+    const auth = authenticate(request, ['GUARDIAN', 'CHILD'])
+    if ('error' in auth) return auth.error
+    return HttpResponse.json([])
+  }),
+  http.get('/api/children/me/alerts', ({ request }) => {
+    const auth = authenticateChild(request)
+    if ('error' in auth) return auth.error
+    return HttpResponse.json([])
+  }),
+  http.get('/api/children/me/training/sections', ({ request }) => {
+    const auth = authenticateChild(request)
+    if ('error' in auth) return auth.error
+    return HttpResponse.json([])
+  }),
+]
