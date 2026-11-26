@@ -89,6 +89,10 @@
   --radius-response: 36px; /* Button/응답 */
   --radius-hero: 40px; /* 히어로 카드, StatusCard */
 
+  /* ── 레이아웃 ── */
+  --container-app: 390px; /* 폰 프레임 폭 (max-w-app) */
+  --spacing-gutter: 24px; /* 좌우 여백 (px-gutter), 콘텐츠 폭 342px */
+
   /* ── 그림자 ── */
   --shadow-raised: 2px 2px 5px 0 rgb(0 0 0 / 0.25); /* Button, TabBar */
   --shadow-thumb: 0 2px 6px 0 rgb(0 0 0 / 0.12); /* Segmented 선택된 칸 */

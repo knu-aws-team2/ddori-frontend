@@ -21,6 +21,7 @@ describe('화면 경로', () => {
     ['/child/shelter', '대피소'],
     ['/guardian', '보호자 화면'],
     ['/guardian/history', '기록'],
+    ['/guardian/shelter', '대피처'],
     ['/guardian/settings', '설정'],
   ])('%s 에서 %s 제목을 보여 준다', (path, title) => {
     renderWithProviders(routes, { initialEntries: [path] })

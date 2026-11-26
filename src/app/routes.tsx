@@ -1,4 +1,5 @@
-import { createBrowserRouter, Outlet, type RouteObject } from 'react-router'
+import { createBrowserRouter, type RouteObject } from 'react-router'
+import { AppLayout } from '@/app/AppLayout'
 import { NotFoundPage } from '@/app/NotFoundPage'
 import { RouteErrorPage } from '@/app/RouteErrorPage'
 import { LoginPage } from '@/pages/auth/LoginPage'
@@ -10,39 +11,48 @@ import { ChildLearnPage } from '@/pages/child/ChildLearnPage'
 import { ChildShelterPage } from '@/pages/child/ChildShelterPage'
 import { GuardianHistoryPage } from '@/pages/guardian/GuardianHistoryPage'
 import { GuardianHomePage } from '@/pages/guardian/GuardianHomePage'
+import { GuardianShelterPage } from '@/pages/guardian/GuardianShelterPage'
 import { GuardianSettingsPage } from '@/pages/guardian/GuardianSettingsPage'
+import { TabLayout } from '@/shared/ui/TabLayout'
 
 // 경로는 CLAUDE.md 의 "화면 nodeId" 표를 따른다.
-// /child, /guardian 의 element 는 지금 <Outlet /> 이다. 탭 레이아웃(#10)과 경로 보호(#29)를 이 자리에 끼운다.
+// /child, /guardian 아래는 탭 레이아웃(#10)으로 감싼다. 경로 보호(#29)는 그 바깥에 끼운다.
 export const routes: RouteObject[] = [
   {
     path: '/',
-    element: <Outlet />,
+    element: <AppLayout />,
     errorElement: <RouteErrorPage />,
     children: [
-      { index: true, element: <StartPage /> },
-      { path: 'login', element: <LoginPage /> },
-      { path: 'signup', element: <SignupPage /> },
-      { path: 'signup/done', element: <SignupDonePage /> },
       {
-        path: 'child',
-        element: <Outlet />,
+        // 화면에서 난 오류도 폰 프레임 안에 보이도록 한 단계 안쪽에서 받는다.
+        errorElement: <RouteErrorPage />,
         children: [
-          { index: true, element: <ChildHomePage /> },
-          { path: 'learn', element: <ChildLearnPage /> },
-          { path: 'shelter', element: <ChildShelterPage /> },
+          { index: true, element: <StartPage /> },
+          { path: 'login', element: <LoginPage /> },
+          { path: 'signup', element: <SignupPage /> },
+          { path: 'signup/done', element: <SignupDonePage /> },
+          {
+            path: 'child',
+            element: <TabLayout role="child" />,
+            children: [
+              { index: true, element: <ChildHomePage /> },
+              { path: 'learn', element: <ChildLearnPage /> },
+              { path: 'shelter', element: <ChildShelterPage /> },
+            ],
+          },
+          {
+            path: 'guardian',
+            element: <TabLayout role="guardian" />,
+            children: [
+              { index: true, element: <GuardianHomePage /> },
+              { path: 'history', element: <GuardianHistoryPage /> },
+              { path: 'shelter', element: <GuardianShelterPage /> },
+              { path: 'settings', element: <GuardianSettingsPage /> },
+            ],
+          },
+          { path: '*', element: <NotFoundPage /> },
         ],
       },
-      {
-        path: 'guardian',
-        element: <Outlet />,
-        children: [
-          { index: true, element: <GuardianHomePage /> },
-          { path: 'history', element: <GuardianHistoryPage /> },
-          { path: 'settings', element: <GuardianSettingsPage /> },
-        ],
-      },
-      { path: '*', element: <NotFoundPage /> },
     ],
   },
 ]
