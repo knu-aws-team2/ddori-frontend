@@ -3,8 +3,13 @@ import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { routes } from '@/app/routes'
+import {
+  formatDistanceWalk,
+  sortSheltersByDistance,
+} from '@/features/shelters/distance'
 import { server } from '@/mocks/node'
 import { scenarios } from '@/mocks/scenarios'
+import { mockDaeguBukguShelters } from '@/mocks/shelters'
 import { childToken } from '@/mocks/token'
 import { clearAccessToken, setAccessToken } from '@/shared/api/access-token'
 import { renderWithProviders } from '@/shared/test/render-with-providers'
@@ -123,6 +128,12 @@ describe('아이 메인의 재난 알림 흐름', () => {
     expect(
       screen.getByRole('heading', { level: 2, name: '가까운 대피소' }),
     ).toBeInTheDocument()
+    // 임시 문구 대신 Card/대피소 3장이다.
+    const shelters = within(
+      screen.getByRole('region', { name: '가까운 대피소' }),
+    )
+    expect(await shelters.findAllByRole('listitem')).toHaveLength(3)
+    expect(screen.queryByText(/곧 보여 줄게요/)).not.toBeInTheDocument()
     expect(screen.queryByText(/배지를 받았어요/)).not.toBeInTheDocument()
     expect(
       screen.queryByRole('button', { name: '괜찮아요!' }),
@@ -409,5 +420,156 @@ describe('아이 메인 평상시 (K-01)', () => {
     expect(
       screen.queryByRole('region', { name: '내 배지' }),
     ).not.toBeInTheDocument()
+  })
+})
+
+const SHELTERS = '/api/children/me/shelters'
+const CHILD_COORDS = { latitude: 35.88, longitude: 128.6 }
+
+/** 위치 권한을 거부한 브라우저. */
+function denyLocation() {
+  Object.defineProperty(navigator, 'geolocation', {
+    configurable: true,
+    value: {
+      getCurrentPosition: (
+        _success: PositionCallback,
+        error: PositionErrorCallback,
+      ) =>
+        error({
+          code: 1,
+          message: 'denied',
+          PERMISSION_DENIED: 1,
+          POSITION_UNAVAILABLE: 2,
+          TIMEOUT: 3,
+        } as GeolocationPositionError),
+      watchPosition: () => 0,
+      clearWatch: () => {},
+    },
+  })
+}
+
+describe('K-04 가까운 대피소', () => {
+  /** 괜찮아요를 눌러 K-04 로 간 뒤 "가까운 대피소" 칸을 돌려준다. */
+  async function openShelters() {
+    const user = userEvent.setup()
+    renderHome()
+    await user.click(
+      await screen.findByRole('button', { name: '괜찮아요!' }, FIRST_SCREEN),
+    )
+    await screen.findByRole('heading', { level: 2, name: SAFE_TITLE })
+    return {
+      user,
+      section: screen.getByRole('region', { name: '가까운 대피소' }),
+    }
+  }
+
+  it('처음에는 서버가 준 순서로 3곳을 유형과 주소로 보여 주고, 카드는 누를 수 없다', async () => {
+    const { section } = await openShelters()
+
+    const list = await within(section).findByRole('list', {
+      name: '가까운 대피소',
+    })
+    const items = within(list).getAllByRole('listitem')
+    expect(items.map((item) => item.textContent)).toEqual(
+      mockDaeguBukguShelters
+        .slice(0, 3)
+        .map((s) => `${s.name}${s.type}, ${s.address}`),
+    )
+    // 누를 수 있는 것은 위치 버튼 하나다.
+    expect(within(section).getAllByRole('button')).toEqual([
+      within(section).getByRole('button', { name: '내 위치로 찾기' }),
+    ])
+  })
+
+  it('내 위치로 찾기를 누르면 가까운 3곳을 거리와 도보 시간으로 보여 준다', async () => {
+    allowLocation()
+    const { user, section } = await openShelters()
+
+    await user.click(
+      await within(section).findByRole('button', { name: '내 위치로 찾기' }),
+    )
+
+    expect(
+      await within(section).findByRole('button', { name: '가까운 순' }),
+    ).toBeInTheDocument()
+    const expected = sortSheltersByDistance(
+      mockDaeguBukguShelters,
+      CHILD_COORDS,
+    ).slice(0, 3)
+    const items = within(section).getAllByRole('listitem')
+    expect(items.map((item) => item.textContent)).toEqual(
+      expected.map(
+        ({ shelter, distanceMeters }) =>
+          `${shelter.name}${formatDistanceWalk(distanceMeters ?? 0)}`,
+      ),
+    )
+    expect(items[0]).toHaveTextContent(/도보 \d+분/)
+  })
+
+  it('위치 권한이 꺼져 있으면 안내하고 이름 순 3곳을 그대로 둔다', async () => {
+    denyLocation()
+    const { user, section } = await openShelters()
+
+    await user.click(
+      await within(section).findByRole('button', { name: '내 위치로 찾기' }),
+    )
+
+    expect(await within(section).findByRole('status')).toHaveTextContent(
+      '위치 권한이 꺼져 있어요. 설정에서 켜면 가까운 순으로 볼 수 있어요.',
+    )
+    expect(within(section).getAllByRole('listitem')[0]).toHaveTextContent(
+      mockDaeguBukguShelters[0].name ?? '',
+    )
+  })
+
+  it('불러오는 동안 안내를 읽어 준다', async () => {
+    server.use(http.get(SHELTERS, () => new Promise<never>(() => {})))
+    const { section } = await openShelters()
+
+    expect(within(section).getByRole('status')).toHaveTextContent(
+      '대피소를 찾고 있어요.',
+    )
+    expect(within(section).queryByRole('button')).not.toBeInTheDocument()
+  })
+
+  it('우리 동네 대피소가 없으면 빈 안내를 보여 준다', async () => {
+    server.use(http.get(SHELTERS, () => HttpResponse.json([])))
+    const { section } = await openShelters()
+
+    expect(
+      await within(section).findByText('우리 동네 대피소를 아직 못 찾았어요.'),
+    ).toBeInTheDocument()
+    expect(within(section).queryByRole('button')).not.toBeInTheDocument()
+  })
+
+  it('못 불러오면 다시 불러올 수 있다', async () => {
+    // 나중에 넣은 핸들러가 먼저 응답한다. 처음 한 번만 실패하고, 다시 부르면 성공한다.
+    server.use(
+      http.get(SHELTERS, () => HttpResponse.json(mockDaeguBukguShelters)),
+    )
+    server.use(
+      http.get(
+        SHELTERS,
+        () => HttpResponse.json({ code: 'INTERNAL_ERROR' }, { status: 500 }),
+        { once: true },
+      ),
+    )
+    const { user, section } = await openShelters()
+
+    const alert = await within(section).findByRole('alert')
+    expect(alert).toHaveTextContent('대피소를 못 불러왔어요.')
+    await user.click(
+      within(alert).getByRole('button', { name: '대피소 다시 불러오기' }),
+    )
+    expect(await within(section).findAllByRole('listitem')).toHaveLength(3)
+  })
+
+  it('인터넷이 끊기면 오프라인 안내를 보여 준다', async () => {
+    server.use(http.get(SHELTERS, () => HttpResponse.error()))
+    const { section } = await openShelters()
+
+    expect(await within(section).findByRole('alert')).toHaveTextContent(
+      '인터넷이 안 돼서 대피소를 못 불러왔어요.',
+    )
   })
 })
