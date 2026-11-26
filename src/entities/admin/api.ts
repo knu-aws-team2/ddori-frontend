@@ -16,8 +16,11 @@ export const adminKeys = {
 
 export function loginAdmin(
   body: AdminLoginRequest,
+  signal: AbortSignal,
 ): Promise<AdminLoginResponse> {
-  return callApi(() => apiClient.POST('/api/auth/admin/login', { body }))
+  return callApi(() =>
+    apiClient.POST('/api/auth/admin/login', { body, signal }),
+  )
 }
 
 export function adminMeQuery() {

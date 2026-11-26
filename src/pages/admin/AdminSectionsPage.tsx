@@ -42,15 +42,20 @@ function SectionsSkeleton() {
 
 function SectionsError({
   offline,
+  showPrevious,
   onRetry,
 }: {
   offline: boolean
+  showPrevious: boolean
   onRetry: () => void
 }) {
   return (
     <section
       role="alert"
-      className="mt-7 flex flex-col items-center rounded-card border border-border bg-surface px-6 py-14 text-center"
+      className={[
+        'mt-7 flex flex-col items-center rounded-card border border-border bg-surface px-6 text-center',
+        showPrevious ? 'py-4' : 'py-14',
+      ].join(' ')}
     >
       <p className="text-section font-bold text-ink">
         {offline
@@ -58,9 +63,11 @@ function SectionsError({
           : '섹션 목록을 불러오지 못했어요'}
       </p>
       <p className="mt-2 text-body-sm text-ink-muted">
-        {offline
-          ? '네트워크가 연결되면 다시 불러올 수 있어요.'
-          : '잠시 뒤 다시 시도해 주세요.'}
+        {showPrevious
+          ? '마지막으로 불러온 목록을 표시하고 있어요.'
+          : offline
+            ? '네트워크가 연결되면 다시 불러올 수 있어요.'
+            : '잠시 뒤 다시 시도해 주세요.'}
       </p>
       <button
         type="button"
@@ -158,6 +165,11 @@ function AdminSectionCard({ section }: { section: AdminSection }) {
 export function AdminSectionsPage() {
   const { data, isPending, isError, isPaused, error, refetch } =
     useAdminSections()
+  const apiError = isApiError(error) ? error : null
+  const networkError = apiError?.kind === 'network'
+  const showSections =
+    data !== undefined &&
+    (!isError || networkError || (apiError?.status ?? 0) >= 500)
 
   const sections = data
     ? [...data].sort((a, b) => (a.displayOrder ?? 0) - (b.displayOrder ?? 0))
@@ -174,7 +186,7 @@ export function AdminSectionsPage() {
           훈련 섹션과 레슨 목록
         </h1>
 
-        {data ? (
+        {showSections ? (
           <div className="flex items-center gap-2.5 rounded-sm border border-border bg-surface px-3.5 py-2 text-meta tabular-nums">
             <span className="font-bold text-ink">
               전체 섹션 {sections.length}개
@@ -187,37 +199,41 @@ export function AdminSectionsPage() {
         ) : null}
       </div>
 
-      {isPending && isPaused ? (
-        <SectionsError offline onRetry={() => void refetch()} />
-      ) : isPending ? (
+      {isPending && !isPaused ? (
         <>
           <p className="sr-only">섹션 목록을 불러오고 있어요</p>
           <SectionsSkeleton />
         </>
-      ) : isError ? (
+      ) : null}
+
+      {isError || isPaused ? (
         <SectionsError
-          offline={isApiError(error) && error.kind === 'network'}
+          offline={networkError || isPaused}
+          showPrevious={showSections}
           onRetry={() => void refetch()}
         />
-      ) : sections.length === 0 ? (
-        <section className="mt-7 rounded-card border border-border bg-surface px-6 py-16 text-center">
-          <p className="text-section font-bold text-ink">
-            등록된 훈련 섹션이 없어요
-          </p>
-          <p className="mt-2 text-body-sm text-ink-muted">
-            서버에 섹션 데이터가 준비되면 여기에 표시돼요.
-          </p>
-        </section>
-      ) : (
-        <div className="mt-7 grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
-          {sections.map((section) => (
-            <AdminSectionCard
-              key={section.id ?? section.code}
-              section={section}
-            />
-          ))}
-        </div>
-      )}
+      ) : null}
+
+      {showSections &&
+        (sections.length === 0 ? (
+          <section className="mt-7 rounded-card border border-border bg-surface px-6 py-16 text-center">
+            <p className="text-section font-bold text-ink">
+              등록된 훈련 섹션이 없어요
+            </p>
+            <p className="mt-2 text-body-sm text-ink-muted">
+              서버에 섹션 데이터가 준비되면 여기에 표시돼요.
+            </p>
+          </section>
+        ) : (
+          <div className="mt-7 grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
+            {sections.map((section) => (
+              <AdminSectionCard
+                key={section.id ?? section.code}
+                section={section}
+              />
+            ))}
+          </div>
+        ))}
     </div>
   )
 }

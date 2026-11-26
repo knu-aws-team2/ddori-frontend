@@ -1,7 +1,9 @@
-import { screen, within } from '@testing-library/react'
+import { act, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
 import { routes } from '@/app/routes'
+import { adminKeys } from '@/entities/admin/api'
 import { MOCK_ADMIN } from '@/mocks/admin'
 import { server } from '@/mocks/node'
 import { scenarios } from '@/mocks/scenarios'
@@ -107,6 +109,64 @@ describe('AdminSectionsPage (/admin)', () => {
         name: '흔들흔들! 지진에서 살아남기',
       }),
     ).toBeInTheDocument()
+  })
+
+  it.each([
+    ['error', '섹션 목록을 불러오지 못했어요'],
+    ['offline', '인터넷 연결을 확인해 주세요'],
+  ] as const)(
+    '%s로 재조회가 실패하면 기존 레슨을 유지하고 다시 불러올 수 있다',
+    async (scenario, message) => {
+      const user = userEvent.setup()
+      const { queryClient } = renderAdminHome()
+      const region = { name: '흔들흔들! 지진에서 살아남기' }
+      await screen.findByRole('region', region)
+
+      server.use(...scenarios[scenario])
+      await act(async () => {
+        await queryClient.refetchQueries({ queryKey: adminKeys.sections() })
+      })
+
+      const alert = await screen.findByRole('alert')
+      expect(alert).toHaveTextContent(message)
+      expect(alert).toHaveTextContent(
+        '마지막으로 불러온 목록을 표시하고 있어요.',
+      )
+      expect(screen.getByRole('region', region)).toBeInTheDocument()
+      expect(screen.getByText('등록 레슨 6개')).toBeInTheDocument()
+
+      server.use(...scenarios.empty)
+      await user.click(
+        within(alert).getByRole('button', { name: '다시 불러오기' }),
+      )
+
+      expect(
+        await screen.findByText('등록된 훈련 섹션이 없어요'),
+      ).toBeInTheDocument()
+      expect(screen.queryByRole('alert')).toBeNull()
+      expect(screen.queryByRole('region', region)).toBeNull()
+    },
+  )
+
+  it('재조회에서 403을 받으면 이전 섹션 목록과 요약을 숨긴다', async () => {
+    const { queryClient } = renderAdminHome()
+    const region = { name: '흔들흔들! 지진에서 살아남기' }
+    await screen.findByRole('region', region)
+    server.use(
+      http.get('/api/admin/training/sections', () =>
+        HttpResponse.json({ status: 403, code: 'FORBIDDEN' }, { status: 403 }),
+      ),
+    )
+
+    await act(async () => {
+      await queryClient.refetchQueries({ queryKey: adminKeys.sections() })
+    })
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      '섹션 목록을 불러오지 못했어요',
+    )
+    expect(screen.queryByRole('region', region)).toBeNull()
+    expect(screen.queryByText('전체 섹션 4개')).toBeNull()
   })
 
   it('오프라인이면 네트워크 오류 안내를 보여 준다', async () => {
