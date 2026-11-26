@@ -66,6 +66,14 @@ describe('MSW 인증 핸들러', () => {
     })
   })
 
+  it('지역이 없는 아이의 내 정보는 regionName 키를 null 로 보낸다', async () => {
+    const response = await call('GET', '/api/children/me', {
+      token: childToken(11),
+    })
+    const body = (await response.json()) as Record<string, unknown>
+    expect(body).toHaveProperty('regionName', null)
+  })
+
   it('보호자 토큰으로 내 정보를 본다', async () => {
     const response = await call('GET', '/api/guardians/me', {
       token: guardianToken(1),
