@@ -98,7 +98,7 @@ TypeScript는 typescript-eslint가 7을 아직 지원하지 않아 6.x에 맞춘
 | ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
 | `default`         | 기본 목데이터. 인증, 아이 등록, 연결 코드, 내 정보, 지역 목록, 아이 재난 알림 목록과 상세, 아이 응답 API를 backend 규칙대로 흉내 낸다.        |
 | `loading`         | 모든 `/api` 요청이 끝나지 않는다.                                                                                                             |
-| `empty`           | 목록 API가 빈 목록을 돌려준다. 지역 목록(`/api/regions`), 아이 알림 목록(`/api/children/me/alerts`), 학습 섹션(`/api/children/me/training/sections`)이 빈 배열이라 `/child`는 평상시(K-01)이고 학습 탭은 빈 상태다. |
+| `empty`           | 목록 API가 빈 목록을 돌려준다. 지역 목록(`/api/regions`), 아이 알림 목록(`/api/children/me/alerts`), 학습 섹션(`/api/children/me/training/sections`), 대피소 목록(`/api/children/me/shelters`)이 빈 배열이라 `/child`는 평상시(K-01)이고 학습 탭과 대피소 탭은 빈 상태다. |
 | `alert-failed`    | 아이의 가장 최근 알림이 쉬운 말 변환에 실패한(`FAILED`) 알림이다. 기본 문장만 있고 단어 풀이가 없다. 행동 카드는 `FAILED`여도 backend처럼 호우 묶음 4장이 있다.                              |
 | `alert-water`     | 아이의 가장 최근 알림이 변환이 끝난(`DONE`) 호우 알림이다. 행동 카드 4장(WATER 묶음, 호우, 홍수, 태풍, 산사태 공통)이 있다.                  |
 | `alert-fire`      | 아이의 가장 최근 알림이 `DONE` 화재 알림이다. 행동 카드 4장(FIRE 묶음)이 있다.                                                                 |
