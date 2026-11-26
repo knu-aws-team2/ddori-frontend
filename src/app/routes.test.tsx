@@ -26,7 +26,7 @@ describe('화면 경로', () => {
       ['/login', '보호자 로그인'],
       ['/login?role=child', '아이 로그인'],
       ['/login?role=guardian', '보호자 로그인'],
-      ['/signup', '보호자 회원가입'],
+      ['/signup', '회원가입'],
     ])('%s 에서 %s 제목을 보여 준다', (path, title) => {
       renderAt(path)
       expectHeading(title)

@@ -17,6 +17,31 @@ export const messages = {
   regionsOffline: '인터넷에 연결되어 있지 않아 지역 목록을 불러오지 못했어요.',
 } as const
 
+/**
+ * S-05 가입 완료, 아이 연결 코드 화면 문구(Figma 64:511).
+ * 시안의 "코드는 설정에서 다시 볼 수 있어요"는 아직 설정 화면이 없어 사실에 맞는 안내로 바꿨다.
+ */
+export const signupDoneMessages = {
+  heading: '가입 완료',
+  heroTitle: '가입을 마쳤어요!',
+  heroRegister: '아이 이름과 사는 곳을 넣으면 연결 코드를 만들어요',
+  heroCode: '아이 폰에서 아래 코드를 넣으면 연결돼요',
+  childNameLabel: '아이 이름',
+  childNamePlaceholder: '아이 이름을 입력해 주세요',
+  regionLegend: '사는 곳',
+  sidoLabel: '시도',
+  sidoPlaceholder: '시도 고르기',
+  regionLabel: '시군구',
+  regionPlaceholder: '시군구 고르기',
+  regionsRetry: '다시 불러오기',
+  register: '연결 코드 만들기',
+  codeLabel: '아이 연결 코드',
+  remaining: '남은 시간',
+  codeHint: '10분 안에 아이 폰에 넣어 주세요. 한 번 쓰면 다시 쓸 수 없어요.',
+  newCode: '새 코드 받기',
+  home: '홈으로 가기',
+} as const
+
 /** 입력칸이나 code 로 따로 안내하지 않는 오류의 문구. */
 export function generalErrorMessage(error: unknown): string {
   if (isApiError(error) && error.kind === 'network') return messages.network
