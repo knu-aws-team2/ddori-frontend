@@ -1,9 +1,269 @@
-/** P-01~P-04 보호자 메인(/guardian). 아이 상태에 따라 한 화면에서 바뀐다. 화면 이슈에서 채운다. */
+import { disasterTypeOf } from '@/entities/alert/disaster-type'
+import { useMyGuardian } from '@/entities/guardian/api'
+import type { ChildStatus } from '@/features/guardian-alerts/child-state'
+import { guardianAlertMessages as m } from '@/features/guardian-alerts/messages'
+import {
+  announcementText,
+  childStateLabel,
+  helpLocationText,
+  recordText,
+} from '@/features/guardian-alerts/status-text'
+import { useGuardianStatus } from '@/features/guardian-alerts/use-guardian-status'
+import { MapPlaceholder } from '@/pages/guardian/MapPlaceholder'
+import { Button } from '@/shared/ui/Button'
+import { Header } from '@/shared/ui/Header'
+import { HeroCard, type HeroTone } from '@/shared/ui/HeroCard'
+import { Icon } from '@/shared/ui/Icon'
+
+type Status = ReturnType<typeof useGuardianStatus>
+type CardStatus = Status & { mode: 'idle' | 'waiting' | 'safe' | 'emergency' }
+
+const TONES: Record<CardStatus['mode'], HeroTone> = {
+  idle: 'pink',
+  waiting: 'yellow',
+  safe: 'green',
+  emergency: 'red',
+}
+
+/** 응답대기 설명. 아이가 한 명이면 Figma 54:555 처럼 "응답 기다리는 중, 재알림 N회"로 쓴다. */
+function waitingBody(children: readonly ChildStatus[], fallback: string) {
+  if (children.length !== 1) return fallback
+  const { state } = children[0]!
+  if (state.kind === 'no-response' && state.remindCount > 0) {
+    return m.heroWaitingReminded(state.remindCount)
+  }
+  return m.stateWaiting
+}
+
+/**
+ * HeroCard 제목과 설명. 상태를 고르는 규칙은 훅에 있고, 여기서는 Figma 문구로 옮기기만 한다.
+ * - 대기: Figma 43:206 리리 인사.
+ * - 안전: 첫 아이 이름(여럿이면 아래 아이별 상태 줄에서 모두 보인다).
+ * - 긴급: 훅의 카드 제목(도와줘요라고 답한 아이 이름)과 첫 도와줘요 아이의 위치 요약.
+ *   Figma 54:695 는 "도와줘요!" 만 쓰지만, 누가 도움을 청했는지 바로 보이게 이름을 둔다.
+ */
+function heroOf(status: CardStatus): { title: string; description: string } {
+  const { mode, card, children, helpLocations } = status
+  switch (mode) {
+    case 'idle':
+      return { title: m.heroIdle, description: m.heroIdleBody }
+    case 'waiting':
+      return {
+        title: m.cardWaiting,
+        description: waitingBody(children, card?.body ?? m.stateWaiting),
+      }
+    case 'safe':
+      return {
+        title: m.cardSafe(children[0]?.childName ?? ''),
+        description: m.cardSafeBody,
+      }
+    case 'emergency': {
+      const help = helpLocations[0]
+      return {
+        title: card?.title ?? m.cardHelp(''),
+        description: help ? helpLocationText(help).summary : m.cardHelpBody,
+      }
+    }
+  }
+}
+
+function isCardStatus(status: Status): status is CardStatus {
+  return status.mode !== 'loading' && status.mode !== 'error'
+}
+
+/**
+ * P-01~P-04 보호자 메인(/guardian). 아이 상태에 따라 한 화면에서 바뀐다.
+ * Figma 43:206(대기), 54:555(응답대기), 54:623(안전), 54:695(긴급).
+ * 상태, 위치, 기록, 연결 안내, 다시 불러오기는 useGuardianStatus 를 그대로 쓴다.
+ *
+ * 시안과 다른 점(보호자 API 에 없는 값이라 두지 않는다):
+ * - 정보 줄의 "행동 카드 1/3 완료": 보호자 아이 상태 API 에 아이의 행동 카드 진행이 없다.
+ * - "위치: 하늘로 12": 주소 없이 위경도만 와서 위치 요약(오차)과 받은 시각, 좌표로 쓴다.
+ * - "119 안내됨", "괜찮아요 배지 지급" 기록: API 에 없어 훅의 records 만 쓴다.
+ */
 export function GuardianHomePage() {
+  const status = useGuardianStatus()
+  const guardian = useMyGuardian()
+  const firstChild = status.children[0]
+  const announcement = status.announcement
+  const announced = announcement ? announcementText(announcement) : ''
+  const urgent = announcement?.kind === 'help'
+
   return (
-    <main className="py-6">
-      <h1 className="text-2xl font-bold">보호자 화면</h1>
-      <p className="mt-2 text-ink-muted">준비 중</p>
+    <main className="flex flex-col gap-3 pt-7.5">
+      <h1 className="sr-only">보호자 화면</h1>
+      <Header
+        role="guardian"
+        name={guardian.data?.name || m.guardianFallback}
+        badge={
+          firstChild?.childName
+            ? m.guardianBadge(firstChild.childName)
+            : m.guardianFallback
+        }
+      />
+
+      {/* 스트림으로 바뀐 상태를 알린다. 도와줘요는 바로 끼어들어 읽히도록 alert 로 둔다. */}
+      <p role="status" className="sr-only">
+        {urgent ? '' : announced}
+      </p>
+      <p role="alert" className="sr-only">
+        {urgent ? announced : ''}
+      </p>
+
+      {status.connectionNotice ? (
+        <p className="flex items-center gap-1.5 text-meta text-ink-muted">
+          <Icon name="status" size={16} />
+          {status.connectionNotice}
+        </p>
+      ) : null}
+
+      <StatusBody status={status} />
     </main>
+  )
+}
+
+function StatusBody({ status }: { status: Status }) {
+  if (status.mode === 'loading') {
+    return (
+      <p aria-busy className="py-10 text-center text-body text-ink-muted">
+        {m.loading}
+      </p>
+    )
+  }
+  if (!isCardStatus(status)) {
+    return (
+      <ProblemBox
+        message={status.problem === 'offline' ? m.offline : m.error}
+        onRetry={status.retry}
+      />
+    )
+  }
+
+  const hero = heroOf(status)
+  const { alert, children, helpLocations, records } = status
+  return (
+    <>
+      {status.problem ? (
+        <ProblemBox
+          message={status.problem === 'offline' ? m.staleOffline : m.staleError}
+          onRetry={status.retry}
+        />
+      ) : null}
+
+      <HeroCard
+        character="riri"
+        tone={TONES[status.mode]}
+        title={hero.title}
+        description={hero.description}
+      />
+
+      {alert && status.mode !== 'idle' ? (
+        <p className="flex items-center gap-3 rounded-card bg-guardian-soft p-4 font-display text-card-title text-ink">
+          <span className="flex size-11 shrink-0 items-center justify-center rounded-sm bg-guardian-muted text-guardian-strong">
+            <Icon name="status" />
+          </span>
+          {m.alertReceived(disasterTypeOf(alert.disasterType).label)}
+        </p>
+      ) : null}
+
+      {status.mode !== 'idle' && children.length > 1 ? (
+        <ul
+          aria-label={m.childrenHeading}
+          className="flex flex-col gap-1 rounded-card bg-guardian-soft px-4 py-3"
+        >
+          {children.map((child) => (
+            <li
+              key={child.childId}
+              className="flex justify-between gap-3 text-body-sm"
+            >
+              <span className="font-bold">{child.childName}</span>
+              <span>{childStateLabel(child.state)}</span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+
+      {status.mode === 'emergency'
+        ? helpLocations.map((help) => {
+            const text = helpLocationText(help)
+            const headingId = `help-location-${help.childId}`
+            return (
+              <section
+                key={help.childId}
+                aria-labelledby={headingId}
+                className="flex flex-col gap-2 rounded-card bg-danger-subtle p-4"
+              >
+                <h2
+                  id={headingId}
+                  className="flex items-center gap-1.5 font-display text-card-title text-danger-strong"
+                >
+                  <Icon name="pin" size={20} />
+                  {text.heading}
+                </h2>
+                <p className="text-body-sm font-bold">{text.summary}</p>
+                {text.receivedAt ? (
+                  <p className="text-meta text-ink-muted">{text.receivedAt}</p>
+                ) : null}
+                {text.coordinates ? (
+                  <p className="text-meta text-ink-muted">{text.coordinates}</p>
+                ) : null}
+                {help.location ? <MapPlaceholder /> : null}
+              </section>
+            )
+          })
+        : null}
+
+      {status.mode !== 'idle' && records.length > 0 ? (
+        <section aria-labelledby="guardian-records" className="mt-3">
+          <h2
+            id="guardian-records"
+            className="mb-3 font-display text-title-sm text-ink"
+          >
+            {m.recordsHeading}
+          </h2>
+          <ol
+            aria-labelledby="guardian-records"
+            className="flex flex-col gap-2"
+          >
+            {records.map((record) => {
+              const text = recordText(record)
+              const childId =
+                record.kind === 'alert-received' ? 0 : record.childId
+              return (
+                <li
+                  key={`${record.kind}-${childId}-${record.at}`}
+                  className="flex gap-2.5 rounded-md bg-guardian-soft px-4 py-2.5 text-body-sm"
+                >
+                  <span className="shrink-0 text-meta font-bold text-guardian-strong">
+                    {text.time}
+                  </span>
+                  <span>{text.text}</span>
+                </li>
+              )
+            })}
+          </ol>
+        </section>
+      ) : null}
+    </>
+  )
+}
+
+function ProblemBox({
+  message,
+  onRetry,
+}: {
+  message: string
+  onRetry: () => void
+}) {
+  return (
+    <div className="flex flex-col gap-3 rounded-card bg-surface-muted p-4">
+      <p className="flex items-center gap-1.5 text-body-sm font-bold">
+        <Icon name="warning" size={20} className="text-danger" />
+        {message}
+      </p>
+      <Button color="pink" size="S" onClick={onRetry}>
+        {m.retry}
+      </Button>
+    </div>
   )
 }

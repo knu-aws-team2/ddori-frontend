@@ -46,4 +46,13 @@ export const guardianAlertMessages = {
   reconnectingOffline:
     '인터넷에 연결되어 있지 않아요. 연결되면 아이 상태를 다시 받아요.',
   stopped: '아이 상태를 실시간으로 받지 못하고 있어요.',
+
+  // 화면(#26) Figma 문구. P-01 대기 카드는 Figma 43:206, 응답대기 설명은 54:555 를 따른다.
+  heroIdle: '안녕! 나는 안전친구 리리야',
+  heroIdleBody: '재난문자가 오면 알려 드려요!',
+  heroWaitingReminded: (count: number) => `응답 기다리는 중, 재알림 ${count}회`,
+  recordsHeading: '최근 기록',
+  childrenHeading: '아이별 상태',
+  guardianBadge: (childName: string) => `${childName} 보호자`,
+  guardianFallback: '보호자',
 } as const
