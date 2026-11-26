@@ -5,6 +5,7 @@ import type {
   ReplyChangedEvent,
 } from '@/entities/alert/guardian-events'
 import {
+  applyAlertReceived,
   applyNoResponse,
   applyReplyChanged,
   mergeSnapshot,
@@ -188,6 +189,28 @@ describe('응답 없음 이벤트 합치기', () => {
     expect(
       applyNoResponse(alerts(), noResponseEvent({ childId: 99 })).kind,
     ).toBe('unknown')
+  })
+})
+
+describe('새 알림 이벤트 합치기', () => {
+  const received = (alertId: number) => ({
+    alertId,
+    disasterType: '지진',
+    issuedAt: '2026-11-26T05:46:00Z',
+    childIds: [10],
+  })
+
+  it('캐시에 없는 알림이면 unknown 이라 조회를 다시 부른다', () => {
+    expect(applyAlertReceived(alerts(), received(12))).toEqual({
+      kind: 'unknown',
+    })
+    expect(applyAlertReceived([], received(12))).toEqual({ kind: 'unknown' })
+  })
+
+  it('조회가 이미 그 알림을 받아 왔으면 무시한다', () => {
+    expect(applyAlertReceived(alerts(), received(3))).toEqual({
+      kind: 'ignored',
+    })
   })
 })
 

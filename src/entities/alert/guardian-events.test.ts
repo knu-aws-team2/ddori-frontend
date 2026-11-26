@@ -43,6 +43,36 @@ describe('보호자 스트림 이벤트 읽기', () => {
     })
   })
 
+  // 로컬 backend 의 README 예시와 같은 모양. 화면을 다시 불러오라는 신호라 alertId 만 꼭 있어야 한다.
+  it('alert-received 를 읽는다. alertId 가 없으면 무시하고, 다른 값이 이상하면 비워 둔다', () => {
+    const [event] = createSseParser()
+      .push(
+        'event:alert-received\ndata:{"alertId":12,"disasterType":"지진","issuedAt":"2026-11-26T05:46:00Z","childIds":[3,5]}\n\n',
+      )
+      .map(readGuardianStreamEvent)
+    expect(event).toEqual({
+      type: 'alert-received',
+      data: {
+        alertId: 12,
+        disasterType: '지진',
+        issuedAt: '2026-11-26T05:46:00Z',
+        childIds: [3, 5],
+      },
+    })
+    expect(
+      read('alert-received', {
+        alertId: 12,
+        disasterType: 3,
+        issuedAt: '어제',
+        childIds: [3, '5', 1.5],
+      }),
+    ).toEqual({
+      type: 'alert-received',
+      data: { alertId: 12, disasterType: null, issuedAt: null, childIds: [3] },
+    })
+    expect(read('alert-received', { childIds: [3] })).toBe(null)
+  })
+
   it('SAFE 는 위치를 버린다', () => {
     expect(
       read('reply-changed', { ...replyChanged, status: 'SAFE' }),

@@ -5,7 +5,7 @@ import {
   authenticateGuardian,
   unauthorized,
 } from '@/mocks/auth'
-import { ensureLiveAlert, runLiveTimeline } from '@/mocks/guardian-alerts'
+import { prepareLiveScenario, runLiveTimeline } from '@/mocks/guardian-alerts'
 import { alertNotFound, emptyListHandlers, handlers } from '@/mocks/handlers'
 import { sseResponse } from '@/mocks/sse'
 
@@ -105,11 +105,11 @@ export const scenarios = {
     }),
     ...handlers,
   ],
-  // 보호자 아이 상태 맨 위에 응답 전인 새 지진 알림이 있고, 스트림을 열면 3초마다
-  // 응답 없음(재알림 1번), 괜찮아요, 도와줘요(위치 있음), 위치만 바뀜 이벤트가 온다.
+  // 보호자 아이 상태가 비어 있는 대기(P-01)에서 시작한다. 스트림을 열면 3초마다
+  // 새 지진 알림(alert-received, 응답대기 P-02로 바뀜), 응답 없음(재알림 1번), 괜찮아요, 도와줘요(위치 있음), 위치만 바뀜 이벤트가 온다.
   'guardian-live': [
     http.all('/api/*', () => {
-      ensureLiveAlert()
+      prepareLiveScenario()
     }),
     http.get('/api/guardians/me/events', ({ request }) => {
       const auth = authenticateGuardian(request)

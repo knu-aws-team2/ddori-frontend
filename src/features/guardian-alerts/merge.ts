@@ -4,6 +4,7 @@ import type {
   GuardianChildReply,
 } from '@/entities/alert/api'
 import type {
+  AlertReceivedEvent,
   NoResponseEvent,
   ReplyChangedEvent,
 } from '@/entities/alert/guardian-events'
@@ -15,6 +16,7 @@ import { parseUtc } from '@/shared/lib/format-seoul-time'
 // - 그 아이에 응답(reply)이 있으면 no-response 는 무시한다.
 // - no-response 는 noResponseSince(처음 응답 없음이 된 시각)는 두고 lastRemindedAt(마지막 재알림 시각)을 이벤트의 remindedAt 으로 바꾼다.
 // - 캐시에 없는 알림이나 아이의 이벤트면 unknown 을 돌려준다(부르는 쪽이 초기 조회를 다시 부른다).
+// - alert-received 는 본문을 캐시에 넣지 않는다. 캐시에 없는 알림이면 unknown 이라 조회를 다시 불러 새 알림을 받는다.
 
 /** 화면이 읽기 프로그램에 알릴 상태 변화. 같은 응답을 다시 받으면 만들지 않는다. */
 export type StatusChange =
@@ -70,6 +72,19 @@ function replaceChild(
           ),
         },
   )
+}
+
+/**
+ * 새 알림을 캐시에 직접 넣지 않는다. 이벤트에는 쉬운 말, 원문, 아이 이름이 없어서 조회 응답으로 채운다.
+ * connected 뒤 조회가 이미 이 알림을 받아 왔으면 다시 부르지 않는다.
+ */
+export function applyAlertReceived(
+  alerts: readonly GuardianAlert[],
+  event: AlertReceivedEvent,
+): MergeResult {
+  return alerts.some((alert) => alert.id === event.alertId)
+    ? { kind: 'ignored' }
+    : { kind: 'unknown' }
 }
 
 export function applyReplyChanged(

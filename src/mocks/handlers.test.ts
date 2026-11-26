@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import { mockGuardian, mockSeedLinkCode } from '@/mocks/db'
 import {
-  ensureLiveAlert,
   listGuardianAlertsFor,
+  prepareLiveScenario,
   runLiveTimeline,
 } from '@/mocks/guardian-alerts'
 import { server } from '@/mocks/node'
@@ -269,9 +269,10 @@ describe('MSW 보호자 아이 상태', () => {
     controller.abort()
   })
 
-  it('guardian-live 는 3초마다 응답 없음, 괜찮아요, 도와줘요, 위치만 바뀜을 보내고 조회 값도 바꾼다', () => {
+  it('guardian-live 는 받은 알림 없이 시작하고, 3초마다 새 알림, 응답 없음, 괜찮아요, 도와줘요, 위치만 바뀜을 보내고 조회 값도 바꾼다', () => {
     vi.useFakeTimers()
-    ensureLiveAlert()
+    prepareLiveScenario()
+    expect(listGuardianAlertsFor(1)).toEqual([])
     const sent: Array<{ event: string; data: Record<string, unknown> }> = []
     const stop = runLiveTimeline({
       send: (event, data) =>
@@ -279,15 +280,23 @@ describe('MSW 보호자 아이 상태', () => {
       write: () => {},
       close: () => {},
     })
+    vi.advanceTimersByTime(3_000)
+    // 새 알림을 보낼 때 조회에도 응답 전인 새 알림이 있다(다시 불러오면 응답대기 P-02).
+    expect(sent.map(({ event }) => event)).toEqual(['alert-received'])
+    expect(sent[0]?.data).toMatchObject({ alertId: 9, childIds: [10] })
+    expect(listGuardianAlertsFor(1)).toMatchObject([
+      { id: 9, children: [{ childId: 10, reply: null, remindCount: 0 }] },
+    ])
     vi.advanceTimersByTime(12_000)
     stop()
     expect(sent.map(({ event }) => event)).toEqual([
+      'alert-received',
       'no-response',
       'reply-changed',
       'reply-changed',
       'reply-changed',
     ])
-    expect(sent.slice(1).map(({ data }) => data.statusChanged)).toEqual([
+    expect(sent.slice(2).map(({ data }) => data.statusChanged)).toEqual([
       true,
       true,
       false,

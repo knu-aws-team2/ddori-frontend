@@ -102,9 +102,11 @@ function seedGuardianAlerts(now: number) {
 }
 
 let guardianAlerts: GuardianAlertResponse[] = []
+let liveScenarioPrepared = false
 
 export function resetMockGuardianAlerts(): void {
   guardianAlerts = seedGuardianAlerts(Date.now())
+  liveScenarioPrepared = false
 }
 
 /** 보호자의 아이 상태. mockGuardian 만 아이 알림이 있고, 다른 보호자는 빈 배열이다. */
@@ -128,12 +130,22 @@ function updateChild(
   )
 }
 
-// guardian-live 시나리오: 응답 전인 새 지진 알림이 맨 위에 있고, 스트림을 열면 차례로 이벤트가 온다.
+// guardian-live 시나리오: 받은 알림이 없는 대기(P-01)에서 시작하고, 스트림을 열면 새 지진 알림(alert-received)부터 차례로 이벤트가 온다.
 const LIVE_ALERT_ID = 9
 const LIVE_STEP_MS = 3_000
 
+/**
+ * guardian-live 를 처음 부를 때 받은 알림을 모두 지운다. 가장 최근 알림이 있으면 대기(P-01)가 되지 않아서다.
+ * 한 번만 지우므로, 스트림이 다시 연결되어도 이미 온 새 알림은 남는다.
+ */
+export function prepareLiveScenario(): void {
+  if (liveScenarioPrepared) return
+  liveScenarioPrepared = true
+  guardianAlerts = []
+}
+
 /** guardian-live 의 새 알림을 맨 위에 둔다. 이미 있으면 그대로 둔다. */
-export function ensureLiveAlert(): void {
+function ensureLiveAlert(): void {
   if (guardianAlerts.some((item) => item.id === LIVE_ALERT_ID)) return
   guardianAlerts = [
     alert(LIVE_ALERT_ID, '지진', '위급재난', Date.now(), [child({})]),
@@ -142,11 +154,21 @@ export function ensureLiveAlert(): void {
 }
 
 /**
- * 3초마다: 응답 없음(재알림 1번) → 괜찮아요 → 도와줘요(위치 있음) → 위치만 바뀜.
+ * 3초마다: 새 알림(alert-received) → 응답 없음(재알림 1번) → 괜찮아요 → 도와줘요(위치 있음) → 위치만 바뀜.
  * 이벤트를 보내기 전에 조회 값도 같이 바꿔, 다시 연결해 조회해도 같은 상태가 보이게 한다.
  */
 export function runLiveTimeline(sink: SseSink): () => void {
   const steps: Array<() => void> = [
+    () => {
+      ensureLiveAlert()
+      const live = guardianAlerts.find((item) => item.id === LIVE_ALERT_ID)
+      sink.send('alert-received', {
+        alertId: LIVE_ALERT_ID,
+        disasterType: live?.disasterType ?? '지진',
+        issuedAt: live?.issuedAt ?? iso(Date.now()),
+        childIds: [CHILD.childId],
+      })
+    },
     () => {
       const remindedAt = iso(Date.now())
       updateChild(LIVE_ALERT_ID, (c) =>
