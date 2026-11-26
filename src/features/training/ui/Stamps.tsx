@@ -8,6 +8,8 @@ type StampsProps = {
   size?: 'md' | 'sm'
   /** 카드 링크 이름에 이미 들어 있으면 화면 읽기 프로그램에서 숨긴다 */
   decorative?: boolean
+  /** 방금 찍힌 도장 칸(0부터). 이 칸만 쾅 찍히는 효과를 준다 */
+  stampedIndex?: number
   className?: string
 }
 
@@ -17,6 +19,7 @@ export function Stamps({
   total,
   size = 'md',
   decorative = false,
+  stampedIndex,
   className,
 }: StampsProps) {
   const dot = size === 'md' ? 'size-5.5' : 'size-4.5'
@@ -31,9 +34,20 @@ export function Stamps({
         i < filled ? (
           <span
             key={i}
-            className={`flex ${dot} items-center justify-center rounded-full bg-primary text-surface`}
+            data-stamped={i === stampedIndex || undefined}
+            className={`relative flex ${dot} items-center justify-center rounded-full bg-primary text-surface ${
+              i === stampedIndex
+                ? 'animate-stamp motion-reduce:animate-none'
+                : ''
+            }`}
           >
             <Icon name="check" size={size === 'md' ? 13 : 11} />
+            {i === stampedIndex ? (
+              <span
+                aria-hidden
+                className="absolute inset-0 animate-stamp-ring rounded-full opacity-0 ring-2 ring-primary motion-reduce:hidden"
+              />
+            ) : null}
           </span>
         ) : (
           <span

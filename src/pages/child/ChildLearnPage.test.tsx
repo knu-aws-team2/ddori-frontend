@@ -384,10 +384,27 @@ describe('레슨 풀이', () => {
     await answer('X, 아니에요')
     await answer('라디오나 안내 방송')
 
-    expect(
-      await screen.findByText('튼튼 거북이 배지를 받았어요!'),
-    ).toBeInTheDocument()
+    // 새 배지는 축하 창으로 먼저 보여 주고, 닫기 전에는 버튼이 없다.
+    const dialog = await screen.findByRole('dialog', {
+      name: '튼튼 거북이 배지를 받았어요!',
+    })
     expect(screen.getByText('+15P')).toBeInTheDocument()
+    expect(
+      screen.queryByRole('link', { name: '레슨 목록으로' }),
+    ).not.toBeInTheDocument()
+
+    await user.click(within(dialog).getByRole('button', { name: '좋아요' }))
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getByText('튼튼 거북이 배지를 받았어요!')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '레슨 목록으로' })).toHaveFocus()
+
+    // 레슨 목록으로 돌아가면 방금 찍힌 마지막 도장(3번째 칸)이 쾅 찍힌다.
+    await user.click(screen.getByRole('link', { name: '레슨 목록으로' }))
+    const stamps = await screen.findByRole('img', { name: '도장 3칸 중 3칸' })
+    await vi.waitFor(() =>
+      expect(stamps.querySelector('[data-stamped]')).toBe(stamps.children[2]),
+    )
   })
 
   it('잠긴 레슨은 열지 못했다고 알려 준다', async () => {

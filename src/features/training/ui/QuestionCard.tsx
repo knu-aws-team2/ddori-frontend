@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { Question, QuestionType } from '@/entities/training/api'
-import { Bubble } from '@/shared/ui/Bubble'
+import { isCorrect } from '@/features/training/lesson-session'
+import { Bubble, type TotoMood } from '@/shared/ui/Bubble'
 import { Button } from '@/shared/ui/Button'
 import { Icon } from '@/shared/ui/Icon'
 
@@ -34,11 +35,25 @@ const markClass: Record<Mark, string> = {
   dim: 'bg-surface text-ink-muted shadow-raised',
 }
 
+// 누르면 살짝 작아진다. scale 은 transform 과 따로 움직여서 아래 pop, shake 와 겹쳐도 된다.
 const optionBase = [
-  'flex w-full items-center justify-center gap-2 rounded-lg font-display transition-[transform,background-color]',
+  'flex w-full items-center justify-center gap-2 rounded-lg font-display',
+  'transition-[scale,background-color] duration-150 ease-snappy',
   'focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ink',
-  'enabled:cursor-pointer enabled:active:translate-y-px disabled:cursor-default',
+  'enabled:cursor-pointer enabled:active:scale-[0.97] disabled:cursor-default',
 ].join(' ')
+
+/** 답한 순간 고른 보기만 움직인다. 맞히면 pop, 틀리면 shake. 정답 표시만 켜진 보기는 움직이지 않는다. */
+function reactionClass(
+  mark: Mark,
+  option: string,
+  picked: string[] | null,
+): string {
+  if (!picked?.includes(option)) return ''
+  if (mark === 'correct') return 'animate-option-pop motion-reduce:animate-none'
+  if (mark === 'wrong') return 'animate-option-shake motion-reduce:animate-none'
+  return ''
+}
 
 function MarkIcon({ mark }: { mark: Mark }) {
   if (mark === 'correct')
@@ -68,7 +83,7 @@ function OxOptions({ question, picked, onAnswer }: QuestionCardProps) {
             disabled={picked !== null}
             onClick={() => onAnswer([option])}
             aria-label={option === 'O' ? 'O, 맞아요' : 'X, 아니에요'}
-            className={`${optionBase} ${markClass[mark]} h-36 flex-col rounded-card`}
+            className={`${optionBase} ${markClass[mark]} ${reactionClass(mark, option, picked)} h-36 flex-col rounded-card`}
           >
             <span
               aria-hidden
@@ -102,7 +117,7 @@ function ChoiceOptions({ question, picked, onAnswer }: QuestionCardProps) {
             type="button"
             disabled={picked !== null}
             onClick={() => onAnswer([option])}
-            className={`${optionBase} ${markClass[mark]} min-h-16 px-5 py-3 text-title-sm`}
+            className={`${optionBase} ${markClass[mark]} ${reactionClass(mark, option, picked)} min-h-16 px-5 py-3 text-title-sm`}
           >
             <span className="flex-1 text-left">{option}</span>
             <MarkIcon mark={mark} />
@@ -210,11 +225,21 @@ const hint: Record<QuestionType, string> = {
 
 /** 문제 하나. 또또가 묻고(Bubble), 아래에 유형별 보기가 나온다. */
 export function QuestionCard(props: QuestionCardProps) {
-  const { question } = props
+  const { question, picked } = props
   const type: QuestionType = question.type ?? 'MULTIPLE_CHOICE'
+  const mood: TotoMood = !picked
+    ? 'idle'
+    : isCorrect(question, picked)
+      ? 'cheer'
+      : 'oops'
+  // 문제마다 key 가 바뀌어 새로 그려지므로, 새 문제가 나올 때마다 옆에서 들어온다.
   return (
-    <section aria-labelledby="question-text" className="flex flex-col gap-6">
+    <section
+      aria-labelledby="question-text"
+      className="flex animate-question-in flex-col gap-6 motion-reduce:animate-none"
+    >
       <Bubble
+        mood={mood}
         footer={
           props.retry ? (
             <span className="inline-flex items-center gap-1 rounded-full bg-accent-soft px-2.5 py-0.5 text-body-sm text-ink">

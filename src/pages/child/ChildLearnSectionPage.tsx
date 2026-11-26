@@ -1,4 +1,5 @@
-import { Link, useParams } from 'react-router'
+import { useEffect, useState } from 'react'
+import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import type { LessonSummary, TrainingSection } from '@/entities/training/api'
 import { useChildBadges } from '@/entities/badge/api'
 import { useTrainingSections } from '@/features/training/api'
@@ -8,6 +9,10 @@ import {
   sectionProgress,
   type SectionProgress,
 } from '@/features/training/section-progress'
+import {
+  readStampState,
+  type StampState,
+} from '@/features/training/stamp-state'
 import { BadgeArt } from '@/features/training/ui/BadgeArt'
 import { LoadError } from '@/features/training/ui/LoadError'
 import { LockChecking } from '@/features/training/ui/LockChecking'
@@ -40,9 +45,15 @@ function TopBar({ title }: { title: string }) {
 function BadgeBanner({
   section,
   progress,
+  stampedIndex,
+  badgeJustEarned,
 }: {
   section: TrainingSection
   progress: SectionProgress
+  /** 방금 찍힌 도장 칸. 없으면 효과 없음 */
+  stampedIndex?: number
+  /** 방금 찍은 도장으로 배지를 받았으면 도장이 앉고 잠깐 쉰 뒤(1400ms) 배지가 튀어나온다 */
+  badgeJustEarned?: boolean
 }) {
   const code = section.code ?? ''
   const name = getSectionMeta(code, section.title).badge.name
@@ -51,9 +62,22 @@ function BadgeBanner({
     <section
       className={`mt-2.5 flex items-center gap-3 rounded-card px-4 py-3 ${
         progress.earned ? 'bg-accent-soft' : 'bg-surface-muted'
+      } ${
+        stampedIndex === undefined
+          ? ''
+          : 'animate-stamp-jolt motion-reduce:animate-none'
       }`}
     >
-      <BadgeArt code={code} earned={progress.earned} size={64} />
+      <span
+        className={
+          badgeJustEarned
+            ? 'shrink-0 animate-pop-in motion-reduce:animate-none'
+            : 'shrink-0'
+        }
+        style={badgeJustEarned ? { animationDelay: '1400ms' } : undefined}
+      >
+        <BadgeArt code={code} earned={progress.earned} size={64} />
+      </span>
       <div className="min-w-0">
         <h2 className="font-display text-title-sm leading-snug text-balance text-ink">
           {progress.earned
@@ -69,6 +93,7 @@ function BadgeBanner({
           filled={progress.stamps}
           total={progress.required}
           size="sm"
+          stampedIndex={stampedIndex}
           className="mt-1"
         />
       </div>
@@ -143,10 +168,17 @@ function LessonRow({ lesson }: { lesson: LessonSummary }) {
   )
 }
 
-function SectionDetail({ code }: { code: string | undefined }) {
-  const { data, isPending, isError, isPaused, error, refetch } =
+function SectionDetail({
+  code,
+  stamp,
+}: {
+  code: string | undefined
+  stamp: StampState | null
+}) {
+  const { data, isPending, isError, isPaused, error, refetch, dataUpdatedAt } =
     useTrainingSections()
-  const { data: badges } = useChildBadges()
+  const { data: badges, dataUpdatedAt: badgesUpdatedAt } = useChildBadges()
+  const [openedAt] = useState(() => Date.now())
 
   if (isPending && isPaused) {
     return (
@@ -210,6 +242,19 @@ function SectionDetail({ code }: { code: string | undefined }) {
   }
 
   const progress = sectionProgress(section, badgeOfSection(badges, section))
+  // 레슨을 끝내고 돌아오면 먼저 예전 목록이 보이고 곧 새로 받아 온다(완료할 때 무효화했다).
+  // 이 화면을 연 뒤 받은 목록에서 그 레슨이 끝난 것으로 나와야 도장을 찍어, 엉뚱한 칸이 찍히지 않는다.
+  // 한 번 찍히면 그 뒤에 다시 받아 와도(창 포커스 등) 그대로라 또 찍히지 않는다.
+  // 배지를 이미 받은 섹션은 도장이 더 늘지 않으므로, 이번에 배지를 받은 경우만 마지막 칸을 찍는다.
+  const stamped =
+    stamp !== null &&
+    dataUpdatedAt >= openedAt &&
+    badgesUpdatedAt >= openedAt &&
+    section.lessons?.some(
+      (l) => l.id === stamp.stampedLessonId && l.status === 'COMPLETED',
+    ) === true &&
+    progress.stamps > 0 &&
+    (!progress.earned || stamp.badgeEarned)
   const lessons = [...(section.lessons ?? [])].sort(
     (a, b) => (a.step ?? 0) - (b.step ?? 0),
   )
@@ -218,7 +263,12 @@ function SectionDetail({ code }: { code: string | undefined }) {
   return (
     <>
       <TopBar title={section.title ?? '훈련'} />
-      <BadgeBanner section={section} progress={progress} />
+      <BadgeBanner
+        section={section}
+        progress={progress}
+        stampedIndex={stamped ? progress.stamps - 1 : undefined}
+        badgeJustEarned={stamped && stamp.badgeEarned}
+      />
 
       <div className="flex items-baseline justify-between px-2 pt-5 pb-1">
         <h2 className="font-display text-section text-ink">레슨</h2>
@@ -245,6 +295,20 @@ function SectionDetail({ code }: { code: string | undefined }) {
 export function ChildLearnSectionPage() {
   const { sectionCode } = useParams()
   const lock = useLearningLock()
+  const location = useLocation()
+  const navigate = useNavigate()
+  // 레슨 결과에서 넘어온 "방금 찍힌 도장"은 처음 한 번만 읽는다.
+  const [stamp] = useState(() => readStampState(location.state))
+
+  // 새로고침, 뒤로 가기로 다시 왔을 때 또 찍히지 않게 기록의 state 를 비운다.
+  useEffect(() => {
+    if (readStampState(location.state)) {
+      void navigate(location.pathname + location.search, {
+        replace: true,
+        state: null,
+      })
+    }
+  }, [location, navigate])
 
   return (
     <main className="pt-6 pb-4">
@@ -259,7 +323,7 @@ export function ChildLearnSectionPage() {
           <LockedCard />
         </>
       ) : (
-        <SectionDetail code={sectionCode} />
+        <SectionDetail code={sectionCode} stamp={stamp} />
       )}
     </main>
   )
