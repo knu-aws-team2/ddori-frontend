@@ -34,9 +34,11 @@ export function SignupDonePage() {
         <RegisterChildForm onRegistered={setChild} />
       )}
       <div className="mt-auto pt-4">
-        {/* 코드를 받기 전에는 연결 코드 만들기가 먼저라 홈으로 가기는 흰 보조 버튼으로 둔다 */}
+        {/* 코드를 받기 전에는 연결 코드 만들기가 먼저라 홈으로 가기를 옅은 분홍(guardian-muted) 보조 버튼으로 둔다.
+            공통 Button 에 연분홍이 없어 이 화면에서만 색을 덮는다(! 로 Button 기본 색보다 앞서게) */}
         <Button
-          color={child ? 'pink' : 'white'}
+          color="pink"
+          className={child ? undefined : 'bg-guardian-muted! shadow-none!'}
           onClick={() => void navigate(paths.guardianHome, { replace: true })}
         >
           {m.home}
