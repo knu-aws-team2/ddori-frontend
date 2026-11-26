@@ -1,0 +1,93 @@
+# main에 push되고 CI가 통과하면 S3 + CloudFront에 배포한다. (#40)
+# AWS 리소스와 사용법은 infra/frontend.yaml, infra/README.md에 있다.
+#
+# 1. CI가 통과한 커밋으로 빌드한다.
+# 2. GitHub OIDC로 배포 역할을 맡는다. 오래 쓰는 AWS 키는 없다.
+# 3. assets/(파일 이름에 해시가 든 JS, CSS, 이미지)를 1년 캐시로 먼저 올린다.
+# 4. 나머지와 index.html을 no-cache로 마지막에 올린다. index.html이 새 assets를 가리키기 전에 assets가 먼저 있어야 한다.
+# 5. /index.html 캐시를 무효화한다. 옛 assets는 지우지 않는다. 옛 index.html을 연 화면이 계속 받을 수 있게 한다.
+name: Deploy
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  # 같은 main 커밋을 다시 배포할 때 Actions 화면에서 직접 실행한다. 배포 역할은 main 브랜치에서만 맡을 수 있다.
+  workflow_dispatch:
+
+# 배포가 동시에 두 개 돌지 않게 한다. 진행 중인 배포는 끊지 않고, 기다리는 것은 가장 최근 것 하나만 남는다.
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  # GitHub OIDC 토큰 발급
+  id-token: write
+
+jobs:
+  deploy:
+    name: S3, CloudFront 배포
+    # PR이나 실패한 CI에서는 배포하지 않는다.
+    if: >-
+      github.ref == 'refs/heads/main' && (
+        github.event_name == 'workflow_dispatch' ||
+        (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      # workflow_run이면 CI가 검사한 커밋, 직접 실행이면 지금 main 커밋
+      SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+      BUCKET: ${{ vars.FRONTEND_BUCKET }}
+      DISTRIBUTION_ID: ${{ vars.FRONTEND_DISTRIBUTION_ID }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.SHA }}
+
+      # CI와 같은 Node.js 24
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+
+      # 검사와 테스트는 CI에서 통과했으므로 빌드만 한다.
+      - run: npm ci
+      - run: npm run build
+
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      # 파일 이름에 내용 해시가 들어 있어서 내용이 바뀌면 이름도 바뀐다. 그래서 오래 캐시해도 된다.
+      - name: assets 올리기 (1년 캐시)
+        run: >-
+          aws s3 sync dist/assets "s3://$BUCKET/assets"
+          --cache-control "public, max-age=31536000, immutable"
+          --only-show-errors
+
+      # --delete를 쓰지 않는다. 옛 assets는 버킷에 남긴다.
+      - name: 나머지 파일 올리기 (no-cache)
+        run: >-
+          aws s3 sync dist "s3://$BUCKET"
+          --exclude "assets/*" --exclude "index.html"
+          --cache-control "no-cache"
+          --only-show-errors
+
+      - name: index.html 올리기 (no-cache, 마지막)
+        run: >-
+          aws s3 cp dist/index.html "s3://$BUCKET/index.html"
+          --cache-control "no-cache"
+          --content-type "text/html; charset=utf-8"
+          --only-show-errors
+
+      # 화면 경로(/child 등)는 CloudFront 함수가 /index.html로 바꾼 뒤 캐시를 찾으므로 /index.html 하나만 무효화하면 된다.
+      - name: CloudFront 캐시 무효화
+        run: >-
+          aws cloudfront create-invalidation
+          --distribution-id "$DISTRIBUTION_ID"
+          --paths /index.html
+          --query Invalidation.Id --output text

@@ -1,0 +1,251 @@
+# ddori-frontend: React PWA를 S3 + CloudFront로 배포하고, main에 머지되면 GitHub Actions가 올리게 한다 (#40)
+#
+# 흐름
+#   브라우저 ─▶ 이 CloudFront ─┬─ 기본(*)  ─▶ S3 버킷(OAC로만 읽기). 확장자 없는 경로는 함수가 /index.html로 바꾼다
+#                              └─ /api/*   ─▶ 백엔드 CloudFront(dodam-app) ─▶ EC2
+#   GitHub Actions ─OIDC─▶ 배포 역할 ─▶ 버킷에 파일 올리기, /index.html 무효화
+#
+# 화면과 API가 같은 주소라 CORS가 필요 없고, 앱은 지금처럼 같은 출처의 /api로 요청한다.
+# 백엔드 스택(dodam-app)과 다른 계정에 만들 수 있게 백엔드 주소는 Export가 아니라 파라미터로 받는다.
+# 오래 쓰는 AWS 키를 GitHub에 두지 않는다. 배포 역할은 이 버킷과 이 배포만 다룬다.
+#
+# 배포: IAM 역할이 있어서 CAPABILITY_IAM이 필요하다. 사용법은 infra/README.md에 있다.
+#   aws cloudformation deploy --template-file infra/frontend.yaml --stack-name ddori-frontend \
+#     --capabilities CAPABILITY_IAM --tags project=ddori --no-fail-on-empty-changeset
+
+AWSTemplateFormatVersion: '2010-09-09'
+Description: ddori frontend - S3 site bucket, CloudFront with /api proxy and GitHub Actions deploy role
+
+Parameters:
+  # 백엔드 CloudFront 주소(dodam-app의 AppUrl에서 https://를 뺀 값). /api/* 요청을 여기로 보낸다.
+  BackendDomainName:
+    Type: String
+    Default: d26wvag35pe5uj.cloudfront.net
+    AllowedPattern: ^[a-z0-9.-]+$
+    Description: Domain name of the backend CloudFront distribution (no scheme, no path)
+
+  # 이 역할을 쓸 수 있는 레포와 브랜치. GitHub 토큰의 sub 값과 정확히 같아야 한다.
+  # 이 레포는 2026-07-15 뒤에 만들어져 sub에 owner, repo ID가 들어간다(immutable subject).
+  # 확인: gh api repos/knu-aws-team2/ddori-frontend/actions/oidc/customization/sub 의 sub_claim_prefix 뒤에 :ref:refs/heads/main
+  GitHubSubject:
+    Type: String
+    Default: repo:knu-aws-team2@356509190/ddori-frontend@1471871622:ref:refs/heads/main
+    Description: OIDC token subject allowed to assume the deploy role
+
+  # GitHub OIDC 공급자는 계정에 URL당 하나만 만들 수 있다. 이미 있으면 그 ARN을 넣고, 비워 두면 새로 만든다.
+  # 확인: aws iam list-open-id-connect-providers
+  ExistingOidcProviderArn:
+    Type: String
+    Default: ''
+    Description: ARN of an existing token.actions.githubusercontent.com provider (empty to create one)
+
+Conditions:
+  CreateOidcProvider: !Equals [!Ref ExistingOidcProviderArn, '']
+
+Resources:
+  # ── 화면 파일 버킷 ──────────────────────────────────
+  # npm run build 결과(dist)를 올린다. 공개하지 않고 CloudFront(OAC)만 읽는다.
+  # 다시 빌드해 올리면 되는 파일이라 스택을 지울 때 같이 지운다(비어 있어야 지워진다).
+  SiteBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+    Properties:
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+      Tags:
+        - Key: Name
+          Value: ddori-frontend
+
+  # CloudFront가 S3에 서명된 요청을 보내게 한다. 이름은 계정 안에서 겹치면 안 돼서 스택 이름을 붙인다.
+  SiteOriginAccessControl:
+    Type: AWS::CloudFront::OriginAccessControl
+    Properties:
+      OriginAccessControlConfig:
+        Name: !Sub ${AWS::StackName}-site
+        Description: ddori frontend bucket access from CloudFront
+        OriginAccessControlOriginType: s3
+        SigningBehavior: always
+        SigningProtocol: sigv4
+
+  # 이 배포 하나만 객체를 읽는다. ListBucket을 주지 않아서 없는 파일은 404가 아니라 403으로 온다.
+  SiteBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref SiteBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: AllowCloudFrontRead
+            Effect: Allow
+            Principal:
+              Service: cloudfront.amazonaws.com
+            Action: s3:GetObject
+            Resource: !Sub ${SiteBucket.Arn}/*
+            Condition:
+              StringEquals:
+                AWS:SourceArn: !Sub arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${Distribution}
+
+  # ── 화면 경로 → index.html ──────────────────────────
+  # /child, /guardian/history처럼 확장자 없는 경로는 React Router가 그리는 화면이라 /index.html을 준다.
+  # 오류 응답(403/404 → index.html) 방식은 쓰지 않는다. 배포 전체에 걸려서 /api의 404까지 index.html로 바뀐다.
+  # 기본 경로에만 붙이므로 /api/*는 이 함수를 지나지 않는다. 함수 코드는 템플릿 값이라 영어만 쓴다.
+  SpaRewriteFunction:
+    Type: AWS::CloudFront::Function
+    Properties:
+      Name: !Sub ${AWS::StackName}-spa-rewrite
+      AutoPublish: true
+      FunctionConfig:
+        Comment: Rewrite extensionless paths to /index.html
+        Runtime: cloudfront-js-2.0
+      FunctionCode: |
+        function handler(event) {
+          var request = event.request;
+          var uri = request.uri;
+          // No dot after the last slash means an app route such as /child, not a file.
+          if (uri.lastIndexOf('.') < uri.lastIndexOf('/')) {
+            request.uri = '/index.html';
+          }
+          return request;
+        }
+
+  # ── CloudFront ──────────────────────────────────────
+  Distribution:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Enabled: true
+        Comment: ddori frontend - React PWA on S3 with /api proxy to backend
+        # 백엔드와 같다. 북미, 유럽, 아시아(한국 포함) 엣지만 쓴다.
+        PriceClass: PriceClass_200
+        HttpVersion: http2and3
+        DefaultRootObject: index.html
+        Origins:
+          - Id: site
+            DomainName: !GetAtt SiteBucket.RegionalDomainName
+            # OAC를 쓸 때도 S3OriginConfig는 있어야 하고 OAI는 빈 값으로 둔다.
+            S3OriginConfig:
+              OriginAccessIdentity: ''
+            OriginAccessControlId: !GetAtt SiteOriginAccessControl.Id
+          - Id: backend-api
+            DomainName: !Ref BackendDomainName
+            CustomOriginConfig:
+              OriginProtocolPolicy: https-only
+              OriginSSLProtocols: [TLSv1.2]
+              # 서버 응답을 기다리는 시간(초). 백엔드 CloudFront도 30이다.
+              # SSE(/api/guardians/me/events)는 이보다 짧은 간격으로 heartbeat를 보내야 연결이 안 끊긴다.
+              OriginReadTimeout: 30
+        # 기본(*): S3의 화면 파일
+        DefaultCacheBehavior:
+          TargetOriginId: site
+          ViewerProtocolPolicy: redirect-to-https
+          AllowedMethods: [GET, HEAD]
+          CachedMethods: [GET, HEAD]
+          Compress: true
+          # 관리형 정책 Managed-CachingOptimized: 원본의 Cache-Control을 따른다.
+          # 워크플로가 assets/는 1년 immutable, index.html 등은 no-cache로 올린다.
+          CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6
+          FunctionAssociations:
+            - EventType: viewer-request
+              FunctionARN: !GetAtt SpaRewriteFunction.FunctionMetadata.FunctionARN
+        CacheBehaviors:
+          # /api/*: 백엔드 CloudFront로 그대로 넘긴다.
+          - PathPattern: /api/*
+            TargetOriginId: backend-api
+            # POST를 http에서 https로 리다이렉트하면 본문이 사라진다. 그래서 리다이렉트하지 않고 https만 받는다.
+            # 화면이 https라 앱의 /api 요청은 늘 https다.
+            ViewerProtocolPolicy: https-only
+            AllowedMethods: [GET, HEAD, OPTIONS, PUT, PATCH, POST, DELETE]
+            CachedMethods: [GET, HEAD]
+            # SSE 응답이 압축 버퍼에 쌓이지 않게 압축을 끈다.
+            Compress: false
+            # 관리형 정책 Managed-CachingDisabled: API 응답을 캐시하지 않는다.
+            CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad
+            # 관리형 정책 Managed-AllViewerExceptHostHeader: Authorization 등 헤더, 쿼리, 쿠키를 넘기고 Host만 원본 주소로 바꾼다.
+            OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac
+        ViewerCertificate:
+          CloudFrontDefaultCertificate: true
+      Tags:
+        - Key: Name
+          Value: ddori-frontend
+
+  # ── GitHub OIDC ─────────────────────────────────────
+  # AWS가 GitHub Actions 토큰을 믿게 하는 등록. 등록 자체는 무료다.
+  # 인증서 지문(ThumbprintList)은 넣지 않는다. GitHub는 AWS가 믿는 인증 기관의 인증서를 써서 AWS가 지문 없이 확인한다.
+  GitHubOidcProvider:
+    Type: AWS::IAM::OIDCProvider
+    Condition: CreateOidcProvider
+    Properties:
+      Url: https://token.actions.githubusercontent.com
+      ClientIdList:
+        - sts.amazonaws.com
+      Tags:
+        - Key: Name
+          Value: ddori-github-actions
+
+  # GitHub Actions가 맡는 역할. frontend 레포 main 브랜치에서 돈 워크플로만 맡을 수 있다.
+  GitHubDeployRole:
+    Type: AWS::IAM::Role
+    Properties:
+      Description: Assumed by GitHub Actions in knu-aws-team2/ddori-frontend main to deploy the site
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated: !If
+                - CreateOidcProvider
+                - !Ref GitHubOidcProvider
+                - !Ref ExistingOidcProviderArn
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                token.actions.githubusercontent.com:sub: !Ref GitHubSubject
+      Policies:
+        - PolicyName: ddori-frontend-deploy
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              # aws s3 sync가 올릴 파일을 고르려고 목록을 본다.
+              - Sid: ListSite
+                Effect: Allow
+                Action: s3:ListBucket
+                Resource: !GetAtt SiteBucket.Arn
+              # 파일 올리기와 지우기. 읽기는 못 한다.
+              - Sid: WriteSite
+                Effect: Allow
+                Action:
+                  - s3:PutObject
+                  - s3:DeleteObject
+                Resource: !Sub ${SiteBucket.Arn}/*
+              # 이 배포의 캐시 무효화만 한다.
+              - Sid: InvalidateSite
+                Effect: Allow
+                Action: cloudfront:CreateInvalidation
+                Resource: !Sub arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${Distribution}
+
+Outputs:
+  FrontendUrl:
+    Description: Site URL (app and /api on the same origin)
+    Value: !Sub https://${Distribution.DomainName}
+  BucketName:
+    Description: Set as the FRONTEND_BUCKET repository variable
+    Value: !Ref SiteBucket
+  DistributionId:
+    Description: Set as the FRONTEND_DISTRIBUTION_ID repository variable
+    Value: !Ref Distribution
+  DeployRoleArn:
+    Description: Set as the DEPLOY_ROLE_ARN repository variable
+    Value: !GetAtt GitHubDeployRole.Arn
