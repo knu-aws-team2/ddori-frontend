@@ -60,6 +60,9 @@ describe('MSW 인증 핸들러', () => {
       id: 10,
       name: '김아이',
       regionName: '대구광역시 북구',
+      totalPoints: 0,
+      level: 1,
+      levelTitle: '새내기 지킴이',
     })
   })
 

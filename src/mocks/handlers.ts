@@ -310,7 +310,15 @@ const childHandlers: RequestHandler[] = [
     const auth = authenticateChild(request)
     if ('error' in auth) return auth.error
     const { id, name, regionName } = auth.child
-    return HttpResponse.json({ id, name, regionName })
+    const body: components['schemas']['ChildMeResponse'] = {
+      id,
+      name,
+      regionName: regionName ?? undefined,
+      totalPoints: 0,
+      level: 1,
+      levelTitle: '새내기 지킴이',
+    }
+    return HttpResponse.json(body)
   }),
 
   http.get('/api/children/me/alerts', ({ request }) => {
