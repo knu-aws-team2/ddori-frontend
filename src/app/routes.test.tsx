@@ -123,6 +123,59 @@ describe('화면 경로', () => {
     })
   })
 
+  describe('탭바', () => {
+    // TabBar 는 routes 의 TabLayout 에서만 그린다. 화면에서 또 넣으면 두 개가 되니 개수까지 본다.
+    function expectOnlyTabBar(name: string, other: string) {
+      expect(screen.getAllByRole('navigation', { name })).toHaveLength(1)
+      expect(screen.queryByRole('navigation', { name: other })).toBeNull()
+    }
+
+    it.each([
+      '/child',
+      '/child/learn',
+      '/child/learn/ask',
+      '/child/learn/sections/EARTHQUAKE',
+      '/child/shelter',
+      '/child/unknown',
+    ])('아이의 %s 에는 아이 탭바가 하나만 있다', (path) => {
+      setAccessToken(childToken())
+      renderAt(path)
+      expectOnlyTabBar('아이 메뉴', '보호자 메뉴')
+    })
+
+    it.each([
+      '/guardian',
+      '/guardian/history',
+      '/guardian/shelter',
+      '/guardian/settings',
+      '/guardian/unknown',
+    ])('보호자의 %s 에는 보호자 탭바가 하나만 있다', (path) => {
+      setAccessToken(guardianToken())
+      renderAt(path)
+      expectOnlyTabBar('보호자 메뉴', '아이 메뉴')
+    })
+
+    it('레슨 풀이 화면은 문제에만 집중하도록 탭바가 없다', async () => {
+      setAccessToken(childToken())
+      renderAt('/child/learn/lessons/1')
+      expect(
+        await screen.findByRole('heading', {
+          level: 1,
+          name: '1번째 레슨 집에서 흔들릴 때',
+        }),
+      ).toBeInTheDocument()
+      expect(screen.queryByRole('navigation', { name: '아이 메뉴' })).toBeNull()
+    })
+
+    it.each(['/', '/login', '/signup'])(
+      '로그인 전 %s 에는 탭바가 없다',
+      (path) => {
+        renderAt(path)
+        expect(screen.queryByRole('navigation', { name: /메뉴/ })).toBeNull()
+      },
+    )
+  })
+
   it.each([
     [
       '만료된 토큰',
