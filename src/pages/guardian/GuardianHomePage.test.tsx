@@ -120,7 +120,7 @@ describe('GuardianHomePage', () => {
     alertsResponse([
       child(10, '김아이', {
         remindCount: 1,
-        noResponseSince: new Date().toISOString(),
+        noResponseSince: later(1_000),
       }),
     ])
     renderGuardianHome()
