@@ -1,7 +1,7 @@
 import { Link } from 'react-router'
+import type { TrainingSection } from '@/entities/training/api'
 import { getSectionMeta } from '@/features/training/section-meta'
 import type { SectionProgress } from '@/features/training/section-progress'
-import type { TrainingSection } from '@/features/training/types'
 import { BadgeArt } from '@/features/training/ui/BadgeArt'
 import { Stamps } from '@/features/training/ui/Stamps'
 
@@ -9,11 +9,13 @@ const focusRing =
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink'
 
 function cardLabel(section: TrainingSection, progress: SectionProgress) {
-  const badgeName = getSectionMeta(section.code, section.title).badge.name
-  if (progress.earned)
-    return `${section.disasterGroup}, ${badgeName} 배지를 받았어요`
+  const code = section.code ?? ''
+  const title = section.title ?? ''
+  const group = section.disasterGroup ?? title
+  const badgeName = getSectionMeta(code, title).badge.name
+  if (progress.earned) return `${group}, ${badgeName} 배지를 받았어요`
   const left = progress.required - progress.stamps
-  return `${section.disasterGroup}, ${badgeName} 배지까지 레슨 ${left}개 남았어요`
+  return `${group}, ${badgeName} 배지까지 레슨 ${left}개 남았어요`
 }
 
 const actionText = {
@@ -34,6 +36,8 @@ type SectionCardProps = {
 export function SectionCard({ section, progress }: SectionCardProps) {
   const { state, nextLesson } = progress
   const highlighted = state === 'new'
+  const code = section.code ?? ''
+  const group = section.disasterGroup ?? section.title ?? ''
 
   return (
     <li
@@ -44,13 +48,13 @@ export function SectionCard({ section, progress }: SectionCardProps) {
       }`}
     >
       <Link
-        to={`/child/learn/sections/${section.code}`}
+        to={`/child/learn/sections/${code}`}
         aria-label={cardLabel(section, progress)}
         className={`flex flex-col items-center after:absolute after:inset-0 after:rounded-card focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-ink`}
       >
-        <BadgeArt code={section.code} earned={progress.earned} size={92} />
+        <BadgeArt code={code} earned={progress.earned} size={92} />
         <h2 className="mt-1 font-display text-section leading-snug text-ink">
-          {section.disasterGroup}
+          {group}
         </h2>
         <Stamps
           filled={progress.stamps}
@@ -60,14 +64,14 @@ export function SectionCard({ section, progress }: SectionCardProps) {
         />
       </Link>
 
-      {state === 'waiting' || !nextLesson ? (
+      {state === 'waiting' || !nextLesson || nextLesson.id === undefined ? (
         <p className="mt-auto flex h-9.5 items-center font-display text-card-title text-ink-subtle">
           새 레슨 준비 중
         </p>
       ) : (
         <Link
           to={`/child/learn/lessons/${nextLesson.id}`}
-          aria-label={`${section.disasterGroup} ${nextLesson.title}, ${actionText[state]}`}
+          aria-label={`${group} ${nextLesson.title ?? ''}, ${actionText[state]}`}
           className={`relative z-10 mt-auto flex h-9.5 items-center gap-1.5 rounded-sm bg-accent px-4 font-display text-card-title text-ink shadow-raised transition-transform active:translate-y-px ${focusRing}`}
         >
           {state === 'new' ? (

@@ -48,12 +48,7 @@ export const scenarios = {
     }),
   ],
   // 목록 API(지역 목록, 아이 알림 목록, 학습 섹션)가 빈 목록을 돌려준다. 나머지는 default 와 같다.
-  // 학습 목은 아직 토큰을 보지 않아서(training.ts) 학습 섹션은 여기서 따로 비운다.
-  empty: [
-    http.get('/api/children/me/training/sections', () => HttpResponse.json([])),
-    ...emptyListHandlers,
-    ...handlers,
-  ],
+  empty: [...emptyListHandlers, ...handlers],
   // 아이의 가장 최근 알림이 쉬운 말 변환에 실패한(FAILED) 알림이다. 기본 문장만 있고 단어 풀이가 없다.
   // 응답을 돌려주지 않으면 다음 핸들러(default)가 응답한다. (alert-water 부터 alert-no-cards 까지도 같다.)
   'alert-failed': withLatestAlert({

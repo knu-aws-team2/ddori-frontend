@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { Question } from '@/features/training/types'
+import type { Question, QuestionType } from '@/entities/training/api'
 import { Bubble } from '@/shared/ui/Bubble'
 import { Button } from '@/shared/ui/Button'
 import { Icon } from '@/shared/ui/Icon'
@@ -21,7 +21,7 @@ function markOf(
   picked: string[] | null,
 ): Mark {
   if (!picked) return 'idle'
-  const isAnswer = question.answer.includes(option)
+  const isAnswer = (question.answer ?? []).includes(option)
   if (isAnswer) return 'correct'
   if (picked.includes(option)) return 'wrong'
   return 'dim'
@@ -56,9 +56,10 @@ function MarkIcon({ mark }: { mark: Mark }) {
 }
 
 function OxOptions({ question, picked, onAnswer }: QuestionCardProps) {
+  const options = question.options ?? []
   return (
     <div className="grid grid-cols-2 gap-3">
-      {question.options.map((option) => {
+      {options.map((option) => {
         const mark = markOf(option, question, picked)
         return (
           <button
@@ -90,9 +91,10 @@ function OxOptions({ question, picked, onAnswer }: QuestionCardProps) {
 }
 
 function ChoiceOptions({ question, picked, onAnswer }: QuestionCardProps) {
+  const options = question.options ?? []
   return (
     <div className="flex flex-col gap-3">
-      {question.options.map((option) => {
+      {options.map((option) => {
         const mark = markOf(option, question, picked)
         return (
           <button
@@ -112,9 +114,11 @@ function ChoiceOptions({ question, picked, onAnswer }: QuestionCardProps) {
 }
 
 function OrderingOptions({ question, picked, onAnswer }: QuestionCardProps) {
+  const options = question.options ?? []
+  const answer = question.answer ?? []
   const [order, setOrder] = useState<string[]>([])
   const shown = picked ?? order
-  const remaining = question.options.filter((o) => !shown.includes(o))
+  const remaining = options.filter((o) => !shown.includes(o))
 
   const toggle = (option: string) =>
     setOrder((prev) =>
@@ -127,9 +131,9 @@ function OrderingOptions({ question, picked, onAnswer }: QuestionCardProps) {
     <div className="flex flex-col gap-5">
       {/* 고른 순서. Figma Step/행동카드(48:137) 모양을 쓴다 */}
       <ol aria-label="내가 정한 순서" className="flex flex-col gap-2.5">
-        {question.options.map((_, i) => {
+        {options.map((_, i) => {
           const option = shown[i]
-          const right = picked ? question.answer[i] === option : null
+          const right = picked ? answer[i] === option : null
           const filled = option !== undefined
           return (
             <li key={i}>
@@ -187,7 +191,7 @@ function OrderingOptions({ question, picked, onAnswer }: QuestionCardProps) {
             ))}
           </div>
           <Button
-            disabled={order.length < question.options.length}
+            disabled={order.length < options.length}
             onClick={() => onAnswer(order)}
           >
             확인하기
@@ -198,7 +202,7 @@ function OrderingOptions({ question, picked, onAnswer }: QuestionCardProps) {
   )
 }
 
-const hint: Record<Question['type'], string> = {
+const hint: Record<QuestionType, string> = {
   OX: '맞으면 O, 틀리면 X를 골라요',
   MULTIPLE_CHOICE: '알맞은 답을 하나 골라요',
   ORDERING: '먼저 할 일부터 차례로 눌러요',
@@ -207,6 +211,7 @@ const hint: Record<Question['type'], string> = {
 /** 문제 하나. 또또가 묻고(Bubble), 아래에 유형별 보기가 나온다. */
 export function QuestionCard(props: QuestionCardProps) {
   const { question } = props
+  const type: QuestionType = question.type ?? 'MULTIPLE_CHOICE'
   return (
     <section aria-labelledby="question-text" className="flex flex-col gap-6">
       <Bubble
@@ -224,11 +229,11 @@ export function QuestionCard(props: QuestionCardProps) {
         </p>
       </Bubble>
       <p className="-mt-3 text-center text-body-sm text-ink-muted">
-        {hint[question.type]}
+        {hint[type]}
       </p>
-      {question.type === 'OX' ? (
+      {type === 'OX' ? (
         <OxOptions {...props} />
-      ) : question.type === 'ORDERING' ? (
+      ) : type === 'ORDERING' ? (
         <OrderingOptions {...props} />
       ) : (
         <ChoiceOptions {...props} />

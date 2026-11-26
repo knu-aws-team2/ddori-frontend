@@ -248,7 +248,7 @@ export interface paths {
     patch?: never
     trace?: never
   }
-  '/api/admin/training/lessons/{lessonId}/question-candidates': {
+  '/api/admin/training/question-candidates': {
     parameters: {
       query?: never
       header?: never
@@ -259,24 +259,55 @@ export interface paths {
     put?: never
     /**
      * 훈련 문제 후보 만들기
-     * @description 레슨 주제로 행동요령 근거를 찾고, 그 근거로 문제 후보를 만들어 검증한 결과를 돌려준다.
-     *     후보는 저장하지 않는다. 15초에서 20초쯤 걸린다. `Authorization: Bearer {accessToken}` 헤더가 필요하다.
-     *     요청 예시: `{"oxCount":2,"multipleChoiceCount":2,"orderingCount":0}`.
+     * @description 주제로 행동요령 근거를 찾고, 그 근거로 문제 후보를 만들어 검증한 결과를 돌려준다.
+     *     레슨이 없어도 된다. 후보와 레슨은 저장하지 않는다. 15초에서 20초쯤 걸린다. `Authorization: Bearer {accessToken}` 헤더가 필요하다.
+     *     요청 예시: `{"topic":"엘리베이터에 있을 때","oxCount":2,"multipleChoiceCount":2,"orderingCount":0}`.
+     *     주제는 비울 수 없고 200자까지다.
      *     유형마다 0개에서 4개, 모두 합쳐 1개에서 6개를 요청할 수 있다.
      *     응답의 `candidates`는 검증을 통과한 후보이고, 요청보다 적을 수 있다.
      *     `rejections`에는 검증에서 빠진 문제의 유형과 이유가 들어 있다.
      *
      *     | 상태 | code | 뜻 |
      *     |---|---|---|
-     *     | 400 | INVALID_INPUT | 문제 수가 범위를 벗어났어요 |
+     *     | 400 | INVALID_INPUT | 주제가 비었거나 너무 길어요, 문제 수가 범위를 벗어났어요 |
      *     | 401 | UNAUTHORIZED | 토큰이 없거나 맞지 않아요 |
      *     | 403 | FORBIDDEN | 관리자 토큰이 아니에요 |
-     *     | 404 | LESSON_NOT_FOUND | 레슨이 없어요 |
-     *     | 422 | GROUNDING_NOT_FOUND | 이 레슨 주제로 찾은 근거가 없어요 |
+     *     | 422 | GROUNDING_NOT_FOUND | 이 주제로 찾은 근거가 없어요 |
      *     | 502 | QUESTION_GENERATION_FAILED | 근거 검색이나 문제 생성에 실패했어요 |
      *     | 503 | QUESTION_GENERATION_UNAVAILABLE | 문제 생성기를 쓸 수 없어요 |
      */
     post: operations['generate']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/admin/training/lessons': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * 검수한 레슨과 문제 저장
+     * @description 검수를 끝낸 레슨과 문제 4개를 한 번에 저장한다. 레슨은 섹션의 마지막 단계 다음에 붙고,
+     *     저장하면 바로 아이 학습 경로에 보인다. `Authorization: Bearer {accessToken}` 헤더가 필요하다.
+     *     문제는 후보 생성 때와 같은 규칙으로 형식과 출처(근거 문장이 원문 파일에 있는지)를 다시 검사한다.
+     *     하나라도 실패하면 아무것도 저장하지 않고, `rejections`에 실패한 문제의 위치(`index`, 0부터)와 이유를 모두 담는다.
+     *
+     *     | 상태 | code | 뜻 |
+     *     |---|---|---|
+     *     | 400 | INVALID_INPUT | 제목이나 주제가 비었거나 너무 길어요, 문제가 4개가 아니에요 |
+     *     | 401 | UNAUTHORIZED | 토큰이 없거나 맞지 않아요 |
+     *     | 403 | FORBIDDEN | 관리자 토큰이 아니에요 |
+     *     | 404 | SECTION_NOT_FOUND | 섹션이 없어요 |
+     *     | 422 | INVALID_QUESTION | 검증을 통과하지 못한 문제가 있어요 |
+     */
+    post: operations['create_2']
     delete?: never
     options?: never
     head?: never
@@ -538,6 +569,62 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/api/admin/training/sections': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * 섹션과 레슨 목록
+     * @description 관리자 화면에서 레슨을 넣을 섹션을 고르고, 이미 있는 레슨과 주제를 볼 때 쓴다.
+     *     섹션은 displayOrder, 레슨은 step 오름차순이다. 아이 진행 상태는 없다.
+     *     `Authorization: Bearer {accessToken}` 헤더가 필요하다.
+     *
+     *     | 상태 | code | 뜻 |
+     *     |---|---|---|
+     *     | 401 | UNAUTHORIZED | 토큰이 없거나 맞지 않아요 |
+     *     | 403 | FORBIDDEN | 관리자 토큰이 아니에요 |
+     */
+    get: operations['getSections_1']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/admin/training/sections/{sectionId}/topic-suggestions': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * 섹션별 추천 주제 목록
+     * @description 관리자가 레슨 주제를 떠올리기 어려울 때 고를 수 있게, 섹션에 연결된 행동요령 원문의 소제목을
+     *     추천 주제로 돌려준다. AI를 부르지 않고 서버가 들고 있는 원문 목록에서 바로 응답한다.
+     *     이미 이 섹션의 레슨 주제로 쓴 항목은 `used: true`로 표시한다.
+     *     `Authorization: Bearer {accessToken}` 헤더가 필요하다.
+     *
+     *     | 상태 | code | 뜻 |
+     *     |---|---|---|
+     *     | 401 | UNAUTHORIZED | 토큰이 없거나 맞지 않아요 |
+     *     | 403 | FORBIDDEN | 관리자 토큰이 아니에요 |
+     *     | 404 | SECTION_NOT_FOUND | 섹션이 없어요 |
+     */
+    get: operations['getTopicSuggestions']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/api/admin/me': {
     parameters: {
       query?: never
@@ -709,8 +796,13 @@ export interface components {
     ChildLoginRequest: {
       linkCode: string
     }
-    /** @description 만들 문제 수. 유형마다 0개에서 ai.quiz.max-per-type(기본 4)개, 모두 합쳐 1개에서 ai.quiz.max-total-questions(기본 6)개. 상한은 서비스가 설정값으로 검사한다. */
+    /** @description 문제를 만들 주제와 만들 문제 수. 유형마다 0개에서 ai.quiz.max-per-type(기본 4)개, 모두 합쳐 1개에서 ai.quiz.max-total-questions(기본 6)개. 상한은 서비스가 설정값으로 검사한다. */
     QuestionCandidateRequest: {
+      /**
+       * @description 레슨 주제. 행동요령 근거를 찾는 검색어로 쓴다. 레슨을 저장할 때도 같은 주제를 보낸다
+       * @example 엘리베이터에 있을 때
+       */
+      topic: string
       /**
        * Format: int32
        * @description OX 문제 수
@@ -745,8 +837,7 @@ export interface components {
     }
     /** @description 만든 문제 후보. 저장하지 않는다 */
     QuestionCandidateResponse: {
-      /** Format: int64 */
-      lessonId?: number
+      /** @description 요청한 주제 */
       topic?: string
       /**
        * Format: int32
@@ -786,6 +877,61 @@ export interface components {
         | 'MIXED_SOURCES'
         | 'SOURCE_UNKNOWN'
         | 'DUPLICATE'
+    }
+    /** @description 검수를 끝낸 레슨과 문제 4개. 레슨과 문제를 한 번에 저장한다 */
+    AdminLessonCreateRequest: {
+      /**
+       * Format: int64
+       * @description 레슨을 넣을 섹션 id
+       * @example 1
+       */
+      sectionId: number
+      /**
+       * @description 레슨 제목. 아이 학습 경로에 그대로 보이므로 중간점과 줄표를 쓸 수 없다
+       * @example 엘리베이터에 있을 때
+       */
+      title: string
+      /**
+       * @description 레슨 주제. 후보를 만들 때 쓴 주제
+       * @example 엘리베이터에 있을 때
+       */
+      topic: string
+      /** @description 문제 4개. 이 순서가 레슨 안 문제 순서다 */
+      questions: components['schemas']['AdminQuestionRequest'][]
+    }
+    /** @description 저장할 문제. 후보 응답의 값을 그대로 보내거나 고쳐서 보낸다 */
+    AdminQuestionRequest: {
+      /** @enum {string} */
+      type?: 'OX' | 'MULTIPLE_CHOICE' | 'ORDERING'
+      question?: string
+      /** @description 보기. 순서 맞추기는 저장할 때 answer 순서로 바꿔 저장한다 */
+      options?: string[]
+      /** @description 정답. 순서 맞추기는 올바른 순서 */
+      answer?: string[]
+      explanation?: string
+      /**
+       * @description 근거 원문 파일 이름
+       * @example earthquake.md
+       */
+      sourceId?: string
+      /** @description 근거 원문 문장. 순서 맞추기는 1~3줄을 줄바꿈으로 이은 값 */
+      sourceQuote?: string
+    }
+    /** @description 저장한 레슨 */
+    AdminLessonResponse: {
+      /** Format: int64 */
+      id?: number
+      /** Format: int64 */
+      sectionId?: number
+      /**
+       * Format: int32
+       * @description 섹션 안 단계 번호. 서버가 마지막 단계 + 1로 정한다
+       */
+      step?: number
+      title?: string
+      topic?: string
+      /** Format: int32 */
+      questionCount?: number
     }
     RegionGroup: {
       sido?: string
@@ -846,6 +992,7 @@ export interface components {
       title?: string
       /** @enum {string} */
       status?: 'COMPLETED' | 'AVAILABLE' | 'LOCKED'
+      isNew?: boolean
     }
     TrainingSectionResponse: {
       /** Format: int64 */
@@ -957,6 +1104,47 @@ export interface components {
       lastRemindedAt?: string
       myReply?: components['schemas']['AlertReplyResponse']
       actionCards?: components['schemas']['ActionCardResponse'][]
+    }
+    /** @description 섹션 안의 레슨 */
+    AdminSectionLesson: {
+      /** Format: int64 */
+      id?: number
+      /** Format: int32 */
+      step?: number
+      title?: string
+      /** @description 레슨 주제. 이미 쓴 주제를 피하는 데 쓴다 */
+      topic?: string
+    }
+    /** @description 관리자 화면의 섹션과 그 안의 레슨 목록. 아이 진행 상태는 없다 */
+    AdminSectionResponse: {
+      /** Format: int64 */
+      id?: number
+      /** @example EARTHQUAKE */
+      code?: string
+      title?: string
+      disasterGroup?: string
+      /** Format: int32 */
+      displayOrder?: number
+      /** @description 레슨 목록. step 오름차순 */
+      lessons?: components['schemas']['AdminSectionLesson'][]
+    }
+    /** @description 관리자 레슨 추천 주제. 행동요령 원문의 소제목에서 뽑아 AI 호출 없이 돌려준다 */
+    AdminTopicSuggestionResponse: {
+      /**
+       * @description 추천 주제. 문제 후보 생성의 topic으로 바로 쓸 수 있다
+       * @example 지진 - 엘리베이터에 있을 경우
+       */
+      topic?: string
+      /**
+       * @description 근거가 되는 행동요령 원문 파일 이름
+       * @example earthquake.md
+       */
+      sourceId?: string
+      /**
+       * @description 이 섹션에 이미 같은 주제의 레슨이 있는지 여부
+       * @example false
+       */
+      used?: boolean
     }
     AdminMeResponse: {
       /** Format: int64 */
@@ -1238,9 +1426,7 @@ export interface operations {
     parameters: {
       query?: never
       header?: never
-      path: {
-        lessonId: number
-      }
+      path?: never
       cookie?: never
     }
     requestBody: {
@@ -1256,6 +1442,30 @@ export interface operations {
         }
         content: {
           '*/*': components['schemas']['QuestionCandidateResponse']
+        }
+      }
+    }
+  }
+  create_2: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['AdminLessonCreateRequest']
+      }
+    }
+    responses: {
+      /** @description Created */
+      201: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          '*/*': components['schemas']['AdminLessonResponse']
         }
       }
     }
@@ -1480,6 +1690,48 @@ export interface operations {
         }
         content: {
           '*/*': components['schemas']['ChildAlertDetailResponse']
+        }
+      }
+    }
+  }
+  getSections_1: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          '*/*': components['schemas']['AdminSectionResponse'][]
+        }
+      }
+    }
+  }
+  getTopicSuggestions: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        sectionId: number
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          '*/*': components['schemas']['AdminTopicSuggestionResponse'][]
         }
       }
     }

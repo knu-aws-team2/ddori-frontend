@@ -1,9 +1,6 @@
+import type { ChildBadge } from '@/entities/badge/api'
+import type { LessonSummary, TrainingSection } from '@/entities/training/api'
 import { SECTION_BADGE_LESSONS } from '@/features/training/section-meta'
-import type {
-  ChildBadge,
-  LessonSummary,
-  TrainingSection,
-} from '@/features/training/types'
 
 /**
  * 학습 탭 카드 아래쪽에 무엇을 보여 줄지.
@@ -31,21 +28,20 @@ export function sectionProgress(
   section: TrainingSection,
   badge?: ChildBadge,
 ): SectionProgress {
+  const completedCount = section.completedLessonCount ?? 0
+  const lessons = section.lessons ?? []
   const required = badge?.requiredLessonCount ?? SECTION_BADGE_LESSONS
-  const earned = badge?.earned ?? section.completedLessonCount >= required
+  const earned = badge?.earned ?? completedCount >= required
   const stamps = earned
     ? required
-    : Math.min(
-        badge?.currentLessonCount ?? section.completedLessonCount,
-        required,
-      )
+    : Math.min(badge?.currentLessonCount ?? completedCount, required)
   const nextLesson =
-    section.lessons.find((lesson) => lesson.status === 'AVAILABLE') ?? null
+    lessons.find((lesson) => lesson.status === 'AVAILABLE') ?? null
 
   let state: SectionCardState
   if (!nextLesson) state = 'waiting'
   else if (nextLesson.isNew) state = 'new'
-  else if (section.completedLessonCount > 0) state = 'continue'
+  else if (completedCount > 0) state = 'continue'
   else state = 'start'
 
   return { state, nextLesson, required, stamps, earned }

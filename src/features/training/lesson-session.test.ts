@@ -7,7 +7,7 @@ import {
   sessionReducer,
   startSession,
 } from '@/features/training/lesson-session'
-import type { Question } from '@/features/training/types'
+import type { Question } from '@/entities/training/api'
 
 const ox: Question = {
   id: 1,

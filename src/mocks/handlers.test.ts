@@ -37,7 +37,16 @@ describe('MSW 인증 핸들러', () => {
   it.each([
     ['/api/guardians/me', childToken, 'FORBIDDEN', 403],
     ['/api/children/me', guardianToken, 'FORBIDDEN', 403],
+    ['/api/children/me/training/sections', guardianToken, 'FORBIDDEN', 403],
+    ['/api/children/me/badges', guardianToken, 'FORBIDDEN', 403],
     ['/api/guardians/me', () => undefined, 'UNAUTHORIZED', 401],
+    [
+      '/api/children/me/training/sections',
+      () => undefined,
+      'UNAUTHORIZED',
+      401,
+    ],
+    ['/api/children/me/badges', () => undefined, 'UNAUTHORIZED', 401],
     ['/api/regions', () => undefined, 'UNAUTHORIZED', 401],
     [
       '/api/children/me',
@@ -135,12 +144,20 @@ describe('MSW 인증 핸들러', () => {
     })
   })
 
-  it('empty 시나리오는 지역 목록이 비어 있고 인증 규칙은 그대로다', async () => {
+  it('empty 시나리오는 지역과 학습 섹션 목록이 비어 있고 인증 규칙은 그대로다', async () => {
     server.use(...scenarios.empty)
     const listed = await call('GET', '/api/regions', {
       token: guardianToken(1),
     })
     await expect(listed.json()).resolves.toEqual([])
     expect((await call('GET', '/api/regions')).status).toBe(401)
+
+    const sections = await call('GET', '/api/children/me/training/sections', {
+      token: childToken(10),
+    })
+    await expect(sections.json()).resolves.toEqual([])
+    expect(
+      (await call('GET', '/api/children/me/training/sections')).status,
+    ).toBe(401)
   })
 })
