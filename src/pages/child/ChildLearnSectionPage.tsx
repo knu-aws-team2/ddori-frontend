@@ -72,21 +72,22 @@ function BadgeBanner({
   )
 }
 
-function LessonRow({ lesson }: { lesson: LessonSummary }) {
-  const circle =
-    'flex size-9 shrink-0 items-center justify-center rounded-full font-display text-card-title'
+// 레슨 행은 Figma Step/행동카드(48:137, src/shared/ui/StepCard)와 같은 크기, 여백, 색을 쓴다.
+// StepCard는 눌러서 완료를 켜고 끄는 버튼이라, 링크와 잠김 상태가 있는 레슨 행은 모양만 맞춘다.
+const row =
+  'flex min-h-11 items-center gap-3 rounded-lg p-3 font-display text-title-sm leading-normal'
+const circle = 'flex size-9.5 shrink-0 items-center justify-center rounded-full'
 
+function LessonRow({ lesson }: { lesson: LessonSummary }) {
   if (lesson.status === 'LOCKED') {
     return (
-      <li className="flex items-center gap-3 rounded-lg bg-surface-sunken p-3">
+      <li className={`${row} bg-surface-sunken`}>
         <span className={`${circle} bg-surface-idle text-ink-subtle`}>
-          <Icon name="lock" size={18} />
+          <Icon name="lock" size={20} />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block font-display text-title-sm text-ink-subtle">
-            {lesson.title}
-          </span>
-          <span className="block text-meta text-ink-muted">
+          <span className="block text-ink-subtle">{lesson.title}</span>
+          <span className="block font-sans text-meta text-ink-muted">
             앞 레슨을 하면 열려요
           </span>
         </span>
@@ -100,15 +101,13 @@ function LessonRow({ lesson }: { lesson: LessonSummary }) {
         <Link
           to={`/child/learn/lessons/${lesson.id}`}
           aria-label={`${lesson.title}, 다 했어요. 다시 하기`}
-          className={`flex items-center gap-3 rounded-lg bg-primary-soft p-3 transition-transform active:translate-y-px ${focusRing}`}
+          className={`${row} bg-primary-soft transition-transform active:translate-y-px ${focusRing}`}
         >
           <span className={`${circle} bg-primary text-surface`}>
-            <Icon name="check" size={18} />
+            <Icon name="check" size={20} />
           </span>
-          <span className="min-w-0 flex-1 font-display text-title-sm text-ink-muted">
-            {lesson.title}
-          </span>
-          <span className="text-body-sm font-bold text-primary-strong">
+          <span className="min-w-0 flex-1 text-ink-muted">{lesson.title}</span>
+          <span className="font-sans text-body-sm font-bold text-primary-strong">
             다시 하기
           </span>
         </Link>
@@ -121,15 +120,13 @@ function LessonRow({ lesson }: { lesson: LessonSummary }) {
       <Link
         to={`/child/learn/lessons/${lesson.id}`}
         aria-label={`${lesson.isNew ? '새 레슨 ' : ''}${lesson.title}, 지금 하기`}
-        className={`flex items-center gap-3 rounded-lg bg-accent-soft px-3 py-3.5 ring-2 ring-accent ring-inset transition-transform active:translate-y-px ${focusRing}`}
+        className={`${row} bg-accent-soft ring-2 ring-accent ring-inset transition-transform active:translate-y-px ${focusRing}`}
       >
         <span className={`${circle} bg-accent text-ink`}>{lesson.step}</span>
         <span className="min-w-0 flex-1">
-          <span className="block font-display text-title-sm text-ink">
-            {lesson.title}
-          </span>
+          <span className="block text-ink">{lesson.title}</span>
           {lesson.isNew ? (
-            <span className="mt-0.5 inline-block rounded-full bg-ink px-2 text-caption font-bold text-surface">
+            <span className="mt-0.5 inline-block rounded-full bg-ink px-2 font-sans text-caption font-bold text-surface">
               새 레슨
             </span>
           ) : null}
