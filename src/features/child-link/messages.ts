@@ -24,7 +24,7 @@ export const messages = {
 export const signupDoneMessages = {
   heading: '가입 완료',
   heroTitle: '가입을 마쳤어요!',
-  heroRegister: '아이 이름과 사는 곳을 넣으면 연결 코드를 만들어요',
+  heroRegister: '아이 이름과 사는 곳을 넣어 주세요',
   heroCode: '아이 폰에서 아래 코드를 넣으면 연결돼요',
   childNameLabel: '아이 이름',
   childNamePlaceholder: '아이 이름을 입력해 주세요',

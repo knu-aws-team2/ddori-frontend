@@ -55,7 +55,7 @@ describe('SignupDonePage S-05', () => {
       screen.getByRole('heading', { name: '가입을 마쳤어요!' }),
     ).toBeInTheDocument()
     expect(
-      screen.getByText('아이 이름과 사는 곳을 넣으면 연결 코드를 만들어요'),
+      screen.getByText('아이 이름과 사는 곳을 넣어 주세요'),
     ).toBeInTheDocument()
     expect(
       screen.getByRole('textbox', { name: '아이 이름' }),

@@ -34,8 +34,9 @@ export function SignupDonePage() {
         <RegisterChildForm onRegistered={setChild} />
       )}
       <div className="mt-auto pt-4">
+        {/* 코드를 받기 전에는 연결 코드 만들기가 먼저라 홈으로 가기는 흰 보조 버튼으로 둔다 */}
         <Button
-          color="pink"
+          color={child ? 'pink' : 'white'}
           onClick={() => void navigate(paths.guardianHome, { replace: true })}
         >
           {m.home}
