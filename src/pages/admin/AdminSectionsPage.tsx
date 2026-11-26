@@ -1,16 +1,15 @@
-import { Link } from 'react-router'
+import { useEffect, useState } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router'
 import type { AdminSection } from '@/entities/admin/api'
 import { useAdminSections } from '@/features/admin-training/api'
+import {
+  readSavedLesson,
+  type SavedLessonNotice,
+} from '@/features/admin-training/saved-lesson'
+import { sectionIconTone } from '@/features/admin-training/section-tone'
 import { getSectionMeta } from '@/features/training/section-meta'
 import { isApiError } from '@/shared/api/api-error'
 import { Icon } from '@/shared/ui/Icon'
-
-const ICON_SURFACE: Record<string, string> = {
-  EARTHQUAKE: 'bg-accent-soft text-ink',
-  WATER: 'bg-info-soft text-info',
-  FIRE: 'bg-danger-subtle text-danger-strong',
-  HEAT: 'bg-warning-soft text-ink',
-}
 
 function SectionsSkeleton() {
   return (
@@ -84,7 +83,7 @@ function AdminSectionCard({ section }: { section: AdminSection }) {
   const code = section.code ?? ''
   const title = section.title ?? '훈련 섹션'
   const meta = getSectionMeta(code, title)
-  const iconTone = ICON_SURFACE[code] ?? 'bg-surface-sunken text-ink'
+  const iconTone = sectionIconTone(code)
   const lessons = [...(section.lessons ?? [])].sort(
     (a, b) => (a.step ?? 0) - (b.step ?? 0),
   )
@@ -161,8 +160,65 @@ function AdminSectionCard({ section }: { section: AdminSection }) {
   )
 }
 
+/** 레슨 만들기(A-03)에서 저장하고 돌아왔을 때 보여 주는 안내. */
+function SavedLessonBanner({
+  notice,
+  onClose,
+}: {
+  notice: SavedLessonNotice
+  onClose: () => void
+}) {
+  const where = [
+    notice.sectionTitle,
+    notice.step !== null ? `${notice.step}단계` : '',
+  ]
+    .filter(Boolean)
+    .join(' ')
+  return (
+    <div
+      role="status"
+      className="mt-6 flex items-center justify-between gap-4 rounded-card border border-primary bg-primary-soft px-5 py-3.5"
+    >
+      <p className="flex items-center gap-2.5 text-body-sm text-ink">
+        <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary">
+          <Icon name="check" size={16} />
+        </span>
+        <span>
+          <span className="font-bold">
+            &lsquo;{notice.title}&rsquo; 레슨을 저장했어요.
+          </span>{' '}
+          {where ? `${where}에 추가됐고, ` : ''}아이 학습 경로에 바로 보여요.
+        </span>
+      </p>
+      <button
+        type="button"
+        onClick={onClose}
+        aria-label="저장 안내 닫기"
+        className="flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-sm text-ink transition-colors hover:bg-primary/30 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+      >
+        <Icon name="close" size={18} />
+      </button>
+    </div>
+  )
+}
+
 /** A-02 훈련 섹션과 레슨 목록(/admin). */
 export function AdminSectionsPage() {
+  const location = useLocation()
+  const navigate = useNavigate()
+  const [savedLesson, setSavedLesson] = useState(() =>
+    readSavedLesson(location.state),
+  )
+  // 안내는 한 번만 보여 준다. 새로고침하거나 뒤로 왔을 때 다시 뜨지 않게 기록의 state 를 지운다.
+  useEffect(() => {
+    if (readSavedLesson(location.state)) {
+      void navigate(
+        { pathname: location.pathname, search: location.search },
+        { replace: true, state: null },
+      )
+    }
+  }, [location.state, location.pathname, location.search, navigate])
+
   const { data, isPending, isError, isPaused, error, refetch } =
     useAdminSections()
   const apiError = isApiError(error) ? error : null
@@ -198,6 +254,13 @@ export function AdminSectionsPage() {
           </div>
         ) : null}
       </div>
+
+      {savedLesson ? (
+        <SavedLessonBanner
+          notice={savedLesson}
+          onClose={() => setSavedLesson(null)}
+        />
+      ) : null}
 
       {isPending && !isPaused ? (
         <>

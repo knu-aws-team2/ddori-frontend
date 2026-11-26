@@ -9,7 +9,7 @@ import {
   AdminChunkBoundary,
   AdminLayout,
   AdminLoginPage,
-  AdminNewLessonPlaceholderPage,
+  AdminNewLessonPage,
   AdminNotFoundPage,
   AdminSectionsPage,
 } from '@/pages/admin/AdminLazyPages'
@@ -56,7 +56,7 @@ export const routes: RouteObject[] = [
                   { index: true, element: <AdminSectionsPage /> },
                   {
                     path: 'sections/:sectionId/new-lesson',
-                    element: <AdminNewLessonPlaceholderPage />,
+                    element: <AdminNewLessonPage />,
                   },
                   { path: '*', element: <AdminNotFoundPage /> },
                 ],

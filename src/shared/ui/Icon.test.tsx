@@ -21,11 +21,11 @@ describe('Icon', () => {
     expect(icon).toHaveStyle({ width: '18px', height: '18px' })
   })
 
-  it('icons 폴더의 SVG 30개(Figma 27개 + 학습 탭 3개)를 모두 이름으로 쓸 수 있다', () => {
+  it('icons 폴더의 SVG 36개(Figma 27개 + 학습 탭 3개 + 관리자 6개)를 모두 이름으로 쓸 수 있다', () => {
     const names = Object.keys(
       import.meta.glob('/src/shared/assets/icons/*.svg'),
     ).map((path) => path.split('/').pop()!.replace('.svg', '') as IconName)
-    expect(names).toHaveLength(30)
+    expect(names).toHaveLength(36)
     for (const name of names) {
       const { unmount } = render(<Icon name={name} label={name} />)
       const icon = screen.getByRole('img', { name })

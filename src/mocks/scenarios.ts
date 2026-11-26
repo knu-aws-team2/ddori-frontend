@@ -1,8 +1,10 @@
 import { delay, http, HttpResponse, type RequestHandler } from 'msw'
 import { ensureLatestAlert, type MockAlert } from '@/mocks/alerts'
+import { authenticateAdmin } from '@/mocks/admin'
 import {
   authenticateChild,
   authenticateGuardian,
+  problem,
   unauthorized,
 } from '@/mocks/auth'
 import { prepareLiveScenario, runLiveTimeline } from '@/mocks/guardian-alerts'
@@ -125,6 +127,44 @@ export const scenarios = {
   'guardian-unauthorized': [
     http.get('/api/guardians/me/alerts', () => unauthorized()),
     http.get('/api/guardians/me/events', () => unauthorized()),
+    ...handlers,
+  ],
+  // 관리자 문제 후보 만들기가 502(QUESTION_GENERATION_FAILED)로 실패한다. 나머지는 default 와 같다.
+  'admin-generate-failed': [
+    http.post('/api/admin/training/question-candidates', ({ request }) => {
+      const auth = authenticateAdmin(request)
+      if ('error' in auth) return auth.error
+      return problem(
+        502,
+        'QUESTION_GENERATION_FAILED',
+        '문제를 만들지 못했어요. 잠시 후 다시 시도해 주세요.',
+      )
+    }),
+    ...handlers,
+  ],
+  // 관리자 레슨 저장이 422(INVALID_QUESTION)다. 두 번째 문제의 근거 원문을 찾지 못했다고 답한다.
+  'admin-save-rejected': [
+    http.post('/api/admin/training/lessons', async ({ request }) => {
+      const auth = authenticateAdmin(request)
+      if ('error' in auth) return auth.error
+      const body = (await request.json().catch(() => null)) as {
+        questions?: { type?: string }[]
+      } | null
+      return problem(
+        422,
+        'INVALID_QUESTION',
+        '검증을 통과하지 못한 문제가 있어요.',
+        {
+          rejections: [
+            {
+              index: 1,
+              type: body?.questions?.[1]?.type ?? null,
+              reason: 'SOURCE_QUOTE_NOT_FOUND',
+            },
+          ],
+        },
+      )
+    }),
     ...handlers,
   ],
   // 모든 /api 요청이 500(INTERNAL_ERROR)이다. 모양은 backend 의 ProblemDetail + code 와 같다.

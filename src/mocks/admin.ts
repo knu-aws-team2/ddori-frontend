@@ -1,5 +1,9 @@
 import { http, HttpResponse, type RequestHandler } from 'msw'
-import type { AdminLoginRequest, AdminSection } from '@/entities/admin/api'
+import type {
+  AdminLoginRequest,
+  AdminSection,
+  AdminSectionLesson,
+} from '@/entities/admin/api'
 import {
   authenticate,
   type FieldError,
@@ -17,7 +21,8 @@ export const MOCK_ADMIN = {
   password: 'password123',
 } as const
 
-const mockAdminSections: AdminSection[] = [
+// 처음 상태. 레슨을 저장하면 adminSections 에 더하고, resetMockAdmin 이 이 값으로 돌린다.
+const seedAdminSections: AdminSection[] = [
   {
     id: 1,
     code: 'EARTHQUAKE',
@@ -92,7 +97,42 @@ const mockAdminSections: AdminSection[] = [
   },
 ]
 
-function authenticateAdmin(request: Request) {
+let adminSections: AdminSection[] = cloneSections(seedAdminSections)
+
+function cloneSections(sections: AdminSection[]): AdminSection[] {
+  return sections.map((section) => ({
+    ...section,
+    lessons: (section.lessons ?? []).map((lesson) => ({ ...lesson })),
+  }))
+}
+
+/** 테스트마다(그리고 개발 서버를 새로고침하면) 관리자 목데이터를 처음 상태로 돌린다. */
+export function resetMockAdmin(): void {
+  adminSections = cloneSections(seedAdminSections)
+}
+
+export function findAdminSection(sectionId: number): AdminSection | undefined {
+  return adminSections.find((section) => section.id === sectionId)
+}
+
+/** 섹션 끝(마지막 단계 + 1)에 레슨을 붙인다. backend 처럼 단계는 서버가 정한다. */
+export function addAdminLesson(
+  section: AdminSection,
+  lesson: { title: string; topic: string },
+): AdminSectionLesson & { id: number; step: number } {
+  const lessons = section.lessons ?? []
+  const step = Math.max(0, ...lessons.map((l) => l.step ?? 0)) + 1
+  const id =
+    Math.max(
+      0,
+      ...adminSections.flatMap((s) => (s.lessons ?? []).map((l) => l.id ?? 0)),
+    ) + 1
+  const saved = { id, step, title: lesson.title, topic: lesson.topic }
+  section.lessons = [...lessons, saved]
+  return saved
+}
+
+export function authenticateAdmin(request: Request) {
   const result = authenticate(request, ['ADMIN'])
   if ('error' in result) return result
   if (Number(result.token.sub) !== MOCK_ADMIN.id) {
@@ -162,7 +202,7 @@ export const adminHandlers: RequestHandler[] = [
   http.get('/api/admin/training/sections', ({ request }) => {
     const auth = authenticateAdmin(request)
     if ('error' in auth) return auth.error
-    return HttpResponse.json(mockAdminSections)
+    return HttpResponse.json(adminSections)
   }),
 ]
 
