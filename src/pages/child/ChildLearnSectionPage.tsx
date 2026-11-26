@@ -9,7 +9,9 @@ import {
 import type { LessonSummary, TrainingSection } from '@/features/training/types'
 import { BadgeArt } from '@/features/training/ui/BadgeArt'
 import { LoadError } from '@/features/training/ui/LoadError'
+import { LockedCard } from '@/features/training/ui/LockedCard'
 import { Stamps } from '@/features/training/ui/Stamps'
+import { useLearningLock } from '@/features/training/use-learning-lock'
 import { Icon } from '@/shared/ui/Icon'
 
 const focusRing =
@@ -220,10 +222,18 @@ function SectionDetail({ code }: { code: string | undefined }) {
 /** 재난 상세(/child/learn/sections/:sectionCode). 배지 진행과 레슨 목록. */
 export function ChildLearnSectionPage() {
   const { sectionCode } = useParams()
+  const locked = useLearningLock()
 
   return (
     <main className="pt-6 pb-4">
-      <SectionDetail code={sectionCode} />
+      {locked ? (
+        <>
+          <TopBar title="훈련" />
+          <LockedCard />
+        </>
+      ) : (
+        <SectionDetail code={sectionCode} />
+      )}
     </main>
   )
 }

@@ -329,3 +329,25 @@ describe('레슨 풀이', () => {
     expect(await screen.findByText('문제를 열지 못했어요')).toBeInTheDocument()
   })
 })
+
+describe('재난 중 잠금', () => {
+  it.each([
+    '/child/learn?locked=1',
+    '/child/learn/sections/EARTHQUAKE?locked=1',
+  ])('%s 는 훈련 대신 잠금 카드로 홈에 보낸다', (path) => {
+    renderWithProviders(routes, { initialEntries: [path] })
+    expect(
+      screen.getByText('재난이 끝나면 훈련을 다시 할 수 있어요.'),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '홈으로 가기' })).toHaveAttribute(
+      'href',
+      '/child',
+    )
+    expect(
+      screen.queryByRole('list', { name: '재난별 훈련' }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('list', { name: '레슨 목록' }),
+    ).not.toBeInTheDocument()
+  })
+})

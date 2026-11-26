@@ -5,7 +5,9 @@ import {
   sectionProgress,
 } from '@/features/training/section-progress'
 import { LoadError } from '@/features/training/ui/LoadError'
+import { LockedCard } from '@/features/training/ui/LockedCard'
 import { SectionCard } from '@/features/training/ui/SectionCard'
+import { useLearningLock } from '@/features/training/use-learning-lock'
 import { Bubble } from '@/shared/ui/Bubble'
 import { Header } from '@/shared/ui/Header'
 import { Icon } from '@/shared/ui/Icon'
@@ -84,15 +86,17 @@ function SectionBoard() {
   )
 }
 
-/** K-05, K-06 학습(/child/learn). 재난별 배지 모으기판. 카드를 누르면 재난 상세로 간다. */
+/** K-05~K-07 학습(/child/learn). 재난별 배지 모으기판. 카드를 누르면 재난 상세로 간다. */
 export function ChildLearnPage() {
+  const locked = useLearningLock()
+
   return (
     <main className="pt-7.5 pb-4">
       <Header role="child" name={DEMO_CHILD.name} badge={DEMO_CHILD.badge}>
         <AskLink />
       </Header>
       <h1 className="sr-only">학습</h1>
-      <SectionBoard />
+      {locked ? <LockedCard /> : <SectionBoard />}
     </main>
   )
 }
