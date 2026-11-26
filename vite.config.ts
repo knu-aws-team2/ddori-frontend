@@ -30,10 +30,10 @@ export default defineConfig({
   },
   server: {
     proxy: {
-      // 기본은 팀 배포 서버. 로컬 backend 를 쓰려면 VITE_API_PROXY_TARGET=http://localhost:8080 으로 실행한다.
+      // 기본은 팀 배포 서버(AWS CloudFront → EC2). 로컬 backend 를 쓰려면 VITE_API_PROXY_TARGET=http://localhost:8080 으로 실행한다.
       '/api': {
         target:
-          process.env.VITE_API_PROXY_TARGET ?? 'https://ddori-backend.fly.dev',
+          process.env.VITE_API_PROXY_TARGET ?? 'https://d26wvag35pe5uj.cloudfront.net',
         changeOrigin: true,
       },
     },
