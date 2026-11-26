@@ -1,0 +1,124 @@
+import type { ComponentProps } from 'react'
+import checkImage from '@/shared/assets/response/check.png'
+import sirenImage from '@/shared/assets/response/siren.png'
+import { Icon } from '@/shared/ui/Icon'
+
+export type ResponseKind = 'ok' | 'help' | 'call119'
+
+type ToggleProps = Omit<ComponentProps<'button'>, 'children'> & {
+  kind: 'ok' | 'help'
+  /** 아이가 이 응답을 고른 뒤의 상태. aria-pressed로 알린다 */
+  pressed?: boolean
+}
+
+type CallProps = Omit<ComponentProps<'a'>, 'href' | 'children'> & {
+  kind: 'call119'
+}
+
+type ResponseButtonProps = ToggleProps | CallProps
+
+const theme = {
+  ok: {
+    label: '괜찮아요!',
+    image: checkImage,
+    bg: 'bg-success-soft',
+    pressedBg: 'bg-success-muted',
+    circle: 'bg-success-muted',
+    text: 'text-success',
+    // Figma 화살표 색(#3FAE4A)은 토큰이 없어서 success로 맞췄다
+    arrow: 'text-success',
+  },
+  help: {
+    label: '도와줘요!',
+    image: sirenImage,
+    bg: 'bg-danger-soft',
+    pressedBg: 'bg-danger-muted',
+    circle: 'bg-danger-muted',
+    text: 'text-danger-strong',
+    arrow: 'text-danger',
+  },
+  call119: {
+    label: '119 전화하기',
+    image: sirenImage,
+    bg: 'bg-danger-soft',
+    pressedBg: 'bg-danger-muted',
+    circle: 'bg-danger-muted',
+    text: 'text-danger-strong',
+    arrow: 'text-danger',
+  },
+} as const
+
+const baseClass = [
+  'flex w-full items-center gap-3.5 rounded-response py-2.5 pr-3.5 pl-2.5 text-left',
+  'cursor-pointer transition-transform active:translate-y-px',
+  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink',
+].join(' ')
+
+function Content({ kind, pressed }: { kind: ResponseKind; pressed: boolean }) {
+  const t = theme[kind]
+  return (
+    <>
+      <span
+        className={`flex size-13 shrink-0 items-center justify-center rounded-full ${t.circle}`}
+      >
+        <img src={t.image} alt="" className="size-8.5 object-contain" />
+      </span>
+      <span
+        className={`min-w-0 flex-1 font-display text-response leading-normal ${t.text}`}
+      >
+        {t.label}
+      </span>
+      <span className="flex size-8.5 shrink-0 items-center justify-center rounded-full bg-surface">
+        <Icon
+          name={pressed ? 'check' : 'arrow-right'}
+          size={20}
+          className={t.arrow}
+        />
+      </span>
+    </>
+  )
+}
+
+/**
+ * Figma Button/응답 (74:2503 괜찮아요, 74:2504 도와줘요, 74:2517 119 전화하기).
+ * 높이 72px, 폭은 부모 폭 전체.
+ * Figma에 눌림 변형이 없어서, pressed면 배경을 아이콘 원 색으로 진하게 하고 화살표를 체크로 바꾼다.
+ */
+export function ResponseButton(props: ResponseButtonProps) {
+  if (props.kind === 'call119') {
+    const { kind, className, ...rest } = props
+    const t = theme[kind]
+    return (
+      // 실제로 전화가 걸림, 데모 촬영 때 주의
+      <a
+        href="tel:119"
+        data-kind={kind}
+        className={[baseClass, t.bg, className].filter(Boolean).join(' ')}
+        {...rest}
+      >
+        <Content kind={kind} pressed={false} />
+      </a>
+    )
+  }
+
+  const { kind, pressed = false, type = 'button', className, ...rest } = props
+  const t = theme[kind]
+  return (
+    <button
+      type={type}
+      aria-pressed={pressed}
+      data-kind={kind}
+      className={[
+        baseClass,
+        pressed ? t.pressedBg : t.bg,
+        'disabled:cursor-not-allowed disabled:opacity-50 disabled:active:translate-y-0',
+        className,
+      ]
+        .filter(Boolean)
+        .join(' ')}
+      {...rest}
+    >
+      <Content kind={kind} pressed={pressed} />
+    </button>
+  )
+}
