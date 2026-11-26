@@ -235,17 +235,20 @@ describe('useCurrentChildAlert: 지금 보여 줄 알림', () => {
     // 응답 뒤 화면은 기기 시계로 저장된 시각부터 센다. 이 시각은 그보다 조금 늦다.
     const savedAt = Date.now()
     const now = vi.spyOn(Date, 'now')
-    // 타이머는 예정대로 울렸지만 시계는 5초 덜 갔다.
-    now.mockReturnValue(savedAt + REPLIED_ALERT_HOLD_MS - 5_000)
-    await advance(REPLIED_ALERT_HOLD_MS)
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
-      '재난 알림',
-    )
-    now.mockReturnValue(savedAt + REPLIED_ALERT_HOLD_MS)
-    await advance(5_000)
-    expect(await heading('평상시')).toBeInTheDocument()
-    // 정리 단계의 목데이터 초기화가 어긋난 시계를 쓰지 않게 바로 되돌린다.
-    now.mockRestore()
+    try {
+      // 타이머는 예정대로 울렸지만 시계는 5초 덜 갔다.
+      now.mockReturnValue(savedAt + REPLIED_ALERT_HOLD_MS - 5_000)
+      await advance(REPLIED_ALERT_HOLD_MS)
+      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
+        '재난 알림',
+      )
+      now.mockReturnValue(savedAt + REPLIED_ALERT_HOLD_MS)
+      await advance(5_000)
+      expect(await heading('평상시')).toBeInTheDocument()
+    } finally {
+      // 정리 단계의 목데이터 초기화가 어긋난 시계를 쓰지 않게, 단언이 실패해도 바로 되돌린다.
+      now.mockRestore()
+    }
   })
 
   it('기기 시계가 서버보다 30분 넘게 앞서도 방금 한 응답의 화면은 바로 사라지지 않는다', async () => {
