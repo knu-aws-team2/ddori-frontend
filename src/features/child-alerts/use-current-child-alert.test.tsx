@@ -254,15 +254,18 @@ describe('useCurrentChildAlert: 지금 보여 줄 알림', () => {
     const now = vi
       .spyOn(Date, 'now')
       .mockImplementation(() => realNow() + REPLIED_ALERT_HOLD_MS + 60_000)
-    const { user } = renderChild()
-    await heading('재난 알림')
-    await user.click(button('괜찮아요'))
-    expect(await replyKind('safe')).toBeInTheDocument()
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
-      '재난 알림',
-    )
-    // 정리 단계의 목데이터 초기화가 어긋난 시계를 쓰지 않게 바로 되돌린다.
-    now.mockRestore()
+    try {
+      const { user } = renderChild()
+      await heading('재난 알림')
+      await user.click(button('괜찮아요'))
+      expect(await replyKind('safe')).toBeInTheDocument()
+      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
+        '재난 알림',
+      )
+    } finally {
+      // 정리 단계의 목데이터 초기화가 어긋난 시계를 쓰지 않게, 단언이 실패해도 바로 되돌린다.
+      now.mockRestore()
+    }
   })
 
   it('목록에 새 알림이 생기면 다음 조회에서 그 알림으로 바뀐다', async () => {
