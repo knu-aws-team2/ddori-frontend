@@ -26,7 +26,7 @@
 
 - [x] P0 Figma에서 색·글꼴·글자 크기·radius·그림자를 읽어 Tailwind `@theme` 토큰으로 정리 (`src/app/styles.css`, 본문 글꼴은 Pretendard로 통일, Button 주황 없음)
 - [x] P0 캐릭터(또또·리리), 배지 6종, 아이콘을 export해서 `src/shared/assets`에 넣기 (아이콘은 `src/shared/ui/Icon`)
-- [ ] P0 모바일 레이아웃: 390px 기준 가운데 정렬, 데스크톱에서는 폰 폭으로 보이게
+- [x] P0 모바일 레이아웃: 390px 기준 가운데 정렬, 데스크톱에서는 폰 폭으로 보이게 (`src/app/AppLayout.tsx`, 좌우 여백은 레이아웃이 넣음)
 
 ## 2단계 · 공통 컴포넌트 (11/26)
 
