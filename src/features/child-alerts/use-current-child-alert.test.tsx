@@ -220,6 +220,33 @@ describe('useCurrentChildAlert: 지금 보여 줄 알림', () => {
     expect(await heading('평상시')).toBeInTheDocument()
   })
 
+  it('타이머가 예정보다 조금 일찍 울려도 남은 시간 뒤에 다시 맞춰 평상시로 바뀐다', async () => {
+    // 시계(Date)는 두고 타이머만 가짜로 돌려, 타이머가 시계보다 앞서 울리는 경우를 만든다.
+    vi.useFakeTimers({
+      toFake: ['setTimeout', 'clearTimeout'],
+      shouldAdvanceTime: true,
+    })
+    putMockAlert(rainAlert())
+    const { user } = renderChild({ fakeTimers: true })
+    await heading('재난 알림')
+    await user.click(button('괜찮아요'))
+    expect(await replyKind('safe')).toBeInTheDocument()
+
+    const respondedAt = Date.parse(mockReplyOf(CHILD.id, 9)?.respondedAt ?? '')
+    const now = vi.spyOn(Date, 'now')
+    // 타이머는 예정대로 울렸지만 시계는 5초 덜 갔다.
+    now.mockReturnValue(respondedAt + REPLIED_ALERT_HOLD_MS - 5_000)
+    await advance(REPLIED_ALERT_HOLD_MS)
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
+      '재난 알림',
+    )
+    now.mockReturnValue(respondedAt + REPLIED_ALERT_HOLD_MS)
+    await advance(5_000)
+    expect(await heading('평상시')).toBeInTheDocument()
+    // 정리 단계의 목데이터 초기화가 어긋난 시계를 쓰지 않게 바로 되돌린다.
+    now.mockRestore()
+  })
+
   it('목록에 새 알림이 생기면 다음 조회에서 그 알림으로 바뀐다', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     renderChild({ fakeTimers: true })
