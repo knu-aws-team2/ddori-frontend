@@ -63,6 +63,7 @@ TypeScript는 typescript-eslint가 7을 아직 지원하지 않아 6.x에 맞춘
 | `/child/learn`                       | K-05~K-07 학습                                                     |
 | `/child/learn/sections/:sectionCode` | 재난 상세(배지 진행, 레슨 목록)                                    |
 | `/child/learn/lessons/:lessonId`     | 레슨 풀이(탭바 없음)                                               |
+| `/child/learn/ask`                   | 또또에게 묻기                                                      |
 | `/child/shelter`                     | K-08 대피소                                                        |
 | `/guardian`                          | P-01~P-04 보호자 메인(아이 상태에 따라 한 화면)                    |
 | `/guardian/history`                  | P-05 기록                                                          |

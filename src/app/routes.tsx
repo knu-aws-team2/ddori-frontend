@@ -7,6 +7,7 @@ import { SignupDonePage } from '@/pages/auth/SignupDonePage'
 import { SignupPage } from '@/pages/auth/SignupPage'
 import { StartPage } from '@/pages/auth/StartPage'
 import { ChildHomePage } from '@/pages/child/ChildHomePage'
+import { ChildAskPage } from '@/pages/child/ChildAskPage'
 import { ChildLearnPage } from '@/pages/child/ChildLearnPage'
 import { ChildLearnSectionPage } from '@/pages/child/ChildLearnSectionPage'
 import { ChildLessonPage } from '@/pages/child/ChildLessonPage'
@@ -39,6 +40,7 @@ export const routes: RouteObject[] = [
             children: [
               { index: true, element: <ChildHomePage /> },
               { path: 'learn', element: <ChildLearnPage /> },
+              { path: 'learn/ask', element: <ChildAskPage /> },
               {
                 path: 'learn/sections/:sectionCode',
                 element: <ChildLearnSectionPage />,
