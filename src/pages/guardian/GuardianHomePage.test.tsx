@@ -99,6 +99,10 @@ describe('GuardianHomePage', () => {
     expect(await screen.findByText('김보호')).toBeVisible()
     expect(await screen.findByText('김아이 보호자')).toBeVisible()
     expect(screen.getByRole('button', { name: '알림' })).toBeVisible()
+    expect(screen.getByRole('link', { name: '설정' })).toHaveAttribute(
+      'href',
+      '/guardian/settings',
+    )
   })
 
   it('알림이 없으면 대기(P-01) 리리 인사를 보여 주고 기록은 두지 않는다', async () => {
@@ -187,6 +191,64 @@ describe('GuardianHomePage', () => {
     expect(document.querySelector('[data-map-placeholder]')).toBeNull()
     const rows = within(screen.getByRole('list', { name: '아이별 상태' }))
     expect(rows.getByText('도와줘요')).toBeVisible()
+  })
+
+  it('새 재난 알림(alert-received)이 오면 아이가 응답하기 전에도 대기(P-01)에서 응답대기(P-02)로 바로 바뀐다', async () => {
+    let alerts: GuardianAlertResponse[] = []
+    let alertRequests = 0
+    server.use(
+      http.get(ALERTS_PATH, () => {
+        alertRequests += 1
+        return HttpResponse.json(alerts)
+      }),
+    )
+    const sinkOf = controlledStream()
+    renderGuardianHome()
+    const sink = await sinkOf()
+    sink.send('connected', {})
+    expect(await heroTitle('안녕! 나는 안전친구 리리야')).toBeVisible()
+    expect(alertRequests).toBe(1)
+
+    // backend 는 알림을 저장해 커밋한 뒤에 보낸다. 다시 부르면 응답 전인 새 알림이 있다.
+    alerts = [
+      {
+        id: 12,
+        disasterType: '지진',
+        emergencyStep: '긴급재난',
+        issuedAt: new Date().toISOString(),
+        originalMessage: '[행정안전부] 지진',
+        children: [child(10, '김아이')],
+      },
+    ]
+    sink.send('alert-received', {
+      alertId: 12,
+      disasterType: '지진',
+      issuedAt: alerts[0]!.issuedAt,
+      childIds: [10],
+    })
+    expect(await heroTitle('재난문자를 받았어요')).toBeVisible()
+    expect(screen.getByText('응답 기다리는 중')).toBeVisible()
+    expect(alertRequests).toBe(2)
+
+    // 같은 알림을 다시 받으면(다시 연결 등) 이미 있으니 다시 부르지 않는다.
+    sink.send('alert-received', {
+      alertId: 12,
+      disasterType: '지진',
+      issuedAt: alerts[0]!.issuedAt,
+      childIds: [10],
+    })
+    sink.send('no-response', {
+      alertId: 12,
+      childId: 10,
+      remindCount: 1,
+      maxRemindCount: 2,
+      remindedAt: new Date().toISOString(),
+      last: false,
+    })
+    expect(
+      await screen.findByText('응답 기다리는 중, 재알림 1회'),
+    ).toBeVisible()
+    expect(alertRequests).toBe(2)
   })
 
   it('guardian-live 처럼 이벤트가 오면 응답대기, 안전, 긴급으로 바뀌고 읽기 프로그램에 알린다', async () => {

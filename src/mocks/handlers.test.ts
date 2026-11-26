@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import { mockGuardian, mockSeedLinkCode } from '@/mocks/db'
 import {
-  ensureLiveAlert,
   listGuardianAlertsFor,
+  prepareLiveScenario,
   runLiveTimeline,
 } from '@/mocks/guardian-alerts'
 import { server } from '@/mocks/node'
@@ -54,6 +54,13 @@ describe('MSW 인증 핸들러', () => {
     ],
     ['/api/children/me/badges', () => undefined, 'UNAUTHORIZED', 401],
     ['/api/children/me/shelters', () => undefined, 'UNAUTHORIZED', 401],
+    ['/api/guardians/me/children/10/badges', childToken, 'FORBIDDEN', 403],
+    [
+      '/api/guardians/me/children/10/badges',
+      () => undefined,
+      'UNAUTHORIZED',
+      401,
+    ],
     ['/api/regions', () => undefined, 'UNAUTHORIZED', 401],
     ['/api/guardians/me/alerts', childToken, 'FORBIDDEN', 403],
     ['/api/guardians/me/events', childToken, 'FORBIDDEN', 403],
@@ -176,6 +183,65 @@ describe('MSW 인증 핸들러', () => {
     await expect(shelters.json()).resolves.toEqual([])
     expect((await call('GET', '/api/children/me/shelters')).status).toBe(401)
   })
+
+  it('내 아이 목록은 등록한 순서이고 연결 코드를 담지 않는다', async () => {
+    const response = await call('GET', '/api/guardians/me/children', {
+      token: guardianToken(1),
+    })
+    await expect(response.json()).resolves.toEqual([
+      { id: 10, name: '김아이', regionName: '대구광역시 북구' },
+      { id: 11, name: '김둘째', regionName: null },
+    ])
+    const forbidden = await call('GET', '/api/guardians/me/children', {
+      token: childToken(10),
+    })
+    expect(forbidden.status).toBe(403)
+    expect((await call('GET', '/api/guardians/me/children')).status).toBe(401)
+    server.use(...scenarios.empty)
+    const empty = await call('GET', '/api/guardians/me/children', {
+      token: guardianToken(1),
+    })
+    await expect(empty.json()).resolves.toEqual([])
+  })
+
+  it('보호자는 내 아이 배지를 아이 화면과 같은 값으로 보고, 남의 아이와 없는 아이는 CHILD_NOT_FOUND 다', async () => {
+    const mine = await call('GET', '/api/guardians/me/children/10/badges', {
+      token: guardianToken(1),
+    })
+    expect(mine.status).toBe(200)
+    const fromChild = await call('GET', '/api/children/me/badges', {
+      token: childToken(10),
+    })
+    await expect(mine.json()).resolves.toEqual(await fromChild.json())
+
+    // 학습 목데이터가 없는 둘째는 아직 훈련 전이다.
+    const second = await call('GET', '/api/guardians/me/children/11/badges', {
+      token: guardianToken(1),
+    })
+    const secondBadges = (await second.json()) as Array<{
+      earned: boolean
+      currentLessonCount: number
+    }>
+    expect(secondBadges).toHaveLength(5)
+    expect(secondBadges.every((badge) => !badge.earned)).toBe(true)
+    expect(secondBadges.every((badge) => badge.currentLessonCount === 0)).toBe(
+      true,
+    )
+
+    await call('POST', '/api/auth/guardian/signup', {
+      body: { loginId: 'other1', password: 'x'.repeat(8), name: '다른보호' },
+    })
+    const others = await call('GET', '/api/guardians/me/children/10/badges', {
+      token: guardianToken(2),
+    })
+    expect(others.status).toBe(404)
+    expect(await codeOf(others)).toBe('CHILD_NOT_FOUND')
+    const missing = await call('GET', '/api/guardians/me/children/999/badges', {
+      token: guardianToken(1),
+    })
+    expect(missing.status).toBe(404)
+    expect(await codeOf(missing)).toBe('CHILD_NOT_FOUND')
+  })
 })
 
 describe('MSW 보호자 아이 상태', () => {
@@ -211,9 +277,10 @@ describe('MSW 보호자 아이 상태', () => {
     controller.abort()
   })
 
-  it('guardian-live 는 3초마다 응답 없음, 괜찮아요, 도와줘요, 위치만 바뀜을 보내고 조회 값도 바꾼다', () => {
+  it('guardian-live 는 받은 알림 없이 시작하고, 3초마다 새 알림, 응답 없음, 괜찮아요, 도와줘요, 위치만 바뀜을 보내고 조회 값도 바꾼다', () => {
     vi.useFakeTimers()
-    ensureLiveAlert()
+    prepareLiveScenario()
+    expect(listGuardianAlertsFor(1)).toEqual([])
     const sent: Array<{ event: string; data: Record<string, unknown> }> = []
     const stop = runLiveTimeline({
       send: (event, data) =>
@@ -221,15 +288,23 @@ describe('MSW 보호자 아이 상태', () => {
       write: () => {},
       close: () => {},
     })
+    vi.advanceTimersByTime(3_000)
+    // 새 알림을 보낼 때 조회에도 응답 전인 새 알림이 있다(다시 불러오면 응답대기 P-02).
+    expect(sent.map(({ event }) => event)).toEqual(['alert-received'])
+    expect(sent[0]?.data).toMatchObject({ alertId: 9, childIds: [10] })
+    expect(listGuardianAlertsFor(1)).toMatchObject([
+      { id: 9, children: [{ childId: 10, reply: null, remindCount: 0 }] },
+    ])
     vi.advanceTimersByTime(12_000)
     stop()
     expect(sent.map(({ event }) => event)).toEqual([
+      'alert-received',
       'no-response',
       'reply-changed',
       'reply-changed',
       'reply-changed',
     ])
-    expect(sent.slice(1).map(({ data }) => data.statusChanged)).toEqual([
+    expect(sent.slice(2).map(({ data }) => data.statusChanged)).toEqual([
       true,
       true,
       false,

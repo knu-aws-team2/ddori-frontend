@@ -8,6 +8,7 @@ import {
 } from '@/entities/alert/api'
 import { decodeAccessToken } from '@/entities/session'
 import {
+  applyAlertReceived,
   applyNoResponse,
   applyReplyChanged,
   mergeSnapshot,
@@ -53,6 +54,7 @@ let nextAnnouncementId = 1
  * 보호자 알림과 아이 응답 상태(GET /api/guardians/me/alerts)를 실시간 스트림(GET /api/guardians/me/events)으로 고쳐 가며 준다.
  * - 스트림을 먼저 열고, connected 를 받은 뒤 초기 조회를 부른다. 다시 연결할 때도 connected 뒤에 다시 부른다.
  * - 스트림 이벤트는 Query 캐시의 해당 (알림, 아이)에 합친다(merge.ts). 캐시에 없는 알림이나 아이면 조회를 다시 부른다.
+ *   새 재난 알림(alert-received)은 캐시에 없는 알림이라 조회를 다시 불러, 아이가 응답하기 전에도 바로 응답대기(P-02)로 바뀐다.
  * - 끊기면 1초부터 두 배씩 최대 30초 기다려 다시 연다(stream-connection.ts). 401, 403 이면 멈춘다.
  *   401 은 토큰이 지워져 로그인 화면으로 가고, 403 은 앱 공통 처리(app/RootLayout)로 넘긴다.
  * - 토큰이 바뀌거나(로그아웃, 다른 계정) 화면을 떠나면 스트림을 끊는다. StrictMode 에서 두 번 붙여도 열린 스트림은 하나다.
@@ -131,9 +133,11 @@ export function useGuardianAlerts() {
           return
         }
         const result =
-          event.type === 'reply-changed'
-            ? applyReplyChanged(cached, event.data)
-            : applyNoResponse(cached, event.data)
+          event.type === 'alert-received'
+            ? applyAlertReceived(cached, event.data)
+            : event.type === 'reply-changed'
+              ? applyReplyChanged(cached, event.data)
+              : applyNoResponse(cached, event.data)
         if (result.kind === 'unknown') {
           refetch()
           return

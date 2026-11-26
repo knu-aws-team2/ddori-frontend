@@ -99,6 +99,11 @@ export function findChildOf(
   )
 }
 
+/** 이 보호자가 등록한 아이(등록한 순서). */
+export function listChildrenOf(guardianId: number): MockChild[] {
+  return children.filter((child) => child.guardianId === guardianId)
+}
+
 export function findChildById(id: number): MockChild | undefined {
   return children.find((child) => child.id === id)
 }

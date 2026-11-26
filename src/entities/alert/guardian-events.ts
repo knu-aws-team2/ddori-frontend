@@ -27,8 +27,20 @@ export type NoResponseEvent = {
   last: boolean
 }
 
+/**
+ * 재난 알림이 새로 생겼다. 화면을 다시 불러오라는 신호로만 쓴다(쉬운 말, 원문, 아이 이름은 없다).
+ * 보호자마다 한 번 오고, 그 보호자의 아이 중 이 알림을 받은 아이가 childIds 에 모두 들어 있다.
+ */
+export type AlertReceivedEvent = {
+  alertId: number
+  disasterType: string | null
+  issuedAt: string | null
+  childIds: number[]
+}
+
 export type GuardianStreamEvent =
   | { type: 'connected' }
+  | { type: 'alert-received'; data: AlertReceivedEvent }
   | { type: 'reply-changed'; data: ReplyChangedEvent }
   | { type: 'no-response'; data: NoResponseEvent }
 
@@ -100,6 +112,18 @@ function readNoResponse(body: Json): NoResponseEvent | null {
   }
 }
 
+// 다시 불러오라는 신호라 alertId 만 꼭 있어야 한다. 다른 값이 이상해도 신호는 버리지 않는다.
+function readAlertReceived(body: Json): AlertReceivedEvent | null {
+  const { alertId, disasterType, issuedAt, childIds } = body
+  if (!isId(alertId)) return null
+  return {
+    alertId,
+    disasterType: typeof disasterType === 'string' ? disasterType : null,
+    issuedAt: isTime(issuedAt) ? issuedAt : null,
+    childIds: Array.isArray(childIds) ? childIds.filter(isId) : [],
+  }
+}
+
 /** 받은 SSE 이벤트를 읽는다. 모르는 이벤트이거나 모양이 맞지 않으면 null(무시한다). */
 export function readGuardianStreamEvent(
   event: SseEvent,
@@ -112,6 +136,10 @@ export function readGuardianStreamEvent(
     return null
   }
   if (!isRecord(body)) return null
+  if (event.event === 'alert-received') {
+    const data = readAlertReceived(body)
+    return data ? { type: 'alert-received', data } : null
+  }
   if (event.event === 'reply-changed') {
     const data = readReplyChanged(body)
     return data ? { type: 'reply-changed', data } : null

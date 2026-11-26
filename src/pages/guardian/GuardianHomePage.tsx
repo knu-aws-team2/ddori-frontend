@@ -1,17 +1,18 @@
+import { Link } from 'react-router'
 import { disasterTypeOf } from '@/entities/alert/disaster-type'
-import { useMyGuardian } from '@/entities/guardian/api'
 import type { ChildStatus } from '@/features/guardian-alerts/child-state'
 import { guardianAlertMessages as m } from '@/features/guardian-alerts/messages'
 import {
   announcementText,
   childStateLabel,
   helpLocationText,
-  recordText,
 } from '@/features/guardian-alerts/status-text'
 import { useGuardianStatus } from '@/features/guardian-alerts/use-guardian-status'
+import { GuardianPageHeader } from '@/pages/guardian/GuardianPageHeader'
 import { MapPlaceholder } from '@/pages/guardian/MapPlaceholder'
-import { Button } from '@/shared/ui/Button'
-import { Header } from '@/shared/ui/Header'
+import { ProblemBox } from '@/pages/guardian/ProblemBox'
+import { RecordRow } from '@/pages/guardian/RecordRow'
+import { paths } from '@/shared/lib/paths'
 import { HeroCard, type HeroTone } from '@/shared/ui/HeroCard'
 import { Icon } from '@/shared/ui/Icon'
 
@@ -83,7 +84,6 @@ function isCardStatus(status: Status): status is CardStatus {
  */
 export function GuardianHomePage() {
   const status = useGuardianStatus()
-  const guardian = useMyGuardian()
   const firstChild = status.children[0]
   const announcement = status.announcement
   const announced = announcement ? announcementText(announcement) : ''
@@ -92,15 +92,18 @@ export function GuardianHomePage() {
   return (
     <main className="flex flex-col gap-3 pt-7.5">
       <h1 className="sr-only">보호자 화면</h1>
-      <Header
-        role="guardian"
-        name={guardian.data?.name || m.guardianFallback}
-        badge={
-          firstChild?.childName
-            ? m.guardianBadge(firstChild.childName)
-            : m.guardianFallback
-        }
-      />
+      <GuardianPageHeader childName={firstChild?.childName}>
+        {/* TabBar 에 설정이 없어 Header 의 가운데 칸(종 버튼 왼쪽)에 설정 링크를 둔다. */}
+        <div className="flex h-full items-center justify-end">
+          <Link
+            to={paths.guardianSettings}
+            aria-label="설정"
+            className="flex size-11 items-center justify-center rounded-full bg-guardian-soft text-guardian-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+          >
+            <Icon name="settings" />
+          </Link>
+        </div>
+      </GuardianPageHeader>
 
       {/* 스트림으로 바뀐 상태를 알린다. 도와줘요는 바로 끼어들어 읽히도록 alert 로 둔다. */}
       <p role="status" className="sr-only">
@@ -134,6 +137,7 @@ function StatusBody({ status }: { status: Status }) {
     return (
       <ProblemBox
         message={status.problem === 'offline' ? m.offline : m.error}
+        retryLabel={m.retry}
         onRetry={status.retry}
       />
     )
@@ -146,6 +150,7 @@ function StatusBody({ status }: { status: Status }) {
       {status.problem ? (
         <ProblemBox
           message={status.problem === 'offline' ? m.staleOffline : m.staleError}
+          retryLabel={m.retry}
           onRetry={status.retry}
         />
       ) : null}
@@ -226,44 +231,18 @@ function StatusBody({ status }: { status: Status }) {
             className="flex flex-col gap-2"
           >
             {records.map((record) => {
-              const text = recordText(record)
               const childId =
                 record.kind === 'alert-received' ? 0 : record.childId
               return (
-                <li
+                <RecordRow
                   key={`${record.kind}-${childId}-${record.at}`}
-                  className="flex gap-2.5 rounded-md bg-guardian-soft px-4 py-2.5 text-body-sm"
-                >
-                  <span className="shrink-0 text-meta font-bold text-guardian-strong">
-                    {text.time}
-                  </span>
-                  <span>{text.text}</span>
-                </li>
+                  record={record}
+                />
               )
             })}
           </ol>
         </section>
       ) : null}
     </>
-  )
-}
-
-function ProblemBox({
-  message,
-  onRetry,
-}: {
-  message: string
-  onRetry: () => void
-}) {
-  return (
-    <div className="flex flex-col gap-3 rounded-card bg-surface-muted p-4">
-      <p className="flex items-center gap-1.5 text-body-sm font-bold">
-        <Icon name="warning" size={20} className="text-danger" />
-        {message}
-      </p>
-      <Button color="pink" size="S" onClick={onRetry}>
-        {m.retry}
-      </Button>
-    </div>
   )
 }

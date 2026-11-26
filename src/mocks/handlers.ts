@@ -17,6 +17,7 @@ import {
   findChildOf,
   findGuardianByLoginId,
   issueLinkCode,
+  listChildrenOf,
 } from '@/mocks/db'
 import { listGuardianAlertsFor } from '@/mocks/guardian-alerts'
 import { isMockRegion, mockRegions } from '@/mocks/regions'
@@ -180,6 +181,19 @@ const guardianHandlers: RequestHandler[] = [
     if ('error' in auth) return auth.error
     const { id, loginId, name } = auth.guardian
     return HttpResponse.json({ id, loginId, name })
+  }),
+
+  // 내 아이 목록(등록한 순서). 연결 코드는 담지 않는다. 지역이 없던 시절의 아이는 regionName 이 null 이다.
+  http.get('/api/guardians/me/children', ({ request }) => {
+    const auth = authenticateGuardian(request)
+    if ('error' in auth) return auth.error
+    return HttpResponse.json(
+      listChildrenOf(auth.guardian.id).map(({ id, name, regionName }) => ({
+        id,
+        name,
+        regionName,
+      })),
+    )
   }),
 
   http.post('/api/guardians/me/children', async ({ request }) => {
@@ -361,8 +375,9 @@ export const handlers: RequestHandler[] = [
 ]
 
 /**
- * empty 시나리오용. 목록 API 인 지역 목록, 아이 알림 목록, 학습 섹션 목록, 대피소 목록, 보호자 아이 상태가 빈 배열이다. 인증 규칙은 default 와 같다.
- * 아이 화면(/child)은 알림이 없어 평상시(K-01)가 되고, 학습 탭(/child/learn)과 대피소 탭(/child/shelter)은 빈 상태다. 보호자 화면(/guardian)은 대기(P-01)가 된다.
+ * empty 시나리오용. 목록 API 인 지역 목록, 아이 알림 목록, 학습 섹션 목록, 대피소 목록, 보호자 아이 상태, 보호자 아이 목록이 빈 배열이다. 인증 규칙은 default 와 같다.
+ * 아이 화면(/child)은 알림이 없어 평상시(K-01)가 되고, 학습 탭(/child/learn)과 대피소 탭(/child/shelter)은 빈 상태다. 보호자 화면(/guardian)은 대기(P-01),
+ * 기록(/guardian/history)은 기록 없음, 설정(/guardian/settings)은 연결된 아이 없음이 된다.
  */
 export const emptyListHandlers: RequestHandler[] = [
   ...adminEmptyListHandlers,
@@ -387,6 +402,11 @@ export const emptyListHandlers: RequestHandler[] = [
     return HttpResponse.json([])
   }),
   http.get('/api/guardians/me/alerts', ({ request }) => {
+    const auth = authenticateGuardian(request)
+    if ('error' in auth) return auth.error
+    return HttpResponse.json([])
+  }),
+  http.get('/api/guardians/me/children', ({ request }) => {
     const auth = authenticateGuardian(request)
     if ('error' in auth) return auth.error
     return HttpResponse.json([])

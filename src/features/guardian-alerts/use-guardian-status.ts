@@ -5,7 +5,10 @@ import {
   pickLatestGuardianAlert,
   type GuardianCardKind,
 } from '@/features/guardian-alerts/child-state'
-import { alertRecordsOf } from '@/features/guardian-alerts/records'
+import {
+  alertRecordsOf,
+  guardianRecordsOf,
+} from '@/features/guardian-alerts/records'
 import {
   cardText,
   connectionNotice,
@@ -87,6 +90,8 @@ export function useGuardianStatus() {
     helpLocations: helpLocationsOf(children),
     /** 그 알림의 최근 기록(최신순). 문구는 recordText(record) 로 받는다. */
     records: alertRecordsOf(alert),
+    /** 받은 알림 전체(최근 7일, 최대 20건)의 기록(최신순). 기록 화면(P-05)이 쓴다. */
+    history: guardianRecordsOf(alerts),
     /** 실시간 연결 상태(connecting, open, reconnecting, stopped). */
     connection: status,
     /** 연결 상태 안내 글. 보여 줄 것이 없으면 null 이다. */

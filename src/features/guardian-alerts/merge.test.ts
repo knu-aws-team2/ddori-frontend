@@ -5,6 +5,7 @@ import type {
   ReplyChangedEvent,
 } from '@/entities/alert/guardian-events'
 import {
+  applyAlertReceived,
   applyNoResponse,
   applyReplyChanged,
   mergeSnapshot,
@@ -148,6 +149,7 @@ describe('응답 없음 이벤트 합치기', () => {
     expect(childOf(result.alerts, 11)).toMatchObject({
       remindCount: 1,
       noResponseSince: '2026-11-25T03:20:00.1Z',
+      lastRemindedAt: '2026-11-25T03:20:00.1Z',
     })
     expect(result.change).toEqual({
       kind: 'no-response',
@@ -156,7 +158,7 @@ describe('응답 없음 이벤트 합치기', () => {
     })
   })
 
-  it('다음 회차는 횟수만 올리고 처음 시각은 둔다. 같은 회차는 무시한다', () => {
+  it('다음 회차는 횟수와 마지막 재알림 시각을 바꾸고 처음 시각은 둔다. 같은 회차는 무시한다', () => {
     const first = applyNoResponse(alerts(), noResponseEvent({}))
     if (first.kind !== 'changed') throw new Error(first.kind)
     expect(applyNoResponse(first.alerts, noResponseEvent({})).kind).toBe(
@@ -170,6 +172,7 @@ describe('응답 없음 이벤트 합치기', () => {
     expect(childOf(second.alerts, 11)).toMatchObject({
       remindCount: 2,
       noResponseSince: '2026-11-25T03:20:00.1Z',
+      lastRemindedAt: '2026-11-25T03:30:00Z',
     })
   })
 
@@ -189,8 +192,30 @@ describe('응답 없음 이벤트 합치기', () => {
   })
 })
 
+describe('새 알림 이벤트 합치기', () => {
+  const received = (alertId: number) => ({
+    alertId,
+    disasterType: '지진',
+    issuedAt: '2026-11-26T05:46:00Z',
+    childIds: [10],
+  })
+
+  it('캐시에 없는 알림이면 unknown 이라 조회를 다시 부른다', () => {
+    expect(applyAlertReceived(alerts(), received(12))).toEqual({
+      kind: 'unknown',
+    })
+    expect(applyAlertReceived([], received(12))).toEqual({ kind: 'unknown' })
+  })
+
+  it('조회가 이미 그 알림을 받아 왔으면 무시한다', () => {
+    expect(applyAlertReceived(alerts(), received(3))).toEqual({
+      kind: 'ignored',
+    })
+  })
+})
+
 describe('조회 결과 합치기', () => {
-  it('조회보다 늦게 받은 응답과 재알림 횟수는 지킨다', () => {
+  it('조회보다 늦게 받은 응답과 재알림 횟수, 마지막 재알림 시각은 지킨다', () => {
     const afterSafe = applyReplyChanged(alerts(), replyEvent({}))
     if (afterSafe.kind !== 'changed') throw new Error(afterSafe.kind)
     const afterNoResponse = applyNoResponse(
@@ -206,6 +231,33 @@ describe('조회 결과 합치기', () => {
     expect(childOf(merged, 11)).toMatchObject({
       remindCount: 1,
       noResponseSince: '2026-11-25T03:20:00.1Z',
+      lastRemindedAt: '2026-11-25T03:20:00.1Z',
+    })
+  })
+
+  it('마지막 재알림 시각은 조회와 캐시 중 늦은 쪽을 따른다', () => {
+    const cached = alerts()
+    cached[0]!.children![1] = {
+      ...cached[0]!.children![1]!,
+      remindCount: 1,
+      noResponseSince: '2026-11-25T03:20:00Z',
+      lastRemindedAt: '2026-11-25T03:20:00Z',
+    }
+    const fresh = alerts()
+    fresh[0]!.children![1] = {
+      ...fresh[0]!.children![1]!,
+      remindCount: 2,
+      noResponseSince: '2026-11-25T03:20:00Z',
+      // 소수 자릿수가 달라도 시각으로 비교한다.
+      lastRemindedAt: '2026-11-25T03:23:00.123456Z',
+    }
+    expect(childOf(mergeSnapshot(cached, fresh), 11)).toMatchObject({
+      remindCount: 2,
+      lastRemindedAt: '2026-11-25T03:23:00.123456Z',
+    })
+    expect(childOf(mergeSnapshot(fresh, cached), 11)).toMatchObject({
+      remindCount: 2,
+      lastRemindedAt: '2026-11-25T03:23:00.123456Z',
     })
   })
 

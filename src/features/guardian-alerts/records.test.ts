@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import type { GuardianAlert } from '@/entities/alert/api'
-import { alertRecordsOf } from '@/features/guardian-alerts/records'
+import {
+  alertRecordsOf,
+  guardianRecordsOf,
+} from '@/features/guardian-alerts/records'
 
 // backend 는 없는 값을 null 로 준다. 명세 타입에는 null 이 없어 바꿔 넣는다.
 const NULL = null as unknown as undefined
@@ -60,6 +63,19 @@ describe('최근 기록', () => {
       },
     ])
     expect(JSON.stringify(records)).not.toContain('latitude')
+  })
+
+  it('응답 없음 줄의 시각은 마지막 재알림 시각이고, 없으면 처음 응답 없음 시각이다', () => {
+    const value = alert()
+    value.children![1]!.lastRemindedAt = '2026-11-25T03:23:00.123456Z'
+    expect(
+      alertRecordsOf(value).find((record) => record.kind === 'no-response'),
+    ).toMatchObject({ at: '2026-11-25T03:23:00.123456Z', remindCount: 2 })
+
+    value.children![1]!.lastRemindedAt = NULL
+    expect(
+      alertRecordsOf(value).find((record) => record.kind === 'no-response'),
+    ).toMatchObject({ at: '2026-11-25T03:20:00.123456789Z' })
   })
 
   it('응답 없음 뒤에 응답했으면 둘 다 남긴다', () => {
@@ -132,5 +148,46 @@ describe('최근 기록', () => {
       }).map((record) => record.kind),
     ).toEqual(['reply'])
     expect(alertRecordsOf(null)).toEqual([])
+  })
+})
+
+describe('기록 화면의 전체 기록', () => {
+  it('여러 알림의 기록을 하나의 최신순 목록으로 합치고 알림 id 를 붙인다', () => {
+    const older: GuardianAlert = {
+      id: 2,
+      disasterType: '호우',
+      issuedAt: '2026-11-24T01:00:00Z',
+      children: [
+        {
+          childId: 10,
+          childName: '김아이',
+          reply: { status: 'SAFE', respondedAt: '2026-11-24T01:05:00Z' },
+        },
+      ],
+    }
+    const records = guardianRecordsOf([alert(), older])
+    expect(records.map((record) => [record.alertId, record.kind])).toEqual([
+      [3, 'no-response'],
+      [3, 'reply'],
+      [3, 'alert-received'],
+      [2, 'reply'],
+      [2, 'alert-received'],
+    ])
+  })
+
+  it('시각과 종류가 같으면 늦게 받은 알림을 위에 두고, id 가 없는 알림은 뺀다', () => {
+    const at = '2026-11-25T03:10:00Z'
+    expect(
+      guardianRecordsOf([
+        { id: 1, issuedAt: at },
+        { id: 4, issuedAt: at },
+        { issuedAt: '2026-11-25T04:00:00Z' },
+      ]).map((record) => record.alertId),
+    ).toEqual([4, 1])
+  })
+
+  it('알림이 없으면 빈 목록이다', () => {
+    expect(guardianRecordsOf([])).toEqual([])
+    expect(guardianRecordsOf(undefined)).toEqual([])
   })
 })
