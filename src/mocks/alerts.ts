@@ -5,6 +5,12 @@ import type { components } from '@/shared/api/schema'
 type ChildAlertResponse = components['schemas']['ChildAlertResponse']
 type ChildAlertDetailResponse =
   components['schemas']['ChildAlertDetailResponse']
+type MockDisasterMessageItemResponse =
+  components['schemas']['MockDisasterMessageItemResponse']
+type MockDisasterMessageRequest =
+  components['schemas']['MockDisasterMessageRequest']
+type MockDisasterMessageResponse =
+  components['schemas']['MockDisasterMessageResponse']
 type Term = components['schemas']['Term']
 type ActionCardResponse = components['schemas']['ActionCardResponse']
 type AlertReplyResponse = components['schemas']['AlertReplyResponse']
@@ -14,6 +20,8 @@ type ConversionStatus = 'PENDING' | 'DONE' | 'FAILED'
 
 export type MockAlert = {
   id: number
+  /** 일련번호. 모의 재난문자는 MOCK-으로 시작한다. */
+  serialNumber?: string
   /** 수신 지역. 여러 지역은 쉼표로 나눈다. `전체` 는 모든 지역이다. */
   regionName: string
   disasterType: string
@@ -97,6 +105,7 @@ function seedAlerts(now: number): MockAlert[] {
     {
       // 열면 변환 중(PENDING)이다가 단건 조회 두 번 뒤 DONE 이 된다.
       id: 5,
+      serialNumber: 'MOCK-seed-quake',
       regionName: '대구광역시 북구',
       disasterType: '지진',
       emergencyStep: '긴급재난',
@@ -116,6 +125,7 @@ function seedAlerts(now: number): MockAlert[] {
     },
     {
       id: 3,
+      serialNumber: 'MOCK-seed-rain',
       regionName: '대구광역시',
       disasterType: '호우',
       emergencyStep: '안전안내',
@@ -194,6 +204,8 @@ function seedAlerts(now: number): MockAlert[] {
 }
 
 let alerts: MockAlert[] = []
+let nextMockAlertId = 100
+let nextMockSerialSeq = 1
 
 type MockReply = {
   status: ReplyStatus
@@ -209,6 +221,8 @@ const replyKey = (childId: number, alertId: number) => `${childId}:${alertId}`
 export function resetMockAlerts(): void {
   alerts = seedAlerts(Date.now())
   replies = new Map()
+  nextMockAlertId = 100
+  nextMockSerialSeq = 1
 }
 
 /**
@@ -365,4 +379,83 @@ export function mockReplyOf(
 /** 테스트에서 알림을 더하거나 바꿀 때 쓴다. */
 export function putMockAlert(alert: MockAlert): void {
   alerts = [...alerts.filter((item) => item.id !== alert.id), alert]
+}
+
+function toMockItemResponse(alert: MockAlert): MockDisasterMessageItemResponse {
+  const done = alert.conversionStatus === 'DONE'
+  return {
+    alertId: alert.id,
+    serialNumber: alert.serialNumber ?? `MOCK-${alert.id}`,
+    regionName: alert.regionName,
+    emergencyStep: alert.emergencyStep,
+    disasterType: alert.disasterType,
+    originalMessage: alert.originalMessage,
+    issuedAt: new Date(alert.issuedAt).toISOString(),
+    conversionStatus: alert.conversionStatus,
+    easyMessage: done
+      ? alert.converted.easyMessage
+      : defaultMessage(alert.disasterType),
+    terms: done ? alert.converted.terms : [],
+  }
+}
+
+/** 관리자용 최근 모의 재난문자 목록(MOCK- 접두어, 최신순 최대 20건). */
+export function listRecentMockAlerts(): MockDisasterMessageItemResponse[] {
+  return alerts
+    .filter((alert) => alert.serialNumber?.startsWith('MOCK-'))
+    .sort((a, b) => b.issuedAt - a.issuedAt || b.id - a.id)
+    .slice(0, MAX_LIST_SIZE)
+    .map((alert) => {
+      const item = toMockItemResponse(alert)
+      if (
+        alert.conversionStatus === 'PENDING' &&
+        alert.pendingReadsLeft !== null
+      ) {
+        alert.pendingReadsLeft -= 1
+        if (alert.pendingReadsLeft <= 0) alert.conversionStatus = 'DONE'
+      }
+      return item
+    })
+}
+
+/** 관리자용 모의 재난문자 발송. 같은 serialNumber 가 이미 있으면 created: false 로 돌려준다. */
+export function createMockDisasterAlert(
+  request: MockDisasterMessageRequest,
+): MockDisasterMessageResponse {
+  let serialNumber = request.serialNumber
+  if (!serialNumber) {
+    do {
+      serialNumber = `MOCK-auto-${nextMockSerialSeq++}`
+    } while (alerts.some((item) => item.serialNumber === serialNumber))
+  }
+  const existing = alerts.find((item) => item.serialNumber === serialNumber)
+  if (existing) {
+    return {
+      alertId: existing.id,
+      serialNumber,
+      created: false,
+    }
+  }
+  const id = nextMockAlertId++
+  const createdAlert: MockAlert = {
+    id,
+    serialNumber,
+    regionName: request.regionName,
+    disasterType: request.disasterType,
+    emergencyStep: request.emergencyStep,
+    issuedAt: Date.now(),
+    originalMessage: request.message,
+    conversionStatus: 'PENDING',
+    converted: {
+      easyMessage: `${request.regionName}에 ${request.disasterType} 알림이 왔어요. 어른 말을 잘 듣고 안전한 곳에 있어요.`,
+      terms: [],
+    },
+    pendingReadsLeft: 1,
+  }
+  alerts = [createdAlert, ...alerts]
+  return {
+    alertId: id,
+    serialNumber,
+    created: true,
+  }
 }

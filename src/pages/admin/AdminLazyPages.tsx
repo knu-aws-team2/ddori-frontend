@@ -20,6 +20,11 @@ export const AdminNewLessonPage = lazy(() =>
     default: m.AdminNewLessonPage,
   })),
 )
+export const AdminMockAlertsPage = lazy(() =>
+  import('@/pages/admin/AdminMockAlertsPage').then((m) => ({
+    default: m.AdminMockAlertsPage,
+  })),
+)
 export const AdminNotFoundPage = lazy(() =>
   import('@/pages/admin/AdminNotFoundPage').then((m) => ({
     default: m.AdminNotFoundPage,

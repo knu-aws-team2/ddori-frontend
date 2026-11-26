@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { mockReplyOf, putMockAlert, type MockAlert } from '@/mocks/alerts'
 import { server } from '@/mocks/node'
 import { scenarios } from '@/mocks/scenarios'
-import { childToken, guardianToken } from '@/mocks/token'
+import { adminToken, childToken, guardianToken } from '@/mocks/token'
 
 // MSW 알림 핸들러가 backend README 의 "아이 지역과 재난 알림 조회", "아이 응답" 규칙을 흉내 내는지 본다.
 function call(
@@ -250,4 +250,23 @@ describe('MSW 행동 카드 묶음', () => {
     expect(detail.conversionStatus).toBe('FAILED')
     expect(detail.actionCards).toHaveLength(4)
   })
+})
+
+it('관리자가 지정한 일련번호와 자동 발급 번호가 겹쳐도 새 알림을 만든다', async () => {
+  const token = adminToken()
+  const path = '/api/mock/disaster-messages'
+  const body = {
+    regionName: '대구광역시 북구',
+    disasterType: '지진',
+    emergencyStep: '긴급재난',
+    message: '테스트 알림',
+  }
+  const manual = await call('POST', path, {
+    token,
+    body: { ...body, serialNumber: 'MOCK-auto-1' },
+  })
+  expect(manual.status).toBe(201)
+  const auto = await call('POST', path, { token, body })
+  expect(auto.status).toBe(201)
+  expect((await auto.json()).serialNumber).not.toBe('MOCK-auto-1')
 })

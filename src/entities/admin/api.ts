@@ -7,6 +7,13 @@ export type AdminLoginResponse = components['schemas']['LoginResponse']
 export type AdminMe = components['schemas']['AdminMeResponse']
 export type AdminSection = components['schemas']['AdminSectionResponse']
 export type AdminSectionLesson = components['schemas']['AdminSectionLesson']
+export type MockDisasterMessageRequest =
+  components['schemas']['MockDisasterMessageRequest']
+export type MockDisasterMessageResponse =
+  components['schemas']['MockDisasterMessageResponse']
+export type MockDisasterMessageItem =
+  components['schemas']['MockDisasterMessageItemResponse']
+export type MockEmergencyStep = MockDisasterMessageRequest['emergencyStep']
 export type AdminTopicSuggestion =
   components['schemas']['AdminTopicSuggestionResponse']
 
@@ -30,6 +37,7 @@ export const adminKeys = {
   all: ['admin'] as const,
   me: () => [...adminKeys.all, 'me'] as const,
   sections: () => [...adminKeys.all, 'training', 'sections'] as const,
+  mockAlerts: () => [...adminKeys.all, 'mock-alerts'] as const,
   topicSuggestionsAll: () =>
     [...adminKeys.all, 'training', 'topic-suggestions'] as const,
   topicSuggestions: (sectionId: number) =>
@@ -59,6 +67,20 @@ export function adminSectionsQuery() {
     queryFn: ({ signal }) =>
       callApi(() => apiClient.GET('/api/admin/training/sections', { signal })),
   })
+}
+
+export function adminMockAlertsQuery() {
+  return queryOptions({
+    queryKey: adminKeys.mockAlerts(),
+    queryFn: ({ signal }) =>
+      callApi(() => apiClient.GET('/api/mock/disaster-messages', { signal })),
+  })
+}
+
+export function sendMockDisasterMessage(
+  body: MockDisasterMessageRequest,
+): Promise<MockDisasterMessageResponse> {
+  return callApi(() => apiClient.POST('/api/mock/disaster-messages', { body }))
 }
 
 export function adminTopicSuggestionsQuery(sectionId: number) {

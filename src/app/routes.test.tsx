@@ -201,7 +201,12 @@ describe('화면 경로', () => {
   })
 
   describe('관리자 경로 (/admin)', () => {
-    it.each(['/admin', '/admin/sections/1/new-lesson', '/admin/unknown'])(
+    it.each([
+      '/admin',
+      '/admin/mock-alerts',
+      '/admin/sections/1/new-lesson',
+      '/admin/unknown',
+    ])(
       '관리자 토큰이 없으면 %s 는 관리자 로그인 화면으로 보낸다',
       async (path) => {
         const { router } = renderAt(path)
