@@ -13,8 +13,10 @@ function notify() {
 }
 
 export function getAccessToken(): string | null {
+  // 메모리 값이 있으면 쓰기에 실패한 최신 토큰이므로 저장소의 옛 값보다 먼저 쓴다.
+  if (fallbackToken !== null) return fallbackToken
   try {
-    return window.localStorage.getItem(STORAGE_KEY) ?? fallbackToken
+    return window.localStorage.getItem(STORAGE_KEY)
   } catch {
     return fallbackToken
   }
@@ -26,6 +28,12 @@ export function setAccessToken(token: string): void {
     fallbackToken = null
   } catch {
     fallbackToken = token
+    try {
+      // 저장소에 남은 옛 토큰이 되살아나지 않게 지운다.
+      window.localStorage.removeItem(STORAGE_KEY)
+    } catch {
+      // 지울 수 없어도 메모리 값을 먼저 쓰므로 넘어간다.
+    }
   }
   notify()
 }

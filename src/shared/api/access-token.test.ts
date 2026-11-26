@@ -33,6 +33,28 @@ describe('access token 저장소', () => {
     expect(getAccessToken()).toBeNull()
   })
 
+  it('새 토큰을 localStorage 에 쓰지 못하면 옛 토큰이 아니라 새 토큰을 돌려준다', () => {
+    setAccessToken('old-token')
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('QuotaExceededError')
+    })
+    setAccessToken('new-token')
+    expect(getAccessToken()).toBe('new-token')
+    expect(localStorage.getItem(ACCESS_TOKEN_STORAGE_KEY)).toBeNull()
+  })
+
+  it('옛 토큰을 지우지도 못하면 메모리의 새 토큰을 우선한다', () => {
+    setAccessToken('old-token')
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('QuotaExceededError')
+    })
+    vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => {
+      throw new Error('SecurityError')
+    })
+    setAccessToken('new-token')
+    expect(getAccessToken()).toBe('new-token')
+  })
+
   it('같은 탭의 변경과 다른 탭의 storage 이벤트를 알려 준다', () => {
     const listener = vi.fn()
     const unsubscribe = subscribeAccessToken(listener)
