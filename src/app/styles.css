@@ -12,6 +12,7 @@
   --color-primary-strong: #66b957; /* TabBar/아이 선택된 탭 */
   --color-primary-soft: #e4f8df; /* Bubble/아이, Step 완료 */
   --color-primary-subtle: #eefce9; /* Card/대피소 */
+  --color-primary-ink: #2f9e44; /* K-01 "내 배지" 개수 글자 */
 
   /* ── 색: 보호자(분홍) ── */
   --color-guardian: #fc93bb; /* Header/보호자, TabBar/보호자, Segmented 보호자, Checkbox 선택 */

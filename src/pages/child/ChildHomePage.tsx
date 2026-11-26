@@ -5,8 +5,11 @@ import {
   useCurrentChildAlert,
   type CurrentAlertProblem,
 } from '@/features/child-alerts/use-current-child-alert'
+import { ChildBadges } from '@/pages/child/ChildBadges'
+import { childHomeMessages } from '@/pages/child/home-messages'
 import { Button } from '@/shared/ui/Button'
 import { Header } from '@/shared/ui/Header'
+import { HeroCard } from '@/shared/ui/HeroCard'
 import { Icon } from '@/shared/ui/Icon'
 
 // 이름, 레벨을 불러오기 전에도 헤더 높이가 흔들리지 않게 빈칸을 둔다.
@@ -50,7 +53,7 @@ function LoadError({
 
 /**
  * K-01~K-04 아이 메인(/child). 알림 상태에 따라 한 화면에서 바뀐다.
- * 알림 화면(K-02~K-04)은 AlertView 가 그린다. 평상시(K-01)는 별도 이슈에서 채운다.
+ * 알림 화면(K-02~K-04)은 AlertView 가 그린다. 평상시(K-01)는 또또 히어로와 내 배지 칸이다.
  */
 export function ChildHomePage() {
   const current = useCurrentChildAlert()
@@ -82,8 +85,13 @@ export function ChildHomePage() {
       {current.mode === 'idle' && (
         <>
           <StaleNotice problem={current.problem} />
-          {/* TODO: K-01 평상시 화면 이슈에서 채운다 */}
-          <p className="text-ink-muted">준비 중</p>
+          <HeroCard
+            character="toto"
+            tone="green"
+            title={childHomeMessages.heroTitle}
+            description={childHomeMessages.heroDescription}
+          />
+          <ChildBadges />
         </>
       )}
 
