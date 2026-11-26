@@ -3,8 +3,11 @@ import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { createMemoryRouter, RouterProvider } from 'react-router'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { routes } from '@/app/routes'
+import { REPLIED_ALERT_HOLD_MS } from '@/entities/alert/latest'
+import { saveReplyFor } from '@/mocks/alerts'
+import { alertNotFound } from '@/mocks/handlers'
 import { server } from '@/mocks/node'
 import { childToken } from '@/mocks/token'
 import { resetTrainingMock } from '@/mocks/training'
@@ -12,12 +15,20 @@ import { clearAccessToken, setAccessToken } from '@/shared/api/access-token'
 import { createQueryClient } from '@/shared/lib/query-client'
 import { renderWithProviders } from '@/shared/test/render-with-providers'
 
+const CHILD = { id: 10, regionName: '대구광역시 북구' }
+const ALERTS = '/api/children/me/alerts'
+const ALERT_DETAIL = '/api/children/me/alerts/:alertId'
+
 afterEach(() => {
   onlineManager.setOnline(true)
   resetTrainingMock()
 })
 // /child 아래는 아이만 들어올 수 있어서(RequireRole) 테스트마다 아이 토큰을 넣는다.
-beforeEach(() => setAccessToken(childToken()))
+// 기본 목데이터에는 미응답 지진 알림(5번)이 들어 있어, 평상시 학습 테스트는 알림을 비우고 시작한다.
+beforeEach(() => {
+  setAccessToken(childToken())
+  server.use(http.get(ALERTS, () => HttpResponse.json([])))
+})
 afterEach(() => clearAccessToken())
 
 const SECTIONS = '/api/children/me/training/sections'
@@ -460,10 +471,126 @@ describe('오프라인 처리', () => {
 
 describe('재난 중 잠금', () => {
   it.each([
+    '/child/learn',
+    '/child/learn/sections/EARTHQUAKE',
+    '/child/learn/lessons/2',
+  ])(
+    '%s 는 응답하지 않은 재난 알림이 있으면 잠금 카드로 홈에 보낸다',
+    async (path) => {
+      // 기본 MSW 알림 핸들러(미응답 5번 지진 알림)를 그대로 쓴다.
+      server.resetHandlers()
+      renderWithProviders(routes, { initialEntries: [path] })
+
+      expect(
+        await screen.findByText('재난이 끝나면 훈련을 다시 할 수 있어요.'),
+      ).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: '홈으로 가기' })).toHaveAttribute(
+        'href',
+        '/child',
+      )
+      expect(
+        screen.queryByRole('list', { name: '재난별 훈련' }),
+      ).not.toBeInTheDocument()
+      expect(
+        screen.queryByRole('list', { name: '레슨 목록' }),
+      ).not.toBeInTheDocument()
+    },
+  )
+
+  it.each([
+    ['/child/learn', '재난별 훈련'],
+    ['/child/learn/lessons/2', '번째 레슨'],
+  ])(
+    '%s 는 알림을 불러오는 동안 훈련을 먼저 보여 주지 않는다',
+    async (path, trainingText) => {
+      server.resetHandlers()
+      let release = () => {}
+      const gate = new Promise<void>((resolve) => {
+        release = resolve
+      })
+      server.use(
+        http.get(ALERTS, async () => {
+          await gate
+          return undefined
+        }),
+      )
+      renderWithProviders(routes, { initialEntries: [path] })
+
+      expect(
+        await screen.findByText('훈련을 열 수 있는지 보고 있어요'),
+      ).toBeInTheDocument()
+      // 학습 섹션과 레슨 응답이 먼저 와도 훈련은 그리지 않는다.
+      await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
+      expect(
+        screen.queryByText(new RegExp(trainingText)),
+      ).not.toBeInTheDocument()
+      expect(
+        screen.queryByRole('list', { name: trainingText }),
+      ).not.toBeInTheDocument()
+
+      release()
+      expect(
+        await screen.findByText('재난이 끝나면 훈련을 다시 할 수 있어요.'),
+      ).toBeInTheDocument()
+    },
+  )
+
+  it('도와줘요(HELP)로 응답한 뒤 30분 안에는 잠금을 유지하고, 30분이 지나면 푼다', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    server.resetHandlers()
+    saveReplyFor(CHILD, 5, 'HELP', null)
+
+    renderWithProviders(routes, { initialEntries: ['/child/learn'] })
+    expect(
+      await screen.findByText('재난이 끝나면 훈련을 다시 할 수 있어요.'),
+    ).toBeInTheDocument()
+
+    await act(() => vi.advanceTimersByTimeAsync(REPLIED_ALERT_HOLD_MS))
+    expect(
+      await screen.findByRole('list', { name: '재난별 훈련' }),
+    ).toBeInTheDocument()
+  })
+
+  it('괜찮아요(SAFE)로 응답하면 즉시 잠금이 풀려 훈련을 할 수 있다', async () => {
+    server.resetHandlers()
+    saveReplyFor(CHILD, 5, 'SAFE', null)
+
+    renderWithProviders(routes, { initialEntries: ['/child/learn'] })
+    expect(
+      await screen.findByRole('list', { name: '재난별 훈련' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByText('재난이 끝나면 훈련을 다시 할 수 있어요.'),
+    ).not.toBeInTheDocument()
+  })
+
+  it('알림 상세가 ALERT_NOT_FOUND 면 잠그지 않는다', async () => {
+    server.resetHandlers()
+    server.use(http.get(ALERT_DETAIL, () => alertNotFound()))
+
+    renderWithProviders(routes, { initialEntries: ['/child/learn'] })
+    expect(
+      await screen.findByRole('list', { name: '재난별 훈련' }),
+    ).toBeInTheDocument()
+  })
+
+  it('재난 알림 중에도 또또에게 묻기는 열 수 있다', async () => {
+    server.resetHandlers()
+    renderWithProviders(routes, { initialEntries: ['/child/learn/ask'] })
+
+    expect(
+      await screen.findByRole('heading', { name: '또또에게 묻기' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByText('재난이 끝나면 훈련을 다시 할 수 있어요.'),
+    ).not.toBeInTheDocument()
+  })
+
+  it.each([
     '/child/learn?locked=1',
     '/child/learn/sections/EARTHQUAKE?locked=1',
     '/child/learn/lessons/2?locked=1',
-  ])('%s 는 훈련 대신 잠금 카드로 홈에 보낸다', (path) => {
+  ])('%s 는 알림이 없어도 개발용 파라미터로 강제 잠금한다', (path) => {
     renderWithProviders(routes, { initialEntries: [path] })
     expect(
       screen.getByText('재난이 끝나면 훈련을 다시 할 수 있어요.'),
@@ -472,12 +599,15 @@ describe('재난 중 잠금', () => {
       'href',
       '/child',
     )
-    expect(
-      screen.queryByRole('list', { name: '재난별 훈련' }),
-    ).not.toBeInTheDocument()
-    expect(
-      screen.queryByRole('list', { name: '레슨 목록' }),
-    ).not.toBeInTheDocument()
     expect(screen.queryByText('문제를 가져오고 있어요')).not.toBeInTheDocument()
+  })
+
+  it('미응답 재난 알림이 있어도 개발용 ?locked=0 으로 잠금을 풀 수 있다', async () => {
+    server.resetHandlers()
+    renderWithProviders(routes, { initialEntries: ['/child/learn?locked=0'] })
+
+    expect(
+      await screen.findByRole('list', { name: '재난별 훈련' }),
+    ).toBeInTheDocument()
   })
 })
