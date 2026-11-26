@@ -32,6 +32,18 @@ export const alertMessages = {
     '도와줘요 응답은 저장했어요. 내 위치는 못 보냈어요. 어디 있는지 어른에게 말해요.',
   locationRetry: '위치 다시 보내기',
 
+  // K-02~K-04 화면(#21). 보호자와의 관계(엄마, 아빠)는 API 에 없어서 "보호자"로 쓴다.
+  originalHeading: '원래 문자',
+  alertFallbackTitle: '알림이 왔어요!',
+  followHeading: '따라 해요',
+  followAllDone: '다 따라 했어요. 잘했어요!',
+  helpSent: '보호자에게 알렸어요!\n조금만 기다려요!',
+  helpLocating: '보호자에게 알렸어요!\n내 위치를 보내고 있어요.',
+  nowSafe: '이제 괜찮아요',
+  safeTitle: '잘했어요!\n보호자에게 전달됐어요',
+  sheltersHeading: '가까운 대피소',
+  sheltersSoon: '가까운 대피소를 곧 보여 줄게요.',
+
   termsHeading: '어려운 말 풀이',
   original: '재난문자 원문 보기',
   notOfficial:
