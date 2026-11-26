@@ -15,9 +15,9 @@ export const AdminSectionsPage = lazy(() =>
     default: m.AdminSectionsPage,
   })),
 )
-export const AdminNewLessonPlaceholderPage = lazy(() =>
-  import('@/pages/admin/AdminNewLessonPlaceholderPage').then((m) => ({
-    default: m.AdminNewLessonPlaceholderPage,
+export const AdminNewLessonPage = lazy(() =>
+  import('@/pages/admin/AdminNewLessonPage').then((m) => ({
+    default: m.AdminNewLessonPage,
   })),
 )
 export const AdminNotFoundPage = lazy(() =>
