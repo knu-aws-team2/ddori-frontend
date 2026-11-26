@@ -2,20 +2,24 @@ import { http, HttpResponse, type RequestHandler } from 'msw'
 import { listAlertsFor, readAlertFor, saveReplyFor } from '@/mocks/alerts'
 import { askHandlers } from '@/mocks/ask'
 import {
+  authenticate,
+  authenticateChild,
+  authenticateGuardian,
+  type FieldError,
+  problem,
+  unauthorized,
+} from '@/mocks/auth'
+import {
   addChild,
   addGuardian,
   consumeLinkCode,
-  findChildById,
   findChildOf,
-  findGuardianById,
   findGuardianByLoginId,
   issueLinkCode,
-  type MockChild,
-  type MockGuardian,
 } from '@/mocks/db'
 import { isMockRegion, mockRegions } from '@/mocks/regions'
-import { childToken, guardianToken, readMockToken } from '@/mocks/token'
-import { createTrainingHandlers } from '@/mocks/training'
+import { childToken, guardianToken } from '@/mocks/token'
+import { trainingHandlers } from '@/mocks/training'
 import type { components } from '@/shared/api/schema'
 
 // backend README 의 "인증", "아이 로그인", "아이 지역과 재난 알림 조회", "아이 응답" 절과 같은 규칙으로 답한다.
@@ -26,33 +30,6 @@ type ChildLoginRequest = components['schemas']['ChildLoginRequest']
 type ChildCreateRequest = components['schemas']['ChildCreateRequest']
 type AlertReplyRequest = components['schemas']['AlertReplyRequest']
 type ReplyLocation = components['schemas']['ReplyLocation']
-type FieldError = { field: string; message: string }
-
-const TITLES: Record<number, string> = {
-  400: 'Bad Request',
-  401: 'Unauthorized',
-  403: 'Forbidden',
-  404: 'Not Found',
-  409: 'Conflict',
-  500: 'Internal Server Error',
-}
-
-/** backend 와 같은 ProblemDetail + code 응답. */
-export function problem(
-  status: number,
-  code: string,
-  detail: string,
-  extra: { errors?: FieldError[] } = {},
-) {
-  return HttpResponse.json(
-    { status, title: TITLES[status] ?? 'Error', detail, code, ...extra },
-    { status, headers: { 'Content-Type': 'application/problem+json' } },
-  )
-}
-
-const unauthorized = () => problem(401, 'UNAUTHORIZED', '로그인이 필요해요.')
-
-const forbidden = () => problem(403, 'FORBIDDEN', '접근 권한이 없어요.')
 
 function invalidInput(errors: FieldError[]) {
   return problem(400, 'INVALID_INPUT', '입력값을 확인해 주세요.', { errors })
@@ -175,42 +152,6 @@ const authHandlers: RequestHandler[] = [
     })
   }),
 ]
-
-/**
- * backend 처럼 토큰을 확인한다. 토큰이 없거나 만료됐으면 401, 역할이 다르면 403 이다.
- * 통과하면 토큰의 sub, role 을 돌려준다.
- */
-function authenticate(
-  request: Request,
-  roles: readonly string[],
-): { token: { sub: string; role: string } } | { error: Response } {
-  const token = readMockToken(request.headers.get('Authorization'))
-  if (!token) return { error: unauthorized() }
-  if (!roles.includes(token.role)) return { error: forbidden() }
-  return { token }
-}
-
-/** /api/guardians/** 용. 보호자 토큰이고 그 보호자가 있어야 통과한다. */
-function authenticateGuardian(
-  request: Request,
-): { guardian: MockGuardian } | { error: Response } {
-  const result = authenticate(request, ['GUARDIAN'])
-  if ('error' in result) return result
-  const guardian = findGuardianById(Number(result.token.sub))
-  if (!guardian) return { error: unauthorized() }
-  return { guardian }
-}
-
-/** /api/children/** 용. 아이 토큰이고 그 아이가 있어야 통과한다. */
-export function authenticateChild(
-  request: Request,
-): { child: MockChild } | { error: Response } {
-  const result = authenticate(request, ['CHILD'])
-  if ('error' in result) return result
-  const child = findChildById(Number(result.token.sub))
-  if (!child) return { error: unauthorized() }
-  return { child }
-}
 
 // backend 의 ChildCreateRequest 검증(이름 공백 아님, 20자 이하, 지역은 GET /api/regions 목록 안)과 같다.
 function validateChildCreate(body: Partial<ChildCreateRequest>): FieldError[] {
@@ -394,7 +335,7 @@ export const handlers: RequestHandler[] = [
   ...authHandlers,
   ...guardianHandlers,
   ...childHandlers,
-  ...createTrainingHandlers(authenticateChild),
+  ...trainingHandlers,
   ...askHandlers,
   ...commonHandlers,
 ]

@@ -1,6 +1,7 @@
 import { Link } from 'react-router'
 import { useChildMe } from '@/entities/child/api'
-import { useChildBadges, useTrainingSections } from '@/features/training/api'
+import { useChildBadges } from '@/entities/badge/api'
+import { useTrainingSections } from '@/features/training/api'
 import {
   badgeOfSection,
   sectionProgress,
@@ -14,7 +15,8 @@ import { Bubble } from '@/shared/ui/Bubble'
 import { Header } from '@/shared/ui/Header'
 import { Icon } from '@/shared/ui/Icon'
 
-const FALLBACK_CHILD = { name: '안전 대원', badge: 'LV.1 새싹 대원' }
+// 내 정보를 받기 전에는 다른 이름이 잠깐 보이지 않게 빈칸을 둔다. 빈 문자열이면 줄 높이가 사라져 nbsp 를 쓴다.
+const BLANK = '\u00A0'
 
 function AskLink() {
   return (
@@ -105,11 +107,11 @@ function SectionBoard() {
 export function ChildLearnPage() {
   const locked = useLearningLock()
   const { data: me } = useChildMe()
-  const name = me?.name ?? FALLBACK_CHILD.name
+  const name = me?.name ?? BLANK
   const badge =
     me?.level !== undefined && me?.levelTitle
       ? `LV.${me.level} ${me.levelTitle}`
-      : FALLBACK_CHILD.badge
+      : BLANK
 
   return (
     <main className="pt-7.5 pb-4">

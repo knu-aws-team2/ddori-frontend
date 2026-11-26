@@ -62,13 +62,20 @@ function TopBar({
   )
 }
 
-function LessonPlay({ lesson }: { lesson: LessonDetail }) {
+// lessonId 는 주소의 레슨 번호다. 응답의 lesson.id 는 명세 타입상 비어 있을 수 있어서 완료 요청에 쓰지 않는다.
+function LessonPlay({
+  lessonId,
+  lesson,
+}: {
+  lessonId: number
+  lesson: LessonDetail
+}) {
   const [session, dispatch] = useReducer(
     sessionReducer,
     lesson.questions ?? [],
     startSession,
   )
-  const complete = useCompleteLesson(lesson.id ?? 0)
+  const complete = useCompleteLesson(lessonId)
   const sent = useRef(false)
   const backTo = lesson.sectionCode
     ? `/child/learn/sections/${lesson.sectionCode}`
@@ -207,7 +214,7 @@ function LessonContent({ id }: { id: number }) {
     )
   }
 
-  return <LessonPlay key={data.id ?? id} lesson={data} />
+  return <LessonPlay key={id} lessonId={id} lesson={data} />
 }
 
 /** 레슨 풀이(/child/learn/lessons/:lessonId). 탭바 없이 문제에만 집중한다. */

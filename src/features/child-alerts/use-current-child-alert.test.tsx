@@ -25,7 +25,8 @@ import {
   type MockAlert,
 } from '@/mocks/alerts'
 import { addChild, resetMockDb } from '@/mocks/db'
-import { alertNotFound, problem } from '@/mocks/handlers'
+import { problem } from '@/mocks/auth'
+import { alertNotFound } from '@/mocks/handlers'
 import { server } from '@/mocks/node'
 import { scenarios } from '@/mocks/scenarios'
 import { childToken } from '@/mocks/token'

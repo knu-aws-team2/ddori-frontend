@@ -7,8 +7,8 @@ import type {
   Question,
   TrainingSection,
 } from '@/entities/training/api'
-
-type KnownSectionCode = 'EARTHQUAKE' | 'WATER' | 'FIRE' | 'HEAT'
+import type { KnownSectionCode } from '@/features/training/section-meta'
+import { authenticateChild, problem } from '@/mocks/auth'
 
 // 학습 목데이터. 문제는 backend 시드(V11__seed_training_data.sql)를 그대로 옮겼다.
 // 지진 3단계("흔들림이 멈추면")는 backend 시드에 없다. 레슨 목록, 다음 레슨, 섹션 배지를 보기 위한 목데이터이고,
@@ -413,83 +413,71 @@ function badgeResponse(): ChildBadge[] {
   ]
 }
 
-const problem = (status: number, code: string, detail: string) =>
-  HttpResponse.json(
-    { status, title: code, detail, code },
-    { status, headers: { 'Content-Type': 'application/problem+json' } },
-  )
-
-type AuthenticateChild = (request: Request) => { error: Response } | object
-
 const BASE = '/api/children/me/training'
 
 /** 학습·배지 MSW 핸들러. backend 처럼 아이 토큰이 없으면 401, 보호자 토큰이면 403 을 돌려준다. */
-export function createTrainingHandlers(
-  authenticateChild: AuthenticateChild,
-): RequestHandler[] {
-  return [
-    http.get(`${BASE}/sections`, ({ request }) => {
-      const auth = authenticateChild(request)
-      if ('error' in auth) return auth.error
-      return HttpResponse.json(sectionResponse())
-    }),
+export const trainingHandlers: RequestHandler[] = [
+  http.get(`${BASE}/sections`, ({ request }) => {
+    const auth = authenticateChild(request)
+    if ('error' in auth) return auth.error
+    return HttpResponse.json(sectionResponse())
+  }),
 
-    http.get('/api/children/me/badges', ({ request }) => {
-      const auth = authenticateChild(request)
-      if ('error' in auth) return auth.error
-      return HttpResponse.json(badgeResponse())
-    }),
+  http.get('/api/children/me/badges', ({ request }) => {
+    const auth = authenticateChild(request)
+    if ('error' in auth) return auth.error
+    return HttpResponse.json(badgeResponse())
+  }),
 
-    http.get(`${BASE}/lessons/:lessonId`, ({ request, params }) => {
+  http.get(`${BASE}/lessons/:lessonId`, ({ request, params }) => {
+    const auth = authenticateChild(request)
+    if ('error' in auth) return auth.error
+    const lesson = lessons.find((l) => l.id === Number(params.lessonId))
+    if (!lesson) return problem(404, 'LESSON_NOT_FOUND', '없는 레슨이에요.')
+    if (statusOf(lesson) === 'LOCKED')
+      return problem(403, 'LESSON_LOCKED', '아직 잠긴 레슨이에요.')
+    return HttpResponse.json(lessonResponse(lesson))
+  }),
+
+  http.post(
+    `${BASE}/lessons/:lessonId/completion`,
+    async ({ request, params }) => {
       const auth = authenticateChild(request)
       if ('error' in auth) return auth.error
       const lesson = lessons.find((l) => l.id === Number(params.lessonId))
       if (!lesson) return problem(404, 'LESSON_NOT_FOUND', '없는 레슨이에요.')
       if (statusOf(lesson) === 'LOCKED')
         return problem(403, 'LESSON_LOCKED', '아직 잠긴 레슨이에요.')
-      return HttpResponse.json(lessonResponse(lesson))
-    }),
 
-    http.post(
-      `${BASE}/lessons/:lessonId/completion`,
-      async ({ request, params }) => {
-        const auth = authenticateChild(request)
-        if ('error' in auth) return auth.error
-        const lesson = lessons.find((l) => l.id === Number(params.lessonId))
-        if (!lesson) return problem(404, 'LESSON_NOT_FOUND', '없는 레슨이에요.')
-        if (statusOf(lesson) === 'LOCKED')
-          return problem(403, 'LESSON_LOCKED', '아직 잠긴 레슨이에요.')
+      const body = (await request.json()) as { wrongQuestionIds?: number[] }
+      const wrong = new Set(body.wrongQuestionIds ?? []).size
+      const alreadyCompleted = state.completed.has(lesson.id)
+      const before = [...state.completed.values()].reduce((a, b) => a + b, 0)
+      const pointsEarned = alreadyCompleted
+        ? 0
+        : wrong === 0
+          ? 15
+          : wrong === 1
+            ? 10
+            : 8
+      if (!alreadyCompleted) state.completed.set(lesson.id, pointsEarned)
+      const totalPoints = before + pointsEarned
 
-        const body = (await request.json()) as { wrongQuestionIds?: number[] }
-        const wrong = new Set(body.wrongQuestionIds ?? []).size
-        const alreadyCompleted = state.completed.has(lesson.id)
-        const before = [...state.completed.values()].reduce((a, b) => a + b, 0)
-        const pointsEarned = alreadyCompleted
-          ? 0
-          : wrong === 0
-            ? 15
-            : wrong === 1
-              ? 10
-              : 8
-        if (!alreadyCompleted) state.completed.set(lesson.id, pointsEarned)
-        const totalPoints = before + pointsEarned
-
-        const next = lessons.find(
-          (l) =>
-            l.sectionCode === lesson.sectionCode && statusOf(l) === 'AVAILABLE',
-        )
-        const completion: LessonCompletion = {
-          lessonId: lesson.id,
-          alreadyCompleted,
-          pointsEarned,
-          totalPoints,
-          ...levelOf(totalPoints),
-          leveledUp: levelOf(totalPoints).level > levelOf(before).level,
-          nextLessonId: next?.id ?? null,
-          newBadge: newBadgeFor(lesson, alreadyCompleted),
-        }
-        return HttpResponse.json(completion)
-      },
-    ),
-  ]
-}
+      const next = lessons.find(
+        (l) =>
+          l.sectionCode === lesson.sectionCode && statusOf(l) === 'AVAILABLE',
+      )
+      const completion: LessonCompletion = {
+        lessonId: lesson.id,
+        alreadyCompleted,
+        pointsEarned,
+        totalPoints,
+        ...levelOf(totalPoints),
+        leveledUp: levelOf(totalPoints).level > levelOf(before).level,
+        nextLessonId: next?.id ?? null,
+        newBadge: newBadgeFor(lesson, alreadyCompleted),
+      }
+      return HttpResponse.json(completion)
+    },
+  ),
+]

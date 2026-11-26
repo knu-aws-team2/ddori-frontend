@@ -1,6 +1,7 @@
 import { Link, useParams } from 'react-router'
 import type { LessonSummary, TrainingSection } from '@/entities/training/api'
-import { useChildBadges, useTrainingSections } from '@/features/training/api'
+import { useChildBadges } from '@/entities/badge/api'
+import { useTrainingSections } from '@/features/training/api'
 import { getSectionMeta } from '@/features/training/section-meta'
 import {
   badgeOfSection,

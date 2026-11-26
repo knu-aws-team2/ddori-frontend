@@ -54,5 +54,3 @@ export function getSectionMeta(
 
 /** 섹션 배지를 받는 레슨 수(backend 기준) */
 export const SECTION_BADGE_LESSONS = 3
-
-export { badgeImageByCode }

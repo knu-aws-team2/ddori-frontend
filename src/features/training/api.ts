@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { badgeKeys, useChildBadges } from '@/entities/badge/api'
+import { badgeKeys } from '@/entities/badge/api'
 import { childKeys } from '@/entities/child/api'
 import {
   completeLesson,
@@ -7,8 +7,6 @@ import {
   trainingKeys,
   trainingSectionsQuery,
 } from '@/entities/training/api'
-
-export { badgeKeys, trainingKeys, useChildBadges }
 
 export function useTrainingSections() {
   return useQuery(trainingSectionsQuery())

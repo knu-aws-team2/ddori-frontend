@@ -1,11 +1,7 @@
 import { delay, http, HttpResponse, type RequestHandler } from 'msw'
 import { ensureLatestAlert, type MockAlert } from '@/mocks/alerts'
-import {
-  alertNotFound,
-  authenticateChild,
-  emptyListHandlers,
-  handlers,
-} from '@/mocks/handlers'
+import { authenticateChild } from '@/mocks/auth'
+import { alertNotFound, emptyListHandlers, handlers } from '@/mocks/handlers'
 
 // 개발 서버에서 ?scenario=<이름> 으로 고르는 MSW 응답 묶음. 테스트에서는 server.use(...scenarios.<이름>) 로 고른다.
 // 이름별 동작은 README 의 "MSW 시나리오" 표에 적는다.
