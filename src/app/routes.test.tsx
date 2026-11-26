@@ -35,6 +35,7 @@ describe('화면 경로', () => {
     it.each([
       '/guardian',
       '/guardian/history',
+      '/guardian/shelter',
       '/guardian/settings',
       '/guardian/unknown',
       '/signup/done',
@@ -70,6 +71,7 @@ describe('화면 경로', () => {
     it.each([
       ['/guardian', '보호자 화면'],
       ['/guardian/history', '기록'],
+      ['/guardian/shelter', '대피처'],
       ['/guardian/settings', '설정'],
       ['/signup/done', '가입 완료'],
     ])('%s 에서 %s 제목을 보여 준다', (path, title) => {
