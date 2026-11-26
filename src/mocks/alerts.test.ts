@@ -58,7 +58,7 @@ describe('MSW 아이 알림 핸들러', () => {
     )
     expect(first).toMatchObject({ conversionStatus: 'PENDING', terms: [] })
     expect(first.myReply).toBeNull()
-    expect(first.actionCards).toHaveLength(6)
+    expect(first.actionCards).toHaveLength(4)
     await call('GET', '/api/children/me/alerts/5')
     const done = await json<Detail>(
       await call('GET', '/api/children/me/alerts/5'),
@@ -218,13 +218,13 @@ describe('MSW 행동 카드 묶음', () => {
   }
 
   it.each([
-    ['지진', 6, '흔들리면 책상 밑으로 들어가 책상 다리를 꼭 잡아요.'],
-    ['호우', 9, '건물 안에 있어요.'],
-    ['홍수', 9, '건물 안에 있어요.'],
-    ['태풍', 9, '건물 안에 있어요.'],
-    ['산사태', 9, '건물 안에 있어요.'],
-    ['화재', 8, '연기가 안 들어오면 창문을 닫고 기다려요.'],
-    ['폭염', 8, '되도록 밖에서 놀지 않아요.'],
+    ['지진', 4, '책상 밑으로 들어가 다리를 잡아요'],
+    ['호우', 4, '밖으로 나가지 말고 안에 있어요'],
+    ['홍수', 4, '밖으로 나가지 말고 안에 있어요'],
+    ['태풍', 4, '밖으로 나가지 말고 안에 있어요'],
+    ['산사태', 4, '밖으로 나가지 말고 안에 있어요'],
+    ['화재', 4, '불이 나면 "불이야!" 외쳐요'],
+    ['폭염', 4, '되도록 밖에서 놀지 않아요'],
   ])('%s 는 카드 %i장이고 첫 문장이 backend 와 같다', async (type, count, first) => {
     const cards = await cardsOf(40, type)
     expect(cards).toHaveLength(count)
@@ -238,7 +238,7 @@ describe('MSW 행동 카드 묶음', () => {
     await expect(cardsOf(41, '미세먼지')).resolves.toEqual([])
   })
 
-  it('변환에 실패한(FAILED) 호우 알림 상세에도 카드 9장이 있다', async () => {
+  it('변환에 실패한(FAILED) 호우 알림 상세에도 카드 4장이 있다', async () => {
     server.use(...scenarios['alert-failed'])
     const list = await json<{ id: number }[]>(
       await call('GET', '/api/children/me/alerts'),
@@ -248,6 +248,6 @@ describe('MSW 행동 카드 묶음', () => {
       await call('GET', `/api/children/me/alerts/${latest?.id}`),
     )
     expect(detail.conversionStatus).toBe('FAILED')
-    expect(detail.actionCards).toHaveLength(9)
+    expect(detail.actionCards).toHaveLength(4)
   })
 })
