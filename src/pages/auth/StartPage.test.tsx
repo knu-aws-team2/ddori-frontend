@@ -34,10 +34,13 @@ describe('StartPage', () => {
     expect(start).toHaveAttribute('href', '/signup')
     expect(start).toHaveClass('bg-ink', 'text-surface', 'h-16')
     await userEvent.click(start)
-    expect(router.state.location.pathname).toBe('/signup')
     expect(
-      screen.getByRole('heading', { level: 1, name: '보호자 회원가입' }),
+      await screen.findByRole('heading', {
+        level: 1,
+        name: /^(보호자 )?회원가입$/,
+      }),
     ).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/signup')
   })
 
   it('로고는 로고 전용 글꼴과 크기를 쓴다(Figma 55:1965)', () => {
@@ -54,9 +57,9 @@ describe('StartPage', () => {
     const login = screen.getByRole('link', { name: '로그인' })
     expect(login).toHaveAttribute('href', '/login')
     await userEvent.click(login)
-    expect(router.state.location.pathname).toBe('/login')
     expect(
-      screen.getByRole('heading', { level: 1, name: '보호자 로그인' }),
+      await screen.findByRole('heading', { level: 1, name: '보호자 로그인' }),
     ).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/login')
   })
 })

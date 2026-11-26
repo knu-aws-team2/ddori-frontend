@@ -17,7 +17,7 @@ function token(payload: unknown): string {
 }
 
 describe('decodeAccessToken', () => {
-  it.each(['GUARDIAN', 'CHILD'] as const)(
+  it.each(['GUARDIAN', 'CHILD', 'ADMIN'] as const)(
     '%s 역할과 만료 시각을 읽는다',
     (role) => {
       expect(
@@ -46,7 +46,7 @@ describe('decodeAccessToken', () => {
     ['JSON 이 아닌 payload', `a.${base64Url('not json')}.c`],
     ['객체가 아닌 payload', `a.${base64Url('"GUARDIAN"')}.c`],
     ['UTF-8 이 아닌 payload', `a.${btoa('\xff\xfe').replace(/=+$/, '')}.c`],
-    ['모르는 역할', token({ role: 'ADMIN', exp: LATER })],
+    ['모르는 역할', token({ role: 'UNKNOWN', exp: LATER })],
     ['역할 없음', token({ exp: LATER })],
     ['exp 없음', token({ role: 'GUARDIAN' })],
     ['exp 가 숫자가 아님', token({ role: 'GUARDIAN', exp: String(LATER) })],

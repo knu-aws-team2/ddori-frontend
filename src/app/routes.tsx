@@ -4,6 +4,15 @@ import { GuestOnly, RequireRole } from '@/app/guards'
 import { NotFoundPage } from '@/app/NotFoundPage'
 import { RootLayout } from '@/app/RootLayout'
 import { RouteErrorPage } from '@/app/RouteErrorPage'
+import { AdminLoginGuest, RequireAdmin } from '@/pages/admin/AdminGuards'
+import {
+  AdminChunkBoundary,
+  AdminLayout,
+  AdminLoginPage,
+  AdminNewLessonPlaceholderPage,
+  AdminNotFoundPage,
+  AdminSectionsPage,
+} from '@/pages/admin/AdminLazyPages'
 import { LoginPage } from '@/pages/auth/LoginPage'
 import { SignupDonePage } from '@/pages/auth/SignupDonePage'
 import { SignupPage } from '@/pages/auth/SignupPage'
@@ -21,7 +30,7 @@ import { GuardianSettingsPage } from '@/pages/guardian/GuardianSettingsPage'
 import { TabLayout } from '@/shared/ui/TabLayout'
 
 // 경로는 CLAUDE.md 의 "화면 nodeId" 표를 따른다.
-// RootLayout(토큰, 403 처리) → AppLayout(폰 프레임) → 경로 보호 → 탭 레이아웃 → 화면 순서로 감싼다.
+// RootLayout(토큰, 403 처리) → AppLayout(폰 프레임) 또는 /admin(PC 웹) → 경로 보호 → 화면 순서로 감싼다.
 // /child, /guardian 아래 없는 경로도 경로 보호를 거친 뒤 404 를 보여 준다.
 export const routes: RouteObject[] = [
   {
@@ -29,6 +38,33 @@ export const routes: RouteObject[] = [
     element: <RootLayout />,
     errorElement: <RouteErrorPage />,
     children: [
+      {
+        path: 'admin',
+        element: <AdminChunkBoundary />,
+        errorElement: <RouteErrorPage />,
+        children: [
+          {
+            element: <AdminLoginGuest />,
+            children: [{ path: 'login', element: <AdminLoginPage /> }],
+          },
+          {
+            element: <RequireAdmin />,
+            children: [
+              {
+                element: <AdminLayout />,
+                children: [
+                  { index: true, element: <AdminSectionsPage /> },
+                  {
+                    path: 'sections/:sectionId/new-lesson',
+                    element: <AdminNewLessonPlaceholderPage />,
+                  },
+                  { path: '*', element: <AdminNotFoundPage /> },
+                ],
+              },
+            ],
+          },
+        ],
+      },
       {
         element: <AppLayout />,
         children: [

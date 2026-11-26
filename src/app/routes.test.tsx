@@ -4,7 +4,12 @@ import { describe, expect, it, vi } from 'vitest'
 import { RouteErrorPage } from '@/app/RouteErrorPage'
 import { routes } from '@/app/routes'
 import { server } from '@/mocks/node'
-import { childToken, createMockToken, guardianToken } from '@/mocks/token'
+import {
+  adminToken,
+  childToken,
+  createMockToken,
+  guardianToken,
+} from '@/mocks/token'
 import { clearAccessToken, setAccessToken } from '@/shared/api/access-token'
 import { renderWithProviders } from '@/shared/test/render-with-providers'
 
@@ -187,12 +192,61 @@ describe('화면 경로', () => {
       '만료된 토큰',
       createMockToken({ sub: '1', role: 'GUARDIAN' }, { expiresInSeconds: -1 }),
     ],
-    ['모르는 역할', createMockToken({ sub: '1', role: 'ADMIN' })],
+    ['모르는 역할', createMockToken({ sub: '1', role: 'UNKNOWN' })],
     ['손상된 토큰', 'not-a-jwt'],
   ])('%s 은 로그인하지 않은 것으로 본다', (_, token) => {
     setAccessToken(token)
     renderAt('/guardian')
     expectHeading('보호자 로그인')
+  })
+
+  describe('관리자 경로 (/admin)', () => {
+    it.each(['/admin', '/admin/sections/1/new-lesson', '/admin/unknown'])(
+      '관리자 토큰이 없으면 %s 는 관리자 로그인 화면으로 보낸다',
+      async (path) => {
+        const { router } = renderAt(path)
+        expect(
+          await screen.findByRole('heading', {
+            level: 1,
+            name: '관리자 로그인',
+          }),
+        ).toBeInTheDocument()
+        expect(currentPath(router)).toBe('/admin/login')
+      },
+    )
+
+    it('보호자나 아이 토큰으로는 /admin 에 들어갈 수 없고 /admin/login 으로 보낸다', async () => {
+      setAccessToken(guardianToken())
+      const { router } = renderAt('/admin')
+      expect(
+        await screen.findByRole('heading', { level: 1, name: '관리자 로그인' }),
+      ).toBeInTheDocument()
+      expect(currentPath(router)).toBe('/admin/login')
+    })
+
+    it('관리자로 로그인하면 /admin 에서 섹션 목록을 PC 웹으로 보여 주고 폰 프레임은 쓰지 않는다', async () => {
+      setAccessToken(adminToken())
+      const { container } = renderAt('/admin')
+      expect(
+        await screen.findByRole('heading', {
+          level: 1,
+          name: '훈련 섹션과 레슨 목록',
+        }),
+      ).toBeInTheDocument()
+      expect(container.querySelector('[data-app-frame]')).toBeNull()
+    })
+
+    it('관리자가 /child 나 /guardian 에 들어가면 /admin 으로 보낸다', async () => {
+      setAccessToken(adminToken())
+      const { router } = renderAt('/child')
+      expect(
+        await screen.findByRole('heading', {
+          level: 1,
+          name: '훈련 섹션과 레슨 목록',
+        }),
+      ).toBeInTheDocument()
+      expect(currentPath(router)).toBe('/admin')
+    })
   })
 
   it('화면에 있는 동안 토큰이 지워지면(401) 그 역할의 로그인 화면으로 간다', () => {
@@ -216,8 +270,8 @@ describe('화면 경로', () => {
     expect(currentPath(router)).toBe('/login')
   })
 
-  it.each(['/없는-경로', '/admin'])('%s 는 404 화면을 보여 준다', (path) => {
-    renderAt(path)
+  it('/없는-경로 는 404 화면을 보여 준다', () => {
+    renderAt('/없는-경로')
     expectHeading('페이지를 찾을 수 없어요')
     expect(screen.getByRole('link', { name: '처음으로' })).toHaveAttribute(
       'href',

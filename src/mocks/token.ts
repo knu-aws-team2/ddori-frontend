@@ -33,6 +33,10 @@ export function childToken(id = 10): string {
   )
 }
 
+export function adminToken(id = 1): string {
+  return createMockToken({ sub: String(id), role: 'ADMIN' })
+}
+
 /** 핸들러에서 토큰의 sub, role 을 읽는다. 읽지 못하면 null. */
 export function readMockToken(
   authorization: string | null,

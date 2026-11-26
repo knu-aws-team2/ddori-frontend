@@ -1,4 +1,4 @@
-export type Role = 'GUARDIAN' | 'CHILD'
+export type Role = 'GUARDIAN' | 'CHILD' | 'ADMIN'
 
 export type Session = {
   role: Role
@@ -6,7 +6,7 @@ export type Session = {
   expiresAt: number
 }
 
-const ROLES: readonly string[] = ['GUARDIAN', 'CHILD'] satisfies Role[]
+const ROLES: readonly string[] = ['GUARDIAN', 'CHILD', 'ADMIN'] satisfies Role[]
 
 function isRole(value: unknown): value is Role {
   return typeof value === 'string' && ROLES.includes(value)
