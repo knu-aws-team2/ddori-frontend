@@ -24,7 +24,8 @@ const theme = {
     bg: 'bg-success-soft',
     pressedBg: 'bg-success-muted',
     circle: 'bg-success-muted',
-    text: 'text-success',
+    // Figma 글자 색(#4BCC34)은 연두 배경 위 대비가 1.9:1 이라 도와줘요(danger-strong)처럼 진한 초록을 쓴다
+    text: 'text-success-strong',
     // Figma 화살표 색(#3FAE4A)은 토큰이 없어서 success로 맞췄다
     arrow: 'text-success',
   },

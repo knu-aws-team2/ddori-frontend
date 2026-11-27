@@ -29,17 +29,23 @@ export function RecordRow({
 }) {
   const text = recordText(record)
   const icon = iconOf(record)
+  // 도와줘요 응답 줄은 목록에서 바로 찾도록 P-04 위치 카드와 같은 연한 빨강으로 칠한다
+  const help = record.kind === 'reply' && record.status === 'HELP'
   return (
     <li
       data-fresh={fresh || undefined}
+      data-help={help || undefined}
       className={[
-        'flex items-start gap-2.5 rounded-md bg-guardian-soft px-4 py-2.5 text-body-sm',
+        'flex items-start gap-2.5 rounded-md px-4 py-2.5 text-body-sm',
+        help ? 'bg-danger-subtle' : 'bg-guardian-soft',
         fresh && 'animate-record-in motion-reduce:animate-none',
       ]
         .filter(Boolean)
         .join(' ')}
     >
-      <span className="shrink-0 text-meta font-bold text-guardian-strong">
+      <span
+        className={`shrink-0 text-meta font-bold ${help ? 'text-danger-strong' : 'text-guardian-strong'}`}
+      >
         {text.time}
       </span>
       <Icon name={icon.name} size={18} className={`mt-px ${icon.className}`} />

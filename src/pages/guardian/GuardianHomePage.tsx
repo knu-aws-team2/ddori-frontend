@@ -30,7 +30,8 @@ const TONES: Record<CardStatus['mode'], HeroTone> = {
   idle: 'pink',
   waiting: 'yellow',
   safe: 'green',
-  emergency: 'red',
+  // Figma P-04 처럼 진한 빨강. 아이 재난 알림(red, 연한 빨강)과 같은 색이면 평상시 분홍과 구분이 안 된다
+  emergency: 'danger',
 }
 
 /** 응답대기 설명. 아이가 한 명이면 Figma 54:555 처럼 "응답 기다리는 중, 재알림 N회"로 쓴다. */
@@ -47,11 +48,12 @@ function waitingBody(children: readonly ChildStatus[], fallback: string) {
  * HeroCard 제목과 설명. 상태를 고르는 규칙은 훅에 있고, 여기서는 Figma 문구로 옮기기만 한다.
  * - 대기: Figma 43:206 리리 인사.
  * - 안전: 첫 아이 이름(여럿이면 아래 아이별 상태 줄에서 모두 보인다).
- * - 긴급: 훅의 카드 제목(도와줘요라고 답한 아이 이름)과 첫 도와줘요 아이의 위치 요약.
+ * - 긴급: 훅의 카드 제목(도와줘요라고 답한 아이 이름)과 위치를 보라는 안내.
  *   Figma 54:695 는 "도와줘요!" 만 쓰지만, 누가 도움을 청했는지 바로 보이게 이름을 둔다.
+ *   위치 요약(오차)은 바로 아래 위치 카드에 있어서 카드에 같은 문장을 두 번 쓰지 않는다.
  */
 function heroOf(status: CardStatus): { title: string; description: string } {
-  const { mode, card, children, helpLocations } = status
+  const { mode, card, children } = status
   switch (mode) {
     case 'idle':
       return { title: m.heroIdle, description: m.heroIdleBody }
@@ -65,13 +67,11 @@ function heroOf(status: CardStatus): { title: string; description: string } {
         title: m.cardSafe(children[0]?.childName ?? ''),
         description: m.cardSafeBody,
       }
-    case 'emergency': {
-      const help = helpLocations[0]
+    case 'emergency':
       return {
         title: card?.title ?? m.cardHelp(''),
-        description: help ? helpLocationText(help).summary : m.cardHelpBody,
+        description: m.heroHelpBody,
       }
-    }
   }
 }
 
@@ -86,7 +86,8 @@ function isCardStatus(status: Status): status is CardStatus {
  *
  * 시안과 다른 점(보호자 API 에 없는 값이라 두지 않는다):
  * - 정보 줄의 "행동 카드 1/3 완료": 보호자 아이 상태 API 에 아이의 행동 카드 진행이 없다.
- * - "위치: 하늘로 12": 주소 없이 위경도만 와서 위치 요약(오차)과 받은 시각, 좌표로 쓴다.
+ * - "위치: 하늘로 12": 주소 없이 위경도만 와서 위치 요약(오차)과 받은 시각으로 쓴다.
+ *   실제 위치가 필요하면 좌표를 펼쳐 볼 수 있다.
  * - "119 안내됨", "괜찮아요 배지 지급" 기록: API 에 없어 훅의 records 만 쓴다.
  */
 export function GuardianHomePage() {
@@ -190,6 +191,13 @@ function StatusBody({
         replayKey={signal?.key}
       />
 
+      {/* 안심한 보호자가 바로 누르도록 카드 바로 아래에 둔다. 기록 아래에 두면 첫 화면에서 탭바에 가린다 */}
+      {status.mode === 'safe' ? (
+        <Button color="pink" size="S" onClick={onDismiss}>
+          {m.confirmSafe}
+        </Button>
+      ) : null}
+
       {status.mode === 'idle' ? (
         <PushOptInCard role="GUARDIAN" placement="home" />
       ) : null}
@@ -242,7 +250,12 @@ function StatusBody({
                   <p className="text-meta text-ink-muted">{text.receivedAt}</p>
                 ) : null}
                 {text.coordinates ? (
-                  <p className="text-meta text-ink-muted">{text.coordinates}</p>
+                  <details className="text-body-sm text-ink">
+                    <summary className="cursor-pointer py-2">
+                      {m.locationCoordinates}
+                    </summary>
+                    <p>{text.coordinates}</p>
+                  </details>
                 ) : null}
                 {help.location ? <MapPlaceholder /> : null}
               </section>
@@ -271,12 +284,6 @@ function StatusBody({
             ))}
           </ol>
         </section>
-      ) : null}
-
-      {status.mode === 'safe' ? (
-        <Button color="pink" size="S" className="mt-2" onClick={onDismiss}>
-          {m.confirmSafe}
-        </Button>
       ) : null}
     </>
   )

@@ -5,6 +5,8 @@ export const guardianAlertMessages = {
   cardIdleBody: '재난문자가 오면 아이 상태를 바로 알려 드려요.',
   cardHelp: (names: string) => `${names} 도와줘요!`,
   cardHelpBody: '도와줘요 응답이 왔어요. 아래에서 위치를 확인해 주세요.',
+  // 긴급 카드 설명. 제목("김아이 도와줘요!")과 겹치지 않게 할 일만 쓴다
+  heroHelpBody: '아이 위치를 확인해 주세요.',
   cardSafe: (names: string) => `${names} 안전해요!`,
   cardSafeBody: '괜찮아요 응답이 왔어요.',
   cardWaiting: '재난문자를 받았어요',
@@ -27,6 +29,7 @@ export const guardianAlertMessages = {
   unknownTime: '받은 시각을 몰라요',
 
   locationHeading: (name: string) => `${name} 위치`,
+  locationCoordinates: '위치 좌표',
   locationReceived: '위치를 받았어요',
   locationReceivedWithAccuracy: (meters: number) =>
     `위치를 받았어요(오차 약 ${meters}m)`,

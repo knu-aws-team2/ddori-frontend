@@ -62,6 +62,7 @@ export const alertMessages = {
   sheltersLocationUnavailable: '지금은 위치를 찾지 못했어요. 다시 눌러 보세요.',
 
   termsHeading: '어려운 말 풀이',
+  termsToggle: '어려운 말 뜻',
   original: '재난문자 원문 보기',
   notOfficial:
     '이 화면은 공식 재난문자를 대신하지 않아요. 휴대폰에 온 재난문자와 어른의 안내를 꼭 따라요.',

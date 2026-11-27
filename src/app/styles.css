@@ -34,7 +34,8 @@
   --color-danger-subtle: #ffe0e3; /* P-04 아이 위치 카드 */
 
   /* ── 색: 안전(초록) ── */
-  --color-success: #4bcc34; /* "괜찮아요" 글자 */
+  --color-success: #4bcc34; /* "괜찮아요" 화살표 */
+  --color-success-strong: #2b8a3e; /* "괜찮아요" 글자. Figma #4BCC34 는 버튼 배경 위 1.9:1 이라 진하게 했다(기본 4.0:1, 눌림 3.6:1) */
   --color-success-muted: #9dff8b; /* 괜찮아요 아이콘 원 */
   --color-success-soft: #d8ffd2; /* 괜찮아요 버튼 배경 */
   --color-success-status: #b4ffa7; /* StatusCard 안전 */

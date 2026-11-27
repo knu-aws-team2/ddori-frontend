@@ -33,6 +33,8 @@ export function AlertHero({ alert }: { alert: ChildAlert }) {
       tone="red"
       title={title}
       motion="alert"
+      // 그림을 줄여 괜찮아요, 도와줘요 버튼이 첫 화면에 들어오게 한다
+      compact
       badge={{ icon: disasterIcon(label), label }}
       corner={
         alert.id === undefined ? undefined : (

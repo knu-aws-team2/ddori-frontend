@@ -6,14 +6,14 @@ import totoEvacuate from '@/shared/assets/characters/toto-evacuate.png'
 import { Icon, type IconName } from '@/shared/ui/Icon'
 
 export type HeroCharacter = 'toto' | 'toto-evacuate' | 'toto-cheer' | 'riri'
-export type HeroTone = 'green' | 'red' | 'pink' | 'yellow'
+export type HeroTone = 'green' | 'red' | 'danger' | 'pink' | 'yellow'
 export type HeroMotion = 'alert' | 'urgent' | 'hello' | 'cheer'
 
 type HeroCardProps = {
   /** 캐릭터 그림. 그림마다 Figma 크기와 위치가 달라서 이름으로 고른다 */
   character: HeroCharacter
   /**
-   * 카드 배경과 원 색. 초록(아이 평상시, 완료), 빨강(재난 알림), 분홍(보호자), 노랑(Figma에 없음).
+   * 카드 배경과 원 색. 초록(아이 평상시, 완료), 빨강(재난 알림), 진한 빨강(보호자 긴급), 분홍(보호자), 노랑(Figma에 없음).
    * 캐릭터와 따로 고를 수 있다(예: 리리 + 초록)
    */
   tone: HeroTone
@@ -38,6 +38,11 @@ type HeroCardProps = {
   replayKey?: number
   /** 왼쪽 위 자리(K-02 스피커, Figma 화면 기준 left 32 top 164). 카드 기준 top 44, left 0 */
   corner?: ReactNode
+  /**
+   * 그림 칸을 작게(약 0.62배) 그린다. 재난 알림(K-02, K-03)에서 괜찮아요, 도와줘요 버튼이
+   * 첫 화면에 들어오도록 쓴다. 그림 안의 위치와 크기는 그대로 두고 칸 전체를 줄인다.
+   */
+  compact?: boolean
   className?: string
 }
 
@@ -73,6 +78,8 @@ const ripples: Record<HeroMotion, { className: string; delays: string[] }> = {
 const tones: Record<HeroTone, { card: string; circle: string }> = {
   green: { card: 'bg-success-status', circle: 'bg-primary' },
   red: { card: 'bg-danger-hero', circle: 'bg-danger-muted' },
+  // Figma P-04(55:1814) 진한 빨강. 글자는 다른 카드처럼 ink 로 둔다(흰 글자는 3.0:1 이라 설명 글이 읽기 어렵다)
+  danger: { card: 'bg-danger', circle: 'bg-danger-muted' },
   // Figma 원 색은 #FF8CB7 이지만 토큰이 없어서 guardian(#FC93BB)으로 맞췄다
   pink: { card: 'bg-guardian-muted', circle: 'bg-guardian' },
   // Figma에 없는 색. 요청으로 추가했고 기존 노랑 토큰으로 맞췄다
@@ -97,6 +104,7 @@ export function HeroCard({
   motion,
   replayKey = 0,
   corner,
+  compact = false,
   className,
 }: HeroCardProps) {
   const c = characters[character]
@@ -117,7 +125,8 @@ export function HeroCard({
     <section
       data-tone={tone}
       className={[
-        'relative flex w-full flex-col items-center overflow-hidden rounded-hero px-9.5 py-6 text-center text-ink',
+        'relative flex w-full flex-col items-center overflow-hidden rounded-hero px-9.5 text-center text-ink',
+        compact ? 'py-2' : 'py-6',
         t.card,
         toneTransition,
         motion === 'alert' && 'animate-result-in motion-reduce:animate-none',
@@ -128,7 +137,11 @@ export function HeroCard({
     >
       {corner && <div className="absolute top-11 left-0 z-10">{corner}</div>}
       {/* 퍼지는 원은 그림 칸 밖에 둬서 칸(266×277)이 아니라 카드의 둥근 테두리에서 잘린다 */}
-      <div className="relative h-69.25 w-66.5 shrink-0">
+      {/* compact 는 zoom 으로 칸의 레이아웃 크기까지 줄인다(transform scale 은 자리를 그대로 차지한다) */}
+      <div
+        data-hero-figure
+        className={`relative h-69.25 w-66.5 shrink-0 ${compact ? '[zoom:0.62]' : ''}`}
+      >
         {ripple?.delays.map((delay, index) => (
           <span
             key={`${motion}-${replayKey}-${index}`}

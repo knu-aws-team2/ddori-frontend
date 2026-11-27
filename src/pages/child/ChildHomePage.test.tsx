@@ -102,19 +102,28 @@ describe('아이 메인의 재난 알림 흐름', () => {
     expect(header.queryByText(/LV\./)).not.toBeInTheDocument()
   })
 
-  it('쉬운 말로 바뀌면 단어 풀이와 강조한 낱말을 보여 준다', async () => {
+  it('쉬운 말로 바뀌면 강조한 낱말을 보여 주고, 단어 풀이는 "어려운 말 뜻"을 눌러 펼친다', async () => {
+    const user = userEvent.setup()
     renderHome()
 
+    const toggle = await screen.findByRole(
+      'button',
+      { name: '어려운 말 뜻' },
+      { timeout: 8000 },
+    )
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
     expect(
-      await screen.findByText(
-        '규모: 지진이 얼마나 센지 나타내는 숫자예요.',
-        {},
-        { timeout: 8000 },
-      ),
-    ).toBeInTheDocument()
+      screen.queryByText('규모: 지진이 얼마나 센지 나타내는 숫자예요.'),
+    ).not.toBeVisible()
+
+    await user.click(toggle)
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    expect(
+      screen.getByText('규모: 지진이 얼마나 센지 나타내는 숫자예요.'),
+    ).toBeVisible()
     expect(
       screen.getByText('낙하물: 위에서 떨어지는 물건이에요.'),
-    ).toBeInTheDocument()
+    ).toBeVisible()
     expect(screen.getByText('규모', { selector: 'strong' })).toBeInTheDocument()
     expect(
       screen.getByRole('heading', {
