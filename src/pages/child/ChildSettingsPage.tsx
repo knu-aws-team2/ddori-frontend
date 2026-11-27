@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router'
 import { useChildMe } from '@/entities/child/api'
 import { useLogout } from '@/features/auth/use-logout'
 import { PushOptInCard } from '@/features/push/ui/PushOptInCard'
+import { useLearningLock } from '@/features/training/use-learning-lock'
 import { ChildBadges } from '@/pages/child/ChildBadges'
 import { childSettingsMessages as m } from '@/pages/child/settings-messages'
 import { isApiError } from '@/shared/api/api-error'
@@ -26,32 +27,47 @@ function levelText(me: { level?: number; levelTitle?: string } | undefined) {
  * - 내 정보: 이름, 레벨, 우리 동네(GET /api/children/me)
  * - 재난 알림 받기: 재난 중에도 보이고, 이미 받고 있으면 그렇다고 알려 준다(#103)
  * - 배지 현황: K-01 "내 배지" 칸을 그대로 쓴다(GET /api/children/me/badges)
+ * - 재난 중에는 알림 응답과 알림 켜기에 집중하게 놀이 요소(헤더 레벨 배지, 내 정보의 레벨 행, 내 배지 칸)를 숨긴다(#120).
+ *   재난 중인지는 학습 잠금(useLearningLock)과 같은 기준으로 본다. 확인하는 동안에도 보이지 않게 해서, 재난 중에 잠깐 비치지 않게 한다.
  * - 로그아웃: 연결 코드는 한 번만 쓸 수 있어서, 실수로 나가지 않게 화면 안에서 한 번 더 묻는다.
  * - 보호자 연락처는 backend에 데이터와 API가 없어 두지 않는다.
  */
 export function ChildSettingsPage() {
   const me = useChildMe()
+  const lock = useLearningLock()
+  const playful = lock === 'unlocked'
+
+  // 확인하는 동안은 배지 글자 없이 자리만 두고, 재난 중이면 배지를 빼고 이름만 둔다(홈 화면과 같다).
+  const headerBadge = playful
+    ? (levelText(me.data) ?? BLANK)
+    : lock === 'loading'
+      ? BLANK
+      : undefined
 
   return (
     <main className="flex flex-col gap-3 pt-7.5 pb-4">
-      <Header
-        role="child"
-        name={me.data?.name ?? BLANK}
-        badge={levelText(me.data) ?? BLANK}
-      />
+      <Header role="child" name={me.data?.name ?? BLANK} badge={headerBadge} />
       <h1 className="sr-only">{m.pageTitle}</h1>
 
-      <MeCard query={me} />
+      <MeCard query={me} showLevel={playful} />
       <PushOptInCard role="CHILD" placement="settings" />
-      <div className="rounded-card bg-primary-subtle px-2 pb-4">
-        <ChildBadges />
-      </div>
+      {playful && (
+        <div className="rounded-card bg-primary-subtle px-2 pb-4">
+          <ChildBadges />
+        </div>
+      )}
       <LogoutArea />
     </main>
   )
 }
 
-function MeCard({ query }: { query: ReturnType<typeof useChildMe> }) {
+function MeCard({
+  query,
+  showLevel,
+}: {
+  query: ReturnType<typeof useChildMe>
+  showLevel: boolean
+}) {
   const online = useOnlineStatus()
 
   let body
@@ -80,11 +96,13 @@ function MeCard({ query }: { query: ReturnType<typeof useChildMe> }) {
       </div>
     )
   } else {
-    const rows = [
+    const rows: (readonly [string, string])[] = [
       [m.meName, query.data.name || BLANK],
-      [m.meLevel, levelText(query.data) ?? BLANK],
+      ...(showLevel
+        ? [[m.meLevel, levelText(query.data) ?? BLANK] as const]
+        : []),
       [m.meRegion, query.data.regionName || m.meNoRegion],
-    ] as const
+    ]
     body = (
       <dl className="flex flex-col gap-2">
         {rows.map(([label, value]) => (
