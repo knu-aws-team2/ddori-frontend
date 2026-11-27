@@ -10,7 +10,7 @@ DDORI(또리) 프론트엔드 레포다. 아이, 보호자 화면을 PWA 하나�
 
 ## 지금 상태
 
-화면 경로마다 빈 화면이 있다. 로그인, 가입, 아이 등록, 연결 코드 API 연결과 세션, 경로 보호(#29), 아이 재난 알림 조회와 응답 저장 API, 훅(#30, #32), 보호자 실시간 상태(SSE) API와 훅(#33)이 들어왔고, 화면은 이후 이슈에서 채운다. PWA는 이후 이슈에서 한다.
+화면 경로마다 빈 화면이 있다. 로그인, 가입, 아이 등록, 연결 코드 API 연결과 세션, 경로 보호(#29), 아이 재난 알림 조회와 응답 저장 API, 훅(#30, #32), 보호자 실시간 상태(SSE) API와 훅(#33)이 들어왔고, 화면은 이후 이슈에서 채운다. PWA 설치와 Web Push 알림이 들어왔다(아래 "PWA와 Web Push").
 
 ## 개발 환경
 
@@ -31,6 +31,8 @@ DDORI(또리) 프론트엔드 레포다. 아이, 보호자 화면을 PWA 하나�
 | openapi-typescript    | 7.13.0                 |
 | ESLint                | 10.15.0                |
 | Prettier              | 3.10.1                 |
+| vite-plugin-pwa       | 2.0.0                  |
+| workbox               | 7.4.1                  |
 
 버전은 정확히 고정한다(`.npmrc`). 바꾸면 이 표도 고친다.
 
@@ -110,11 +112,18 @@ TypeScript는 typescript-eslint가 7을 아직 지원하지 않아 6.x에 맞춘
 | `guardian-unauthorized` | 보호자 아이 상태 조회와 실시간 스트림이 `401`(`UNAUTHORIZED`)이다. 토큰을 지우고 로그인 화면으로 간다.                                                                                                                                                                                                                              |
 | `admin-generate-failed` | 관리자 문제 후보 만들기(`POST /api/admin/training/question-candidates`)가 `502`(`QUESTION_GENERATION_FAILED`)다. 나머지는 `default`와 같다. |
 | `admin-save-rejected`   | 관리자 레슨 저장(`POST /api/admin/training/lessons`)이 `422`(`INVALID_QUESTION`)다. 두 번째 문제의 근거 원문을 찾지 못했다고 답한다. |
+| `push-granted` | 알림 목록이 비어 두 홈이 평상시(카드가 보이는 상태)이고, 브라우저는 알림 권한을 이미 허락했고 구독도 되어 있다. 카드가 켜진 상태로 열린다. |
+| `push-denied` | 알림 목록이 비어 두 홈이 평상시(카드가 보이는 상태)이고, 브라우저가 알림 권한을 막은 상태다. 아이 카드는 "어른에게 설정에서 켜 달라고" 하라고, 보호자 카드는 "휴대폰 설정에서 또리 알림을 켜 주세요"라고 안내한다. |
+| `push-ios-browser` | 알림 목록이 비어 두 홈이 평상시(카드가 보이는 상태)이고, iOS Safari 탭처럼 푸시를 받을 수 없는 환경이다. 카드가 홈 화면에 추가하라고 안내한다. |
+| `push-unsupported` | 알림 목록이 비어 두 홈이 평상시(카드가 보이는 상태)이고, 푸시를 지원하지 않는 브라우저다. |
+| `push-unavailable` | 푸시 공개키 조회(`GET /api/push/public-key`)가 `503`(`PUSH_UNAVAILABLE`)이다. 알림 목록이 비어 두 홈이 평상시이고, 나머지는 `default`와 같다. |
+| `push-error` | 푸시 구독 저장(`PUT /api/push/subscriptions`)이 `500`(`INTERNAL_ERROR`)이다. 알림 목록이 비어 두 홈이 평상시이고, 나머지는 `default`와 같다. |
 | `error`                 | 모든 `/api` 요청이 `500`(`INTERNAL_ERROR`)이다.                                                                                                                                                                                                                                                                                     |
 | `offline`               | 모든 `/api` 요청이 네트워크 오류다.                                                                                                                                                                                                                                                                                                 |
 
 예: http://localhost:5173/child?scenario=loading
 
+- `push-*` 시나리오는 `?scenario=`로 열면 `src/mocks/push-environment.ts`의 가짜 브라우저 환경(권한, 구독, iOS 여부)도 함께 쓴다. 푸시 화면은 `/child`, `/guardian`, `/guardian/settings`에서 본다.
 - 시나리오는 `src/mocks/scenarios.ts`, 기본 핸들러는 `src/mocks/handlers.ts`에 둔다. 시나리오를 더하면 이 표도 고친다.
 - 목데이터는 `src/mocks/db.ts`의 메모리에 있고 새로고침하면 처음으로 돌아간다. 보호자 로그인은 가짜 계정 `guardian1`(비밀번호는 `db.ts`의 `mockGuardian`), 아이 로그인은 처음부터 발급해 둔 연결 코드 `024680`(10분, 한 번)으로 해 본다. 새로 가입하거나 아이를 등록해도 된다.
 - 아이 재난 알림 목데이터는 `src/mocks/alerts.ts`에 있다. 김아이(`대구광역시 북구`)의 가장 최근 알림은 5번 지진 알림으로, 상세를 두 번 읽으면 변환 중(`PENDING`)에서 `DONE`이 되고 행동 카드 4장이 있다. 행동 카드는 backend와 같이 재난 종류로 묶음을 고른다(지진 4장, 호우, 홍수, 태풍, 산사태 4장, 화재 4장, 폭염 4장, 그 밖은 0장). 그 밖에 `DONE`(3번 호우), `FAILED`(2번 폭염), 단어 풀이 없는 `DONE`(7번 미세먼지), 받지 않는 다른 지역 알림(1번)과 7일 지난 알림(6번)이 있다.
@@ -123,6 +132,28 @@ TypeScript는 typescript-eslint가 7을 아직 지원하지 않아 6.x에 맞춘
 - 테스트도 같은 핸들러로 시작하고, `server.use(...scenarios.error)`처럼 시나리오를 고른다. 처리하지 않은 요청은 오류로 본다(`onUnhandledFrame: 'error'`).
 - `public/mockServiceWorker.js`는 `npx msw init public`이 만든 파일이라 손으로 고치지 않는다. `package.json`의 `msw.workerDirectory`가 있어 msw를 설치하거나 올리면 다시 만들어진다.
 - 운영 빌드에는 MSW가 들어가지 않는다. MSW 코드는 개발 서버에서만 불러오고(`import.meta.env.DEV`), `dist`에 복사된 `mockServiceWorker.js`는 빌드 끝에 지운다(`vite.config.ts`).
+
+### PWA와 Web Push
+
+- 서비스 워커(`/sw.js`)는 운영 빌드에서만 등록한다. 개발 서버(`npm run dev`)에서는 등록하지 않고, 테스트에서는 플러그인도 끈다. 로컬에서 설치와 푸시를 보려면 `npm run build && npm run preview`로 연다(localhost는 보안 컨텍스트로 취급된다). 등록은 창의 load 이벤트 뒤에 한다(`src/app/register-service-worker.ts`).
+- 서비스 워커는 앱 파일(js, css, html, svg, 매니페스트, 아이콘)을 미리 저장하고, `/api/`가 아닌 화면 이동에는 `index.html`을 준다. 실행 중 캐시는 없다. 일러스트 PNG(`assets/*.png`), 관리자 화면 묶음(`assets/Admin*.js`), `mockServiceWorker.js`는 미리 저장하지 않는다. 해시 이름이라 HTTP 캐시로 충분하고, 미리 저장할 양이 작아야 서비스 워커가 빨리 켜진다.
+- 아이콘은 `public/icons/`에 있고 마스코트 이미지로 만들었다. 디자인 파일에서 내보낸 PNG로 같은 이름에 덮어쓰면 된다.
+- 업데이트는 새 서비스 워커가 `skipWaiting`으로 바로 켜지고 열린 화면을 이어받는다. 강제 새로고침은 하지 않는다. 열려 있는 화면은 다음에 이동하거나 새로고침할 때 새 파일을 받는다.
+- 배포(`.github/workflows/deploy.yml`)는 assets, 나머지 파일, manifest, `index.html`, `sw.js` 순서로 올린 뒤 `/index.html`, `/sw.js`, `/manifest.webmanifest` 캐시를 무효화한다. `sw.js`를 맨 마지막에 올리는 이유는, 새 서비스 워커가 먼저 올라가면 아직 옛 `index.html`을 미리 저장하고 그 뒤에 새 `index.html`과 어긋날 수 있어서다.
+
+#### 알림 구독
+
+- 아이 홈과 보호자 홈이 평상시일 때와 보호자 설정 화면에 "재난 알림 받기" 카드가 있다. 카드를 눌러야 권한을 묻고 구독한다. 관리자는 구독하지 않는다.
+- 이미 권한을 허락한 기기는 로그인할 때마다 구독을 다시 등록한다(`RootLayout`의 `usePushSync`). 서버가 구독을 잃어도 다음 로그인에 복구된다.
+- 로그아웃은 로그아웃 전 토큰으로 구독 삭제(`DELETE`)를 보낸다. 실패하면 브라우저 구독을 직접 끊는다. 그 사이 다른 사람이 로그인했으면 끊지 않는다.
+- 앱이 열려 있을 때 푸시가 오면 아이와 보호자의 알림 목록을 다시 불러온다(`usePushMessages`). 닫혀 있으면 서비스 워커가 알림을 띄우고, 본문을 읽을 수 없으면 "새 알림이 왔어요."를 보여 준다. 알림을 누르면 열린 창을 앞으로 가져오고, 없으면 새로 연다.
+- iOS는 홈 화면에 추가한 PWA(16.4 이상)에서만 푸시를 받는다. Safari 탭에서는 카드가 홈 화면에 추가하라고 안내한다.
+- 푸시 본문 타입은 OpenAPI에 없어서 `src/entities/push/payload.ts`에 손으로 적었다. backend가 본문을 바꾸면 여기도 고친다.
+- 공개키와 구독 API(`/api/push/...`)는 `src/shared/api`의 클라이언트로 부른다. 아이 위치는 푸시와 상관없이 "도와줘요"나 재난 때만 보낸다.
+
+#### 서비스 워커를 끄는 절차
+
+서비스 워커 때문에 문제가 생기면 `vite.config.ts`의 `VitePWA` 옵션에 `selfDestroying: true`를 넣고 다시 배포한다. 설치된 기기의 서비스 워커가 스스로 해제되고 저장한 파일도 지운다. 원인을 고친 뒤 옵션을 빼고 다시 배포한다.
 
 ### 줄바꿈
 

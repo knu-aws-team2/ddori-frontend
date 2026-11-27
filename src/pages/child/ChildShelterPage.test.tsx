@@ -54,7 +54,7 @@ describe('K-08 대피소 탭 (/child/shelter)', () => {
     ).toBeInTheDocument()
 
     const list = await screen.findByRole('list', { name: '대피소 목록' })
-    expect(within(list).getAllByRole('listitem')).toHaveLength(6)
+    expect(within(list).getAllByRole('listitem')).toHaveLength(5)
     expect(
       screen.getByRole('img', { name: '경진초등학교 위치 지도' }),
     ).toBeInTheDocument()
@@ -63,6 +63,10 @@ describe('K-08 대피소 탭 (/child/shelter)', () => {
         name: '산격초등학교, 운동장, 대구광역시 북구 산격로10길 14',
       }),
     ).toBeInTheDocument()
+    // 위치를 찾기 전에는 이름 순서라, 가까운 순이 아니라는 것을 알려 준다.
+    expect(screen.getByRole('status')).toHaveTextContent(
+      '내 위치로 찾기를 누르면 가까운 곳부터 보여 줘요.',
+    )
 
     // 아이 위치 권한은 미리 묻지 않는다.
     expect(getCurrentPosition).not.toHaveBeenCalled()
@@ -78,16 +82,16 @@ describe('K-08 대피소 탭 (/child/shelter)', () => {
 
     await user.click(
       within(list).getByRole('button', {
-        name: '침산공원 야외공연장, 공원, 대구광역시 북구 침산남로9길 118',
+        name: '산격초등학교, 운동장, 대구광역시 북구 산격로10길 14',
       }),
     )
 
     expect(
-      screen.getByRole('img', { name: '침산공원 야외공연장 위치 지도' }),
+      screen.getByRole('img', { name: '산격초등학교 위치 지도' }),
     ).toBeInTheDocument()
     const mapSection = screen.getByRole('region', { name: '대피소 지도' })
     expect(
-      within(mapSection).getByText('대구광역시 북구 침산남로9길 118'),
+      within(mapSection).getByText('대구광역시 북구 산격로10길 14'),
     ).toBeInTheDocument()
 
     const pinAfter = document.querySelector('[data-map-pin]') as HTMLElement
@@ -132,6 +136,7 @@ describe('K-08 대피소 탭 (/child/shelter)', () => {
     expect(
       screen.getByRole('img', { name: '산격초등학교 위치 지도' }),
     ).toBeInTheDocument()
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
   })
 
   it('위치 권한이 거부돼도 목록은 유지하고 안내 문구를 보여 준다', async () => {
@@ -160,8 +165,7 @@ describe('K-08 대피소 탭 (/child/shelter)', () => {
     ).toBeInTheDocument()
   })
 
-  it('대피소가 10곳을 넘으면 10곳을 먼저 보여 주고 더 보기로 전체를 펼친다', async () => {
-    const user = userEvent.setup()
+  it('대피소가 많아도 5곳만 보여 주고 더 보기 버튼은 없다', async () => {
     const manyShelters = Array.from({ length: 12 }, (_, index) => ({
       id: index + 1,
       name: `대피소 ${String(index + 1).padStart(2, '0')}`,
@@ -175,12 +179,50 @@ describe('K-08 대피소 탭 (/child/shelter)', () => {
     renderWithProviders(routes, { initialEntries: ['/child/shelter'] })
 
     const list = await screen.findByRole('list', { name: '대피소 목록' })
-    expect(within(list).getAllByRole('listitem')).toHaveLength(10)
+    expect(within(list).getAllByRole('listitem')).toHaveLength(5)
+    expect(
+      screen.queryByRole('button', { name: /대피소 더 보기/ }),
+    ).not.toBeInTheDocument()
+  })
 
-    await user.click(
-      screen.getByRole('button', { name: '대피소 더 보기 (2곳)' }),
-    )
-    expect(within(list).getAllByRole('listitem')).toHaveLength(12)
+  it('내 위치로 찾으면 가까운 5곳만 남고 지도는 그중 가장 가까운 곳을 보여 준다', async () => {
+    const user = userEvent.setup()
+    // 이름 순서와 거리 순서를 반대로 둔다. 대피소 12가 내 위치에서 가장 가깝다.
+    const manyShelters = Array.from({ length: 12 }, (_, index) => ({
+      id: index + 1,
+      name: `대피소 ${String(index + 1).padStart(2, '0')}`,
+      address: `대구광역시 북구 안전로 ${index + 1}`,
+      latitude: 35.89 + index * 0.001,
+      longitude: 128.6 + index * 0.001,
+      type: '운동장',
+    }))
+    server.use(http.get(SHELTERS_PATH, () => HttpResponse.json(manyShelters)))
+    mockGeolocation((success) => {
+      success({
+        coords: { latitude: 35.902, longitude: 128.612 },
+      } as GeolocationPosition)
+    })
+
+    renderWithProviders(routes, { initialEntries: ['/child/shelter'] })
+
+    const list = await screen.findByRole('list', { name: '대피소 목록' })
+    // 위치를 찾기 전에 고른 대피소 01 은 정렬 뒤 5곳 밖으로 밀린다.
+    await user.click(within(list).getByRole('button', { name: /대피소 01/ }))
+    expect(
+      screen.getByRole('img', { name: '대피소 01 위치 지도' }),
+    ).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: '내 위치로 찾기' }))
+
+    expect(
+      await screen.findByRole('img', { name: '대피소 12 위치 지도' }),
+    ).toBeInTheDocument()
+    const buttons = within(list).getAllByRole('button')
+    expect(buttons).toHaveLength(5)
+    expect(buttons[0]).toHaveAccessibleName(/대피소 12/)
+    expect(
+      within(list).queryByRole('button', { name: /대피소 01/ }),
+    ).not.toBeInTheDocument()
   })
 
   it('목록이 비면 빈 상태를, 오류면 다시 불러오기를 보여 준다', async () => {
@@ -191,6 +233,8 @@ describe('K-08 대피소 탭 (/child/shelter)', () => {
     expect(
       await screen.findByText('우리 동네 대피소가 아직 없어요'),
     ).toBeInTheDocument()
+    // 찾을 대피소가 없으면 위치 안내도 띄우지 않는다.
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
     unmount()
 
     server.use(

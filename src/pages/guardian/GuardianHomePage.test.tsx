@@ -3,9 +3,11 @@ import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
 import { routes } from '@/app/routes'
+import { setPushEnvironment } from '@/features/push/environment'
 import { problem } from '@/mocks/auth'
 import { mockHelpLocation } from '@/mocks/guardian-alerts'
 import { server } from '@/mocks/node'
+import { createFakePushEnvironment } from '@/mocks/push-environment'
 import { scenarios } from '@/mocks/scenarios'
 import { sseResponse, type SseSink } from '@/mocks/sse'
 import { guardianToken } from '@/mocks/token'
@@ -116,11 +118,27 @@ describe('GuardianHomePage', () => {
     expect(screen.queryByText(/재난문자를 아이가 받았어요/)).toBeNull()
   })
 
+  it('대기 화면에만 재난 알림 받기 카드를 둔다', async () => {
+    setPushEnvironment(createFakePushEnvironment())
+    server.use(...scenarios.empty)
+    const idle = renderGuardianHome()
+    await heroTitle('안녕! 나는 안전친구 리리야')
+    expect(screen.getByRole('region', { name: '재난 알림 받기' })).toBeVisible()
+    idle.unmount()
+
+    server.resetHandlers()
+    renderGuardianHome()
+    await heroTitle('김아이 도와줘요!')
+    expect(
+      screen.queryByRole('region', { name: '재난 알림 받기' }),
+    ).not.toBeInTheDocument()
+  })
+
   it('응답 전이면 응답대기(P-02), 재알림 횟수를 쉼표로 보여 준다', async () => {
     alertsResponse([
       child(10, '김아이', {
         remindCount: 1,
-        noResponseSince: new Date().toISOString(),
+        noResponseSince: later(1_000),
       }),
     ])
     renderGuardianHome()

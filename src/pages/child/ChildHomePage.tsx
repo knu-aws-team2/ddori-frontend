@@ -5,6 +5,7 @@ import {
   useCurrentChildAlert,
   type CurrentAlertProblem,
 } from '@/features/child-alerts/use-current-child-alert'
+import { PushOptInCard } from '@/features/push/ui/PushOptInCard'
 import { ChildBadges } from '@/pages/child/ChildBadges'
 import { childHomeMessages } from '@/pages/child/home-messages'
 import { Button } from '@/shared/ui/Button'
@@ -91,6 +92,7 @@ export function ChildHomePage() {
             title={childHomeMessages.heroTitle}
             description={childHomeMessages.heroDescription}
           />
+          <PushOptInCard role="CHILD" placement="home" />
           <ChildBadges />
         </>
       )}

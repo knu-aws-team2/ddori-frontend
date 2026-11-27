@@ -3,8 +3,10 @@ import userEvent from '@testing-library/user-event'
 import { http } from 'msw'
 import { describe, expect, it } from 'vitest'
 import { routes } from '@/app/routes'
+import { setPushEnvironment } from '@/features/push/environment'
 import { problem } from '@/mocks/auth'
 import { server } from '@/mocks/node'
+import { createFakePushEnvironment } from '@/mocks/push-environment'
 import { scenarios } from '@/mocks/scenarios'
 import { guardianToken } from '@/mocks/token'
 import { getAccessToken, setAccessToken } from '@/shared/api/access-token'
@@ -167,5 +169,30 @@ describe('GuardianSettingsPage', () => {
       await screen.findByRole('heading', { level: 1, name: '설정' }),
     ).toBeInTheDocument()
     expect(router.state.location.pathname).toBe('/guardian/settings')
+  })
+
+  it('재난 알림 받기 카드가 내 계정 아래에 늘 보이고, 이미 켰으면 알림을 받고 있어요 를 보여 준다', async () => {
+    setPushEnvironment(createFakePushEnvironment({ permission: 'granted' }))
+    renderSettings()
+    const push = screen.getByRole('region', { name: '재난 알림 받기' })
+    expect(push).toHaveTextContent('알림을 받고 있어요.')
+    expect(
+      screen
+        .getByRole('region', { name: '내 계정' })
+        .compareDocumentPosition(push) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    await childrenList()
+  })
+
+  it('아직 안 켰으면 알림 켜기 버튼을 보여 준다', async () => {
+    setPushEnvironment(createFakePushEnvironment())
+    renderSettings()
+    expect(
+      within(screen.getByRole('region', { name: '재난 알림 받기' })).getByRole(
+        'button',
+        { name: '알림 켜기' },
+      ),
+    ).toBeVisible()
+    await childrenList()
   })
 })

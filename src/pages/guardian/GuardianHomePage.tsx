@@ -8,6 +8,7 @@ import {
   helpLocationText,
 } from '@/features/guardian-alerts/status-text'
 import { useGuardianStatus } from '@/features/guardian-alerts/use-guardian-status'
+import { PushOptInCard } from '@/features/push/ui/PushOptInCard'
 import { GuardianPageHeader } from '@/pages/guardian/GuardianPageHeader'
 import { MapPlaceholder } from '@/pages/guardian/MapPlaceholder'
 import { ProblemBox } from '@/pages/guardian/ProblemBox'
@@ -161,6 +162,10 @@ function StatusBody({ status }: { status: Status }) {
         title={hero.title}
         description={hero.description}
       />
+
+      {status.mode === 'idle' ? (
+        <PushOptInCard role="GUARDIAN" placement="home" />
+      ) : null}
 
       {alert && status.mode !== 'idle' ? (
         <p className="flex items-center gap-3 rounded-card bg-guardian-soft p-4 font-display text-card-title text-ink">

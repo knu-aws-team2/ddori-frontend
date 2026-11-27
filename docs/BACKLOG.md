@@ -20,7 +20,7 @@
 - [ ] P0 폴더 구조 만들기 (CLAUDE.md 참고)
 - [ ] P0 React Router 라우트 뼈대 (CLAUDE.md 화면 표의 경로) + 빈 페이지
 - [ ] P0 TanStack Query Provider, MSW 초기 설정
-- [ ] P1 PWA 매니페스트·아이콘 (vite-plugin-pwa)
+- [x] P1 PWA 매니페스트·아이콘 (vite-plugin-pwa)
 
 ## 1단계 · 디자인 기반 (11/26)
 
@@ -77,7 +77,7 @@ backend Swagger에서 실제 경로·요청·응답 형식을 확인하고, MSW 
 - [x] P1 모의 재난문자 발송 API로 데모 트리거 만들기 (관리자 로그인 필요, 보호자 토큰은 403)
 - [x] P1 학습 경로·레슨·문제·레슨 완료 API
 - [x] P1 배지 목록 API
-- [ ] P2 Web Push 알림
+- [x] P2 Web Push 알림
 
 ## 5단계 · 마무리 (11/27 밤 ~ 11/28 오전)
 

@@ -7,7 +7,9 @@ import {
   formatDistanceWalk,
   sortSheltersByDistance,
 } from '@/features/shelters/distance'
+import { setPushEnvironment } from '@/features/push/environment'
 import { server } from '@/mocks/node'
+import { createFakePushEnvironment } from '@/mocks/push-environment'
 import { scenarios } from '@/mocks/scenarios'
 import { mockDaeguBukguShelters } from '@/mocks/shelters'
 import { childToken } from '@/mocks/token'
@@ -410,8 +412,37 @@ describe('아이 메인 평상시 (K-01)', () => {
     ).toHaveTextContent('인터넷이 안 돼서 배지를 못 불러왔어요.')
   })
 
+  it('재난 알림 받기 카드가 내 배지 위에 있고, 이미 켰으면 숨긴다', async () => {
+    setPushEnvironment(createFakePushEnvironment())
+    renderHome()
+
+    const push = await screen.findByRole(
+      'region',
+      { name: '재난 알림 받기' },
+      FIRST_SCREEN,
+    )
+    const badges = await findBadgeSection()
+    expect(
+      push.compareDocumentPosition(badges) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    expect(
+      within(push).getByRole('button', { name: '알림 켜기' }),
+    ).toBeVisible()
+  })
+
+  it('이미 알림을 켰으면 카드를 두지 않는다', async () => {
+    setPushEnvironment(createFakePushEnvironment({ permission: 'granted' }))
+    renderHome()
+
+    await findBadgeSection()
+    expect(
+      screen.queryByRole('region', { name: '재난 알림 받기' }),
+    ).not.toBeInTheDocument()
+  })
+
   it('알림이 오면 K-01 대신 K-02 를 보여 준다', async () => {
     server.resetHandlers()
+    setPushEnvironment(createFakePushEnvironment())
     renderHome()
 
     expect(
@@ -419,6 +450,9 @@ describe('아이 메인 평상시 (K-01)', () => {
     ).toBeInTheDocument()
     expect(
       screen.queryByRole('region', { name: '내 배지' }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('region', { name: '재난 알림 받기' }),
     ).not.toBeInTheDocument()
   })
 })

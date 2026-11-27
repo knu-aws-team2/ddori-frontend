@@ -225,14 +225,17 @@ describe('MSW 행동 카드 묶음', () => {
     ['산사태', 4, '밖으로 나가지 말고 안에 있어요'],
     ['화재', 4, '불이 나면 "불이야!" 외쳐요'],
     ['폭염', 4, '되도록 밖에서 놀지 않아요'],
-  ])('%s 는 카드 %i장이고 첫 문장이 backend 와 같다', async (type, count, first) => {
-    const cards = await cardsOf(40, type)
-    expect(cards).toHaveLength(count)
-    expect(cards.map((card) => card.step)).toEqual(
-      Array.from({ length: count }, (_, index) => index + 1),
-    )
-    expect(cards[0]?.text).toBe(first)
-  })
+  ])(
+    '%s 는 카드 %i장이고 첫 문장이 backend 와 같다',
+    async (type, count, first) => {
+      const cards = await cardsOf(40, type)
+      expect(cards).toHaveLength(count)
+      expect(cards.map((card) => card.step)).toEqual(
+        Array.from({ length: count }, (_, index) => index + 1),
+      )
+      expect(cards[0]?.text).toBe(first)
+    },
+  )
 
   it('묶음이 없는 재난 종류(미세먼지)는 카드가 없다', async () => {
     await expect(cardsOf(41, '미세먼지')).resolves.toEqual([])
