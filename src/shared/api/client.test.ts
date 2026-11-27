@@ -51,6 +51,23 @@ describe('API 클라이언트', () => {
     expect(authorization).toBe('Bearer token-1')
   })
 
+  it('요청에 직접 넣은 Authorization 은 미들웨어가 바꾸지 않는다', async () => {
+    let authorization: string | null = null
+    server.use(
+      http.get('/api/guardians/me', ({ request }) => {
+        authorization = request.headers.get('Authorization')
+        return HttpResponse.json({ id: 1, loginId: 'g', name: '김보호' })
+      }),
+    )
+    setAccessToken('token-A')
+    await callApi(() =>
+      apiClient.GET('/api/guardians/me', {
+        headers: { Authorization: 'Bearer token-B' },
+      }),
+    )
+    expect(authorization).toBe('Bearer token-B')
+  })
+
   it('/api/auth/** 에는 토큰을 붙이지 않는다', async () => {
     let hasAuthorization = true
     server.use(
