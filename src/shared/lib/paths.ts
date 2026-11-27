@@ -8,6 +8,7 @@ export const paths = {
   guardianHome: '/guardian',
   guardianSettings: '/guardian/settings',
   childHome: '/child',
+  childSettings: '/child/settings',
   adminLogin: '/admin/login',
   adminHome: '/admin',
   adminMockAlerts: '/admin/mock-alerts',

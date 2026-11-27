@@ -21,6 +21,7 @@ import {
   listChildrenOf,
 } from '@/mocks/db'
 import { listGuardianAlertsFor } from '@/mocks/guardian-alerts'
+import { pushHandlers } from '@/mocks/push'
 import { isMockRegion, mockRegions } from '@/mocks/regions'
 import { shelterHandlers } from '@/mocks/shelters'
 import { sseResponse } from '@/mocks/sse'
@@ -376,6 +377,7 @@ export const handlers: RequestHandler[] = [
   ...tmapHandlers,
   ...trainingHandlers,
   ...askHandlers,
+  ...pushHandlers,
   ...commonHandlers,
 ]
 
