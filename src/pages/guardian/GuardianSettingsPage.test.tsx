@@ -162,6 +162,24 @@ describe('GuardianSettingsPage', () => {
     expect(router.state.location.pathname).toBe('/')
   })
 
+  // /guardian/shelter 는 아직 Header 가 없는 자리표시 화면이라 뺀다.
+  it.each(['/guardian', '/guardian/history'])(
+    '%s 의 Header 오른쪽 설정 링크로 설정 화면에 간다',
+    async (path) => {
+      const { user, router } = renderSettings(path)
+      await user.click(await screen.findByRole('link', { name: '설정' }))
+      expect(
+        await screen.findByRole('heading', { level: 1, name: '설정' }),
+      ).toBeInTheDocument()
+      expect(router.state.location.pathname).toBe('/guardian/settings')
+      // 설정 화면에서는 설정 링크가 지금 화면으로 표시된다.
+      expect(screen.getByRole('link', { name: '설정' })).toHaveAttribute(
+        'aria-current',
+        'page',
+      )
+    },
+  )
+
   it('보호자 홈의 설정 링크로 설정 화면에 간다', async () => {
     const { user, router } = renderSettings('/guardian')
     await user.click(await screen.findByRole('link', { name: '설정' }))

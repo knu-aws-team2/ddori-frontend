@@ -69,6 +69,7 @@ TypeScript는 typescript-eslint가 7을 아직 지원하지 않아 6.x에 맞춘
 | `/child/learn/lessons/:lessonId`     | 레슨 풀이(탭바 없음)                                               |
 | `/child/learn/ask`                   | 또또에게 묻기                                                      |
 | `/child/shelter`                     | K-08 대피소                                                        |
+| `/child/settings`                    | 아이 설정(내 정보, 배지 현황, 로그아웃). Figma에 없는 화면         |
 | `/guardian`                          | P-01~P-04 보호자 메인(아이 상태에 따라 한 화면)                    |
 | `/guardian/history`                  | P-05 기록                                                          |
 | `/guardian/shelter`                  | 대피처(K-08과 같은 화면, 보호자 탭)                                |
