@@ -29,10 +29,13 @@ function mockGeolocation(
 
 beforeEach(() => {
   setAccessToken(childToken(10))
+  // 각자 .env.local 에 키를 넣어 두어도 테스트는 키 없이 시작한다.
+  vi.stubEnv('VITE_TMAP_APP_KEY', '')
 })
 
 afterEach(() => {
   clearAccessToken()
+  vi.unstubAllEnvs()
   onlineManager.setOnline(true)
   Object.defineProperty(navigator, 'geolocation', {
     configurable: true,
@@ -117,13 +120,13 @@ describe('K-08 대피소 탭 (/child/shelter)', () => {
     expect(posAfter).not.toBe(posBefore)
   })
 
-  it('고른 대피소로 가는 길 보기 링크를 새 창으로 열고, 다른 카드를 고르면 링크가 바뀐다', async () => {
+  it('고른 대피소를 카카오맵에서 자세히 보는 작은 링크를 새 창으로 열고, 다른 카드를 고르면 링크가 바뀐다', async () => {
     const user = userEvent.setup()
     renderWithProviders(routes, { initialEntries: ['/child/shelter'] })
 
     const list = await screen.findByRole('list', { name: '대피소 목록' })
     const link = screen.getByRole('link', {
-      name: '경진초등학교까지 가는 길 보기 (지도 앱이 열려요)',
+      name: '경진초등학교까지 가는 길, 카카오맵에서 자세히 보기 (새 창)',
     })
     expect(link).toHaveAttribute(
       'href',
@@ -131,7 +134,9 @@ describe('K-08 대피소 탭 (/child/shelter)', () => {
     )
     expect(link).toHaveAttribute('target', '_blank')
     expect(link).toHaveAttribute('rel', 'noopener noreferrer')
-    expect(link).toHaveTextContent('가는 길 보기')
+    expect(link).toHaveTextContent('카카오맵에서 자세히 보기')
+    // 큰 버튼이 아니라 작은 보조 링크다.
+    expect(link).toHaveClass('text-meta')
 
     await user.click(
       within(list).getByRole('button', { name: /^산격초등학교/ }),
@@ -139,7 +144,7 @@ describe('K-08 대피소 탭 (/child/shelter)', () => {
 
     expect(
       screen.getByRole('link', {
-        name: '산격초등학교까지 가는 길 보기 (지도 앱이 열려요)',
+        name: '산격초등학교까지 가는 길, 카카오맵에서 자세히 보기 (새 창)',
       }),
     ).toHaveAttribute(
       'href',
@@ -150,7 +155,7 @@ describe('K-08 대피소 탭 (/child/shelter)', () => {
     ).not.toBeInTheDocument()
   })
 
-  it('내 위치를 찾아도 가는 길 링크에는 아이의 현재 위치를 넣지 않는다', async () => {
+  it('내 위치를 찾아도 카카오맵 링크에는 아이의 현재 위치를 넣지 않는다', async () => {
     const user = userEvent.setup()
     mockGeolocation((success) => {
       success({
@@ -167,7 +172,7 @@ describe('K-08 대피소 탭 (/child/shelter)', () => {
 
     const href =
       screen
-        .getByRole('link', { name: /까지 가는 길 보기/ })
+        .getByRole('link', { name: /까지 가는 길, 카카오맵에서 자세히 보기/ })
         .getAttribute('href') ?? ''
     expect(href).toMatch(/^https:\/\/map\.kakao\.com\/link\/to\//)
     expect(href).not.toContain('35.8951')
@@ -245,11 +250,13 @@ describe('K-08 대피소 탭 (/child/shelter)', () => {
     ).toBeInTheDocument()
     // 위치 권한이 없어도 길 안내는 대피소 좌표만으로 쓸 수 있다.
     expect(
-      screen.getByRole('link', { name: /까지 가는 길 보기/ }),
+      screen.getByRole('link', {
+        name: /까지 가는 길, 카카오맵에서 자세히 보기/,
+      }),
     ).toBeInTheDocument()
   })
 
-  it('고른 대피소에 좌표가 없으면 가는 길 보기 링크를 두지 않는다', async () => {
+  it('고른 대피소에 좌표가 없으면 카카오맵 링크를 두지 않는다', async () => {
     server.use(
       http.get(SHELTERS_PATH, () =>
         HttpResponse.json([
@@ -263,7 +270,7 @@ describe('K-08 대피소 탭 (/child/shelter)', () => {
       await screen.findByRole('list', { name: '대피소 목록' }),
     ).toBeInTheDocument()
     expect(
-      screen.queryByRole('link', { name: /가는 길 보기/ }),
+      screen.queryByRole('link', { name: /카카오맵에서 자세히 보기/ }),
     ).not.toBeInTheDocument()
   })
 
@@ -358,10 +365,10 @@ describe('K-08 대피소 탭 (/child/shelter)', () => {
     expect(
       screen.getByRole('button', { name: '다시 찾기' }),
     ).toBeInTheDocument()
-    // 찾을 대피소가 없으면 위치 안내도, 가는 길 보기 링크도 두지 않는다.
+    // 찾을 대피소가 없으면 위치 안내도, 카카오맵 링크도 두지 않는다.
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
     expect(
-      screen.queryByRole('link', { name: /가는 길 보기/ }),
+      screen.queryByRole('link', { name: /카카오맵에서 자세히 보기/ }),
     ).not.toBeInTheDocument()
     unmount()
 

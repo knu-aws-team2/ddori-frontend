@@ -1,4 +1,9 @@
-import type { StyleSpecification } from 'maplibre-gl'
+import type {
+  GeoJSONSourceSpecification,
+  LineLayerSpecification,
+  StyleSpecification,
+} from 'maplibre-gl'
+import type { RouteLine } from '@/features/shelters/route-guide'
 
 /**
  * 오픈스트리트맵 래스터 타일. Amazon Location 키가 생기기 전까지 쓰는 기본 지도다.
@@ -38,4 +43,89 @@ export function mapStyle(): string | StyleSpecification {
   const url: unknown = import.meta.env.VITE_MAP_STYLE_URL
   if (typeof url === 'string' && url.trim() !== '') return url.trim()
   return osmRasterStyle()
+}
+
+export const ROUTE_SOURCE_ID = 'shelter-route'
+export const ROUTE_LAYER_IDS = {
+  casing: 'shelter-route-casing',
+  route: 'shelter-route-line',
+  straight: 'shelter-route-straight',
+} as const
+
+const ROUTE_LINE_WIDTH = 5
+const ROUTE_CASING_WIDTH = 9
+const STRAIGHT_DASH = [1.5, 1.5]
+
+/** 디자인 토큰(CSS 변수) 값을 읽는다. 지도 스타일 객체에는 hex 를 쓰지 않고 토큰 값을 넣는다. */
+function tokenColor(name: string): string | undefined {
+  if (typeof document === 'undefined') return undefined
+  const value = getComputedStyle(document.documentElement)
+    .getPropertyValue(name)
+    .trim()
+  return value === '' ? undefined : value
+}
+
+function withColor(color: string | undefined) {
+  return color ? { 'line-color': color } : {}
+}
+
+/** 가는 길 선 데이터. 선이 없으면 빈 묶음이라 아무것도 그리지 않는다. */
+export function routeData(
+  line: RouteLine | null,
+): GeoJSONSourceSpecification['data'] {
+  return {
+    type: 'FeatureCollection',
+    features: line
+      ? [
+          {
+            type: 'Feature',
+            properties: { kind: line.kind },
+            geometry: { type: 'LineString', coordinates: line.coordinates },
+          },
+        ]
+      : [],
+  }
+}
+
+/**
+ * 가는 길 선 레이어. TMAP 길은 흰 테두리를 두른 굵기 5 의 primary-strong 선,
+ * 직선 대체는 같은 색 점선이다(실제 길이 아니라는 표시).
+ */
+export function routeLayers(): LineLayerSpecification[] {
+  const lineColor = withColor(tokenColor('--color-primary-strong'))
+  const casingColor = withColor(tokenColor('--color-surface'))
+  const layout: LineLayerSpecification['layout'] = {
+    'line-cap': 'round',
+    'line-join': 'round',
+  }
+  return [
+    {
+      id: ROUTE_LAYER_IDS.casing,
+      type: 'line',
+      source: ROUTE_SOURCE_ID,
+      filter: ['==', ['get', 'kind'], 'route'],
+      layout,
+      paint: { ...casingColor, 'line-width': ROUTE_CASING_WIDTH },
+    },
+    {
+      id: ROUTE_LAYER_IDS.route,
+      type: 'line',
+      source: ROUTE_SOURCE_ID,
+      filter: ['==', ['get', 'kind'], 'route'],
+      layout,
+      paint: { ...lineColor, 'line-width': ROUTE_LINE_WIDTH },
+    },
+    {
+      id: ROUTE_LAYER_IDS.straight,
+      type: 'line',
+      source: ROUTE_SOURCE_ID,
+      filter: ['==', ['get', 'kind'], 'straight'],
+      layout: { 'line-cap': 'butt', 'line-join': 'round' },
+      paint: {
+        ...lineColor,
+        'line-width': ROUTE_LINE_WIDTH,
+        'line-dasharray': STRAIGHT_DASH,
+      },
+    },
+  ]
 }

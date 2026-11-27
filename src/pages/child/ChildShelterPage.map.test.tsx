@@ -1,7 +1,10 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { http, HttpResponse } from 'msw'
 import { routes } from '@/app/routes'
+import { TMAP_PEDESTRIAN_ENDPOINT } from '@/features/shelters/walking-route'
+import { server } from '@/mocks/node'
 import { childToken } from '@/mocks/token'
 import { clearAccessToken, setAccessToken } from '@/shared/api/access-token'
 import { renderWithProviders } from '@/shared/test/render-with-providers'
@@ -23,6 +26,26 @@ const fake = vi.hoisted(() => {
     remove = vi.fn()
     touchZoomRotate = { disableRotation: vi.fn() }
     keyboard = { disableRotation: vi.fn() }
+    sources = new Map<
+      string,
+      { data: unknown; setData: (data: unknown) => void }
+    >()
+    layers: Array<{ id: string; source: string } & Record<string, unknown>> = []
+    addSource = vi.fn((id: string, spec: { data: unknown }) => {
+      const source = {
+        data: spec.data,
+        setData(data: unknown) {
+          source.data = data
+        },
+      }
+      this.sources.set(id, source)
+      return this
+    })
+    getSource = vi.fn((id: string) => this.sources.get(id))
+    addLayer = vi.fn((layer: FakeMap['layers'][number]) => {
+      this.layers.push(layer)
+      return this
+    })
 
     constructor(options: FakeMap['options']) {
       state.createAttempts += 1
@@ -113,6 +136,21 @@ function stubWebGL2(available = true) {
   )
 }
 
+// 가장 가까운 대피소는 산격초등학교(35.89441673, 128.606952)다.
+function mockMyLocation() {
+  Object.defineProperty(navigator, 'geolocation', {
+    configurable: true,
+    value: {
+      getCurrentPosition: (success: PositionCallback) =>
+        success({
+          coords: { latitude: 35.8951, longitude: 128.6083 },
+        } as GeolocationPosition),
+      watchPosition: vi.fn(),
+      clearWatch: vi.fn(),
+    },
+  })
+}
+
 function activeMarkers() {
   return fake.markers.filter((marker) => !marker.removed)
 }
@@ -126,13 +164,18 @@ async function renderReadyMap() {
   expect(
     screen.getByRole('img', { name: '경진초등학교 위치 지도' }),
   ).toBeInTheDocument()
-  act(() => map.fire('idle'))
+  act(() => {
+    map.fire('load')
+    map.fire('idle')
+  })
   const region = screen.getByRole('region', { name: '가까운 대피소 지도' })
   return { map, region }
 }
 
 beforeEach(() => {
   setAccessToken(childToken(10))
+  // 각자 .env.local 에 키를 넣어 두어도 테스트는 키 없이 시작한다.
+  vi.stubEnv('VITE_TMAP_APP_KEY', '')
   fake.maps.length = 0
   fake.markers.length = 0
   fake.throwOnCreate = false
@@ -187,9 +230,9 @@ describe('K-08 대피소 탭 실제 지도', () => {
     )
     expect(options).toMatchObject({ animate: false })
     expect(options.padding).toBeDefined()
-    // 목록과 가는 길 보기는 지도와 함께 그대로 있다.
+    // 목록과 카카오맵 링크는 지도와 함께 그대로 있다.
     expect(
-      screen.getByRole('link', { name: /까지 가는 길 보기/ }),
+      screen.getByRole('link', { name: /카카오맵에서 자세히 보기/ }),
     ).toBeInTheDocument()
   })
 
@@ -249,7 +292,7 @@ describe('K-08 대피소 탭 실제 지도', () => {
     expect(fake.markers).toHaveLength(5)
   })
 
-  it('핀을 누르면 카드 선택과 가는 길 보기가 그 대피소로 바뀐다', async () => {
+  it('핀을 누르면 카드 선택과 카카오맵 링크가 그 대피소로 바뀐다', async () => {
     stubWebGL2()
     const user = userEvent.setup()
     const { region } = await renderReadyMap()
@@ -267,7 +310,7 @@ describe('K-08 대피소 탭 실제 지도', () => {
     ).toHaveAttribute('aria-pressed', 'false')
     expect(
       screen.getByRole('link', {
-        name: '복현초등학교까지 가는 길 보기 (지도 앱이 열려요)',
+        name: '복현초등학교까지 가는 길, 카카오맵에서 자세히 보기 (새 창)',
       }),
     ).toBeInTheDocument()
   })
@@ -327,7 +370,7 @@ describe('K-08 대피소 탭 실제 지도', () => {
     expect(document.querySelector('[data-shelter-map]')).toBeNull()
     expect(map.remove).toHaveBeenCalled()
     expect(
-      screen.getByRole('link', { name: /까지 가는 길 보기/ }),
+      screen.getByRole('link', { name: /카카오맵에서 자세히 보기/ }),
     ).toBeInTheDocument()
   })
 
@@ -368,5 +411,103 @@ describe('K-08 대피소 탭 실제 지도', () => {
     ).toBeInTheDocument()
     expect(fake.maps).toHaveLength(0)
     expect(document.querySelector('[data-shelter-map]')).toBeNull()
+  })
+
+  it('내 위치가 없으면 가는 길 선을 그리지 않는다', async () => {
+    stubWebGL2()
+    const { map } = await renderReadyMap()
+
+    const source = map.sources.get('shelter-route')
+    expect(source?.data).toEqual({ type: 'FeatureCollection', features: [] })
+  })
+
+  it('TMAP 경로를 받으면 흰 테두리를 두른 굵기 5 선으로 그리고 내 위치, 대피소, 길이 다 보이게 맞춘다', async () => {
+    stubWebGL2()
+    vi.stubEnv('VITE_TMAP_APP_KEY', 'test-tmap-key')
+    // 스타일 객체 색은 CSS 변수(토큰)에서 읽는다.
+    document.documentElement.style.setProperty(
+      '--color-primary-strong',
+      'rgb(1, 2, 3)',
+    )
+    document.documentElement.style.setProperty(
+      '--color-surface',
+      'rgb(4, 5, 6)',
+    )
+    mockMyLocation()
+    const user = userEvent.setup()
+    const { map } = await renderReadyMap()
+
+    await user.click(screen.getByRole('button', { name: '내 위치로 찾기' }))
+    await screen.findByText(/^걸어서 \d+분, \d+ m$/)
+
+    const layers = Object.fromEntries(map.layers.map((l) => [l.id, l]))
+    expect(layers['shelter-route-line']).toMatchObject({
+      type: 'line',
+      source: 'shelter-route',
+      paint: { 'line-width': 5, 'line-color': 'rgb(1, 2, 3)' },
+    })
+    expect(layers['shelter-route-casing']).toMatchObject({
+      type: 'line',
+      paint: { 'line-color': 'rgb(4, 5, 6)' },
+    })
+    expect(
+      map.layers.findIndex((l) => l.id === 'shelter-route-casing'),
+    ).toBeLessThan(map.layers.findIndex((l) => l.id === 'shelter-route-line'))
+    const data = map.sources.get('shelter-route')?.data as {
+      features: {
+        properties: { kind: string }
+        geometry: { coordinates: number[][] }
+      }[]
+    }
+    expect(data.features).toHaveLength(1)
+    expect(data.features[0].properties.kind).toBe('route')
+    // 목업 경로는 ㄱ자라 내 위치, 꺾는 점, 대피소 세 점이다.
+    expect(data.features[0].geometry.coordinates).toEqual([
+      [128.6083, 35.8951],
+      [128.60695, 35.8951],
+      [128.60695, 35.89442],
+    ])
+    const [bounds] = map.fitBounds.mock.calls.at(-1)!
+    expect(
+      (bounds as InstanceType<typeof fake.FakeLngLatBounds>).points,
+    ).toEqual(
+      expect.arrayContaining([
+        [128.6083, 35.8951],
+        [128.60695, 35.8951],
+        [128.606952, 35.89441673],
+      ]),
+    )
+    document.documentElement.style.removeProperty('--color-primary-strong')
+    document.documentElement.style.removeProperty('--color-surface')
+  })
+
+  it('경로를 못 받으면 내 위치와 고른 대피소를 잇는 점선 직선을 그린다', async () => {
+    stubWebGL2()
+    vi.stubEnv('VITE_TMAP_APP_KEY', 'test-tmap-key')
+    server.use(http.post(TMAP_PEDESTRIAN_ENDPOINT, () => HttpResponse.error()))
+    mockMyLocation()
+    const user = userEvent.setup()
+    const { map } = await renderReadyMap()
+
+    await user.click(screen.getByRole('button', { name: '내 위치로 찾기' }))
+    await screen.findByText('실제 길은 다를 수 있어요')
+
+    const data = map.sources.get('shelter-route')?.data as {
+      features: {
+        properties: { kind: string }
+        geometry: { coordinates: number[][] }
+      }[]
+    }
+    expect(data.features[0].properties.kind).toBe('straight')
+    expect(data.features[0].geometry.coordinates).toEqual([
+      [128.6083, 35.8951],
+      [128.606952, 35.89441673],
+    ])
+    const straight = map.layers.find((l) => l.id === 'shelter-route-straight')
+    expect(straight).toMatchObject({
+      type: 'line',
+      filter: ['==', ['get', 'kind'], 'straight'],
+      paint: { 'line-width': 5, 'line-dasharray': expect.any(Array) },
+    })
   })
 })

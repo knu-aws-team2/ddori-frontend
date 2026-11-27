@@ -4,12 +4,19 @@ import {
   Map as MapLibreMap,
   Marker,
   setWorkerUrl,
+  type GeoJSONSource,
   type LngLatLike,
 } from 'maplibre-gl'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Coords } from '@/features/shelters/distance'
-import { mapStyle } from '@/features/shelters/map-style'
+import {
+  mapStyle,
+  ROUTE_SOURCE_ID,
+  routeData,
+  routeLayers,
+} from '@/features/shelters/map-style'
+import type { RouteLine } from '@/features/shelters/route-guide'
 
 // maplibre-gl 은 자기 파일 옆에서 워커 파일을 찾는다. 번들하면 그 자리가 바뀌므로 Vite 가 내보낸 주소를 알려 준다.
 setWorkerUrl(workerUrl)
@@ -26,6 +33,8 @@ export type ShelterMapProps = {
   selectedId: number | null
   /** 내 위치. 화면 안 지도에만 그리고 URL, 로그, 저장소에 남기지 않는다 */
   userCoords: Coords | null
+  /** 내 위치에서 고른 대피소까지 그릴 선(TMAP 길이나 직선 대체). 내 위치가 없으면 null */
+  route?: RouteLine | null
   onSelect: (id: number) => void
   /** 첫 화면을 다 그렸을 때 한 번 부른다 */
   onReady: () => void
@@ -67,6 +76,7 @@ type MarkerEntry = {
 type SyncState = {
   shelterKey: string | null
   userKey: string | null
+  routeKey: string | null
   selectedId: number | null
   markers: Map<number, MarkerEntry>
   userMarker: Marker | null
@@ -76,6 +86,7 @@ function emptySync(): SyncState {
   return {
     shelterKey: null,
     userKey: null,
+    routeKey: null,
     selectedId: null,
     markers: new Map(),
     userMarker: null,
@@ -159,12 +170,14 @@ export function ShelterMap({
   shelters,
   selectedId,
   userCoords,
+  route = null,
   onSelect,
   onReady,
   onFail,
   hidden = false,
 }: ShelterMapProps) {
   const containerRef = useRef<HTMLDivElement>(null)
+  const [styleLoaded, setStyleLoaded] = useState(false)
   const mapRef = useRef<MapLibreMap | null>(null)
   const syncRef = useRef<SyncState>(emptySync())
   const callbacksRef = useRef({ onSelect, onReady, onFail })
@@ -197,6 +210,9 @@ export function ShelterMap({
     }
     map.touchZoomRotate.disableRotation()
     map.keyboard.disableRotation()
+
+    // 선 레이어는 스타일을 다 받은 뒤에만 더할 수 있다.
+    map.on('load', () => setStyleLoaded(true))
 
     let ready = false
     map.on('idle', () => {
@@ -282,6 +298,36 @@ export function ShelterMap({
       }
     }
   }, [shelters, selectedId, userCoords])
+
+  // 가는 길 선을 그린다. 같은 선이면 아무것도 하지 않는다.
+  // TMAP 길이 오면 내 위치, 고른 대피소, 길이 다 보이게 맞춘다. 직선 대체는 위에서 맞춘 화면을 그대로 둔다.
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map || !styleLoaded) return
+    const sync = syncRef.current
+    const routeKey = route
+      ? `${route.kind}:${route.coordinates.map((p) => p.join(',')).join(';')}`
+      : ''
+    if (routeKey === sync.routeKey) return
+    sync.routeKey = routeKey
+
+    const data = routeData(route)
+    const source = map.getSource<GeoJSONSource>(ROUTE_SOURCE_ID)
+    if (source) {
+      source.setData(data)
+    } else {
+      map.addSource(ROUTE_SOURCE_ID, { type: 'geojson', data })
+      for (const layer of routeLayers()) map.addLayer(layer)
+    }
+
+    if (route?.kind !== 'route' || route.coordinates.length === 0) return
+    const bounds = new LngLatBounds(route.coordinates[0], route.coordinates[0])
+    for (const point of route.coordinates) bounds.extend(point)
+    if (userCoords) bounds.extend(lngLat(userCoords))
+    const selected = shelters.find((s) => s.id === selectedId)
+    if (selected) bounds.extend(lngLat(selected))
+    map.fitBounds(bounds, { padding: FIT_PADDING, maxZoom: FIT_MAX_ZOOM })
+  }, [styleLoaded, route, userCoords, shelters, selectedId])
 
   // 바깥 상자가 자리와 숨김을 맡는다. 안쪽 상자는 maplibre-gl CSS(.maplibregl-map)가 position 을 덮어쓰기 때문이다.
   return (

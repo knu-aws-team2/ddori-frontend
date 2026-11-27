@@ -1,6 +1,7 @@
 import { Component, lazy, Suspense, useState, type ReactNode } from 'react'
 import type { Shelter } from '@/entities/shelter/api'
 import type { Coords } from '@/features/shelters/distance'
+import type { RouteLine } from '@/features/shelters/route-guide'
 import type { MapShelter } from '@/features/shelters/ui/ShelterMap'
 
 // maplibre-gl 과 그 CSS 는 대피소 탭에서만 쓰므로 따로 나눠 늦게 불러온다.
@@ -67,6 +68,8 @@ type ShelterMapViewProps = {
   shelters: readonly Shelter[]
   selectedId: number | null
   userCoords: Coords | null
+  /** 내 위치에서 고른 대피소까지 그릴 선. 없으면 null */
+  route: RouteLine | null
   onSelect: (id: number) => void
   /** 지도를 불러오는 동안과 못 쓸 때 보여 줄 지도 자리 그림 */
   fallback: ReactNode
@@ -80,6 +83,7 @@ export function ShelterMapView({
   shelters,
   selectedId,
   userCoords,
+  route,
   onSelect,
   fallback,
 }: ShelterMapViewProps) {
@@ -99,6 +103,7 @@ export function ShelterMapView({
             shelters={mapShelters}
             selectedId={selectedId}
             userCoords={userCoords}
+            route={route}
             onSelect={onSelect}
             onReady={() => setReady(true)}
             onFail={() => setFailed(true)}

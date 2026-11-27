@@ -7,11 +7,18 @@ import {
   shelterPinPosition,
   sortSheltersByDistance,
 } from '@/features/shelters/distance'
+import {
+  formatRouteGuide,
+  formatStraightGuide,
+  type RouteGuide,
+  useShelterRoute,
+} from '@/features/shelters/route-guide'
 import { ShelterMapView } from '@/features/shelters/ui/ShelterMapView'
 import {
   type DeviceLocationStatus,
   useDeviceLocation,
 } from '@/features/shelters/use-device-location'
+import { tmapAppKey } from '@/features/shelters/walking-route'
 import { isApiError } from '@/shared/api/api-error'
 import { Button } from '@/shared/ui/Button'
 import { Header } from '@/shared/ui/Header'
@@ -86,6 +93,40 @@ function locationButtonLabel(status: DeviceLocationStatus): string {
   return '내 위치로 찾기'
 }
 
+function RouteGuidePanel({ guide }: { guide: RouteGuide }) {
+  if (guide.kind === 'none') return null
+  const box = 'rounded-md bg-surface-muted px-4 py-3 text-center'
+  if (guide.kind === 'need-location') {
+    return (
+      <p className={`${box} text-body-sm text-ink-muted`}>
+        내 위치로 찾기를 누르면 가는 길을 보여 줘요
+      </p>
+    )
+  }
+  if (guide.kind === 'loading') {
+    return (
+      <p role="status" className={`${box} text-body-sm text-ink-muted`}>
+        길을 찾고 있어요
+      </p>
+    )
+  }
+  if (guide.kind === 'route') {
+    return (
+      <p className={`${box} font-display text-section text-ink`}>
+        {formatRouteGuide(guide.route)}
+      </p>
+    )
+  }
+  return (
+    <div className={`${box} flex flex-col gap-0.5`}>
+      <p className="font-display text-title-sm text-ink">
+        {formatStraightGuide(guide.meters, guide.direction)}
+      </p>
+      <p className="text-meta text-ink-muted">실제 길은 다를 수 있어요</p>
+    </div>
+  )
+}
+
 /**
  * K-08 대피소 탭(/child/shelter). Figma 52:481.
  * 우리 동네 지진 옥외대피소를 지도 자리와 카드 목록으로 보여 준다.
@@ -114,6 +155,12 @@ export function ChildShelterPage() {
     : null
   const hasShelters = !isPending && !isError && sorted.length > 0
   const notice = locationNotice(location.status, hasShelters)
+  // 경로 요청에는 아이의 현재 위치가 TMAP(SK) 서버로 간다. 아이가 "내 위치로 찾기"를 눌러 위치를 얻은 뒤에만 부른다.
+  const route = useShelterRoute({
+    userCoords: location.coords,
+    shelter: selectedShelter,
+    appKey: tmapAppKey(),
+  })
 
   return (
     <main className="flex flex-col gap-3 pt-7.5 pb-4">
@@ -190,12 +237,13 @@ export function ChildShelterPage() {
             className="rounded-card bg-primary-subtle p-2"
           >
             {/* 실제 지도(MapLibre)는 늦게 불러온다(#86). 불러오는 동안과 못 쓸 때는 지도 자리 그림을 그대로 둔다.
-                지도는 보조 수단이라 같은 정보와 고르기가 아래 목록에 있고, 길 안내는 아래 버튼으로 지도 앱을 연다.
+                지도는 보조 수단이라 같은 정보와 고르기가 아래 목록에 있다. 가는 길 선은 내 위치를 찾은 뒤에만 그린다.
                 내 위치는 이 화면 지도에만 그리고 URL, 로그, 저장소에 남기지 않는다. */}
             <ShelterMapView
               shelters={visibleItems.map((item) => item.shelter)}
               selectedId={selectedShelter?.id ?? null}
               userCoords={location.coords}
+              route={route.line}
               onSelect={setSelectedId}
               fallback={
                 <MapPlaceholder
@@ -213,18 +261,19 @@ export function ChildShelterPage() {
             />
           </section>
 
-          {/* 길 안내는 휴대폰 지도 앱(카카오맵)의 길찾기 화면을 여는 링크다(#86 A안).
-              링크에는 대피소 이름과 좌표만 넣고 아이의 현재 위치는 넣지 않는다. 출발지는 지도 앱이 정한다. */}
+          {/* 가는 길 안내(#86). 내 위치를 찾은 뒤에만 TMAP 보행자 경로를 부르고, 키가 없거나 실패하면 직선으로 어림한다.
+              카카오맵 링크에는 대피소 이름과 좌표만 넣고 아이의 현재 위치는 넣지 않는다. 출발지는 지도 앱이 정한다. */}
+          <RouteGuidePanel guide={route.guide} />
           {directionsUrl && selectedShelter ? (
-            <Button
-              to={directionsUrl}
+            <a
+              href={directionsUrl}
               target="_blank"
               rel="noopener noreferrer"
-              icon="pin"
-              aria-label={`${selectedShelter.name ?? '대피소'}까지 가는 길 보기 (지도 앱이 열려요)`}
+              aria-label={`${selectedShelter.name ?? '대피소'}까지 가는 길, 카카오맵에서 자세히 보기 (새 창)`}
+              className="inline-flex min-h-11 cursor-pointer items-center gap-1 self-center rounded-md px-3 text-meta font-bold text-ink-muted underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
             >
-              가는 길 보기
-            </Button>
+              카카오맵에서 자세히 보기
+            </a>
           ) : null}
 
           <ul aria-label="대피소 목록" className="flex flex-col gap-3">
