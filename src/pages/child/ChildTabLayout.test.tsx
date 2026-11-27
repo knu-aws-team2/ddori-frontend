@@ -1,8 +1,9 @@
-import { screen, within } from '@testing-library/react'
+import { act, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { routes } from '@/app/routes'
+import { alertKeys } from '@/entities/alert/api'
 import { markAlertRedirected } from '@/entities/alert/redirected'
 import { server } from '@/mocks/node'
 import { childToken } from '@/mocks/token'
@@ -54,11 +55,20 @@ describe('아이 탭바의 학습 잠금 표시', () => {
     expect(router.state.location.pathname).toBe('/child')
   })
 
-  it('평상시에는 자물쇠 없이 학습 탭을 그대로 둔다', async () => {
+  it('알림 목록을 다시 받아 비어 있으면 학습 탭의 잠금을 푼다', async () => {
+    const { queryClient } = renderWithProviders(routes, {
+      initialEntries: ['/child/shelter'],
+    })
+    await menu().findByRole(
+      'link',
+      { name: '학습, 재난 중이라 잠겨 있어요' },
+      FIRST_SCREEN,
+    )
     server.use(http.get(ALERTS, () => HttpResponse.json([])))
-    renderWithProviders(routes, { initialEntries: ['/child/shelter'] })
-    await screen.findByRole('list', { name: '대피소 목록' }, FIRST_SCREEN)
-    const learn = menu().getByRole('link', { name: '학습' })
+    await act(async () => {
+      await queryClient.invalidateQueries({ queryKey: alertKeys.childList() })
+    })
+    const learn = await menu().findByRole('link', { name: '학습' })
     expect(learn).not.toHaveAttribute('data-locked')
   })
 })
