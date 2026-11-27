@@ -152,9 +152,11 @@ export function LevelProgressBubble({
           aria-label={m.levelPopoverLabel}
           className={[
             'absolute top-full left-1/2 z-20 mt-2 w-52 -translate-x-1/2 rounded-md border border-info/15 bg-surface p-3 shadow-thumb',
-            // 열릴 때만 버블 쪽(위 가운데, 꼬리 자리)에서 펼쳐진다. ease-snappy 는 앞 100ms 에 거의 끝나 바로 나타나 보여서, 덜 급한 ease-out 으로 300ms 동안 펼친다. -translate-x-1/2 는 translate 속성이라 scale 과 겹치지 않는다.
-            // 닫힐 때는 조건부 렌더라 바로 사라진다. 움직임 줄이기면 커지지 않고 옅게만 나타난다.
-            'origin-top transition-[opacity,scale] duration-300 ease-out starting:scale-90 starting:opacity-0 motion-reduce:starting:scale-100',
+            // 열릴 때만 버블 쪽(위 가운데, 꼬리 자리)에서 펼쳐진다.
+            // ease-snappy 는 앞 100ms 에 거의 끝나 바로 나타나 보여서 덜 급한 ease-out 으로 300ms 동안 펼친다.
+            // -translate-x-1/2 는 translate 속성이라 scale 과 겹치지 않고, 닫힐 때는 조건부 렌더라 바로 사라진다.
+            // 움직임 줄이기면 scale 전환을 끄고 옅게만 나타난다.
+            'origin-top transition-[opacity,scale] duration-300 ease-out starting:scale-90 starting:opacity-0 motion-reduce:transition-opacity motion-reduce:starting:scale-100',
           ].join(' ')}
         >
           <span
