@@ -43,7 +43,8 @@ const MAX_LIST_SIZE = 20
 
 // backend 처럼 변환 전(PENDING)이나 실패(FAILED)면 재난 종류별 기본 문장을 쓴다.
 const DEFAULT_MESSAGES: Readonly<Record<string, string>> = {
-  지진: '땅이 흔들리는 지진 알림이 왔어요. 머리를 보호하고 어른 말을 들어요.',
+  // backend FallbackSentences 와 같은 문장이다(#156). 원문을 모르는 기본 문장이라 행동 안내를 넣지 않는다.
+  지진: '땅이 흔들리는 지진 알림이 왔어요. 가까운 어른과 함께 안내를 확인해요.',
   호우: '비가 많이 온다는 알림이 왔어요. 물가에 가지 말고 안전한 곳에 있어요.',
   폭염: '아주 더운 날이라는 알림이 왔어요. 물을 자주 마시고 그늘에 있어요.',
 }
@@ -61,7 +62,8 @@ function defaultMessage(disasterType: string): string {
 const EARTHQUAKE_CARDS: readonly string[] = [
   '책상 밑으로 들어가 다리를 잡아요',
   '흔들림이 멈추면 계단으로 나가요',
-  '가방이나 손으로 머리를 감싸요',
+  // 원문 "건물 밖에서는 가방이나 손으로 머리를 보호"의 조건을 살린 문장이다(#156, backend 시드도 같이 고친다)
+  '밖에 나오면 가방으로 머리를 감싸요',
   '운동장처럼 넓은 곳으로 가요',
 ]
 const WATER_CARDS: readonly string[] = [

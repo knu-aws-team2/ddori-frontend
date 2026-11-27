@@ -83,6 +83,22 @@ describe('MSW 시나리오', () => {
     expect(isScenarioName(name)).toBe(true)
   })
 
+  it('voice-polly 의 지진 알림 문장은 원문에 있는 행동만 쓴다(#156)', async () => {
+    server.use(...scenarios['voice-polly'])
+    const detail = (await (
+      await fetch(
+        new URL('/api/children/me/alerts/31', window.location.origin),
+        {
+          headers: { Authorization: `Bearer ${childToken(10)}` },
+        },
+      )
+    ).json()) as { originalMessage: string; easyMessage: string }
+    expect(detail.originalMessage).toContain('낙하물에 유의하고 넓은 곳으로')
+    expect(detail.easyMessage).toBe(
+      '땅이 흔들려요. 떨어지는 물건을 조심하고 넓은 곳으로 가요.',
+    )
+  })
+
   it.each([
     ['alert-water', 20, '호우', 4],
     ['alert-fire', 21, '화재', 4],
