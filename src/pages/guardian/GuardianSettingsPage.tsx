@@ -32,6 +32,7 @@ import { Icon } from '@/shared/ui/Icon'
  * - 보호자 연락처: backend 에 보호자 연락처가 없다. 대신 내 정보(GET /api/guardians/me)의 이름과 아이디로 "내 계정" 카드를 둔다.
  * - 배지 현황: 보호자용 배지 API(GET /api/guardians/me/children/{childId}/badges)로 연결된 아이마다 배지 5종을 보여 준다.
  *   아이 목록을 불러오는 중이거나 실패했거나 아이가 없으면 위 "연결된 아이" 카드가 안내하므로 이 카드는 두지 않는다.
+ * - 카드 순서: 연결된 아이, 재난 알림 받기, 배지 현황, 내 계정. 급한 설정(아이 연결, 알림)을 위에 둔다.
  * - 로그아웃: 시안에 없지만 시연에 필요해 맨 아래에 둔다.
  */
 export function GuardianSettingsPage() {
@@ -45,9 +46,9 @@ export function GuardianSettingsPage() {
       <GuardianPageHeader childName={children.data?.[0]?.name} />
 
       <ChildrenCard query={children} />
+      <PushOptInCard role="GUARDIAN" placement="settings" />
       <BadgesCard query={children} />
       <AccountCard />
-      <PushOptInCard role="GUARDIAN" placement="settings" />
 
       <p className="text-meta text-ink-muted">{m.under14}</p>
 
