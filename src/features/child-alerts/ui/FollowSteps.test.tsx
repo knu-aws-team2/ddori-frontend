@@ -153,6 +153,27 @@ describe('FollowSteps: 한 번에 한 단계씩 (#157, ALERT-03)', () => {
     ).toHaveClass('animate-help-in')
   })
 
+  it('카드가 나중에 도착하면 화면을 움직이지 않고, 첫 카드도 올라오지 않는다', async () => {
+    // 상세를 다시 불러와 성공했거나, 카드 없는 알림을 보다가 카드 있는 알림이 새로 온 경우다.
+    // 아이가 누르지 않았는데 첫 카드로 내려가면 응답 버튼이 화면 위로 밀려난다
+    const scroll = vi.fn()
+    Element.prototype.scrollIntoView = scroll
+    const { rerender } = render(<Harness cards={[]} />)
+    rerender(<Harness cards={CARDS} />)
+
+    const follow = within(screen.getByRole('region', { name: '따라 해요' }))
+    expect(follow.getAllByRole('button')).toHaveLength(1)
+    expect(scroll).not.toHaveBeenCalled()
+    expect(follow.getByRole('listitem')).not.toHaveClass('animate-help-in')
+
+    // 그 뒤에 체크해서 나온 카드는 평소처럼 올라오고 스크롤한다
+    await userEvent.setup().click(follow.getByRole('button'))
+    expect(scroll).toHaveBeenCalledTimes(1)
+    expect(
+      follow.getByRole('button', { name: CARDS[1]!.text }).closest('li'),
+    ).toHaveClass('animate-help-in')
+  })
+
   it('카드가 없으면 따라 해요 칸을 그리지 않는다', () => {
     render(<Harness cards={[]} />)
     expect(
