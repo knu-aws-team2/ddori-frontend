@@ -1,0 +1,43 @@
+// 재난 알림 받기 카드 문구. 아이는 해요체, 보호자는 높임말이다. 중간점과 em-dash 는 쓰지 않는다.
+
+type RoleCopy = {
+  prompt: string
+  done: string
+  granted: string
+  denied: string
+  iosBrowser: string
+  unsupported: string
+  unavailable: string
+  error: string
+}
+
+export const pushMessages = {
+  title: '재난 알림 받기',
+  enable: '알림 켜기',
+  enabling: '켜는 중...',
+  retry: '다시 해 보기',
+  child: {
+    prompt: '앱을 닫아도 재난 알림이 오면 바로 알려 줘요.',
+    done: '알림을 켰어요.',
+    granted: '알림을 받고 있어요.',
+    denied: '알림이 꺼져 있어요. 어른에게 설정에서 켜 달라고 해요.',
+    iosBrowser:
+      '홈 화면에 추가하면 알림을 받을 수 있어요. 공유 버튼을 누르고 홈 화면에 추가를 골라요.',
+    unsupported: '이 브라우저에서는 알림을 받을 수 없어요.',
+    unavailable: '지금은 알림을 켤 수 없어요. 잠시 뒤에 다시 해 봐요.',
+    error: '알림을 켜지 못했어요. 인터넷을 확인하고 다시 눌러 줘요.',
+  },
+  guardian: {
+    prompt:
+      '앱을 닫아도 아이에게 재난 알림이 가거나 아이가 응답하면 알려 드려요.',
+    done: '알림을 켰어요.',
+    granted: '알림을 받고 있어요.',
+    denied: '알림이 꺼져 있어요. 휴대폰 설정에서 또리 알림을 켜 주세요.',
+    iosBrowser:
+      '홈 화면에 추가하면 알림을 받을 수 있어요. 공유 버튼을 누르고 홈 화면에 추가를 골라 주세요.',
+    unsupported:
+      '이 브라우저에서는 알림을 받을 수 없어요. 크롬이나 사파리로 열어 주세요.',
+    unavailable: '지금은 알림을 켤 수 없어요. 잠시 뒤에 다시 해 주세요.',
+    error: '알림을 켜지 못했어요. 인터넷을 확인하고 다시 눌러 주세요.',
+  },
+} satisfies Record<string, unknown> & { child: RoleCopy; guardian: RoleCopy }
