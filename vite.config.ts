@@ -65,7 +65,8 @@ const pwa = VitePWA({
   // 아이콘은 injectManifest 의 globPatterns 가 이미 담는다. 중복 항목을 만들지 않는다.
   includeManifestIcons: false,
   injectManifest: {
-    globPatterns: ['**/*.{js,css,html,png,svg,webmanifest}'],
+    // 매니페스트는 플러그인이 따로 넣으므로 여기서 빼서 두 번 들어가지 않게 한다.
+    globPatterns: ['**/*.{js,css,html,png,svg}'],
     // 해시 이름이라 HTTP 캐시가 1년 간다. 이미지와 관리자 화면은 precache 에서 빼서 SW 활성화를 빠르게 한다.
     globIgnores: ['mockServiceWorker.js', 'assets/*.png', 'assets/Admin*.js'],
   },
