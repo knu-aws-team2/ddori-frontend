@@ -1,0 +1,67 @@
+import { parsePushPayload, safePushUrl, type PushType } from '../entities/push/payload'
+
+export type SwMessage =
+  | { kind: 'ddori:push'; type: PushType; alertId: number }
+  | { kind: 'ddori:navigate'; url: string }
+
+export type SwClient = {
+  url: string
+  focus(): Promise<unknown>
+  postMessage(message: SwMessage): void
+}
+
+export const FALLBACK_NOTIFICATION = { title: '또리', body: '새 알림이 왔어요.', url: '/' }
+
+const ICON = '/icons/icon-192.png'
+
+export async function handlePush(
+  raw: unknown,
+  deps: {
+    showNotification(title: string, options: NotificationOptions): Promise<void>
+    matchAll(): Promise<readonly SwClient[]>
+  },
+): Promise<void> {
+  const payload = parsePushPayload(raw)
+  if (!payload) {
+    await deps.showNotification(FALLBACK_NOTIFICATION.title, {
+      body: FALLBACK_NOTIFICATION.body,
+      icon: ICON,
+      badge: ICON,
+      lang: 'ko',
+      data: { url: FALLBACK_NOTIFICATION.url },
+    })
+    return
+  }
+  await deps.showNotification(payload.title, {
+    body: payload.body,
+    icon: ICON,
+    badge: ICON,
+    tag: `${payload.type}-${payload.alertId}`,
+    lang: 'ko',
+    data: { url: payload.url },
+  })
+  const clients = await deps.matchAll()
+  for (const client of clients) {
+    client.postMessage({ kind: 'ddori:push', type: payload.type, alertId: payload.alertId })
+  }
+}
+
+export async function handleNotificationClick(
+  data: unknown,
+  deps: {
+    origin: string
+    matchAll(): Promise<readonly SwClient[]>
+    openWindow(url: string): Promise<unknown>
+  },
+): Promise<void> {
+  const rawUrl = typeof data === 'object' && data !== null ? (data as { url?: unknown }).url : undefined
+  const url = safePushUrl(rawUrl)
+  const clients = await deps.matchAll()
+  const sameOrigin = clients.find((c) => new URL(c.url).origin === deps.origin)
+  if (sameOrigin) {
+    await sameOrigin.focus()
+    sameOrigin.postMessage({ kind: 'ddori:navigate', url })
+    return
+  }
+  await deps.openWindow(url)
+}
