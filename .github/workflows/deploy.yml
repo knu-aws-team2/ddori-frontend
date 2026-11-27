@@ -55,7 +55,11 @@ jobs:
 
       # 검사와 테스트는 CI에서 통과했으므로 빌드만 한다.
       - run: npm ci
+      # TMAP 보행자 경로 키(#86). 값은 레포 Secret TMAP_APP_KEY 에 둔다. 비어 있으면 대피소 탭은 직선 안내로 나온다.
+      # VITE_* 값은 빌드된 JS 에 들어가 누구나 볼 수 있다. 사용량 한도는 SK open API 콘솔에서 건다.
       - run: npm run build
+        env:
+          VITE_TMAP_APP_KEY: ${{ secrets.TMAP_APP_KEY }}
 
       - uses: aws-actions/configure-aws-credentials@v6
         with:
