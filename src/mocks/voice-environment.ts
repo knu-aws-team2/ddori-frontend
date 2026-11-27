@@ -52,3 +52,10 @@ export function createFakeVoiceEnvironment(
   }
   return env
 }
+
+/** 개발 서버 ?scenario= 용. voice-unsupported 만 브라우저 음성이 없는 환경이고, 나머지는 실제 브라우저(null)다. */
+export function voiceEnvironmentFor(scenario: string): VoiceEnvironment | null {
+  return scenario === 'voice-unsupported'
+    ? createFakeVoiceEnvironment({ speechSupported: false })
+    : null
+}

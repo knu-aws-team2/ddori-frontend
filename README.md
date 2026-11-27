@@ -109,6 +109,10 @@ TypeScript는 typescript-eslint가 7을 아직 지원하지 않아 6.x에 맞춘
 | `alert-no-cards`        | 아이의 가장 최근 알림이 `DONE` 미세먼지 알림이다. 묶음이 없는 종류라 행동 카드가 0장이다.                                                                                                                                                                                                                                                                                   |
 | `alert-arrives`         | 아이 알림 목록이 첫 조회부터 12초 동안 비어 있다가, 그 뒤 응답 전 호우 알림(30번)이 생긴다. 목록을 10초마다 다시 부르므로 10초 때는 아직 비어 있고, `/child/shelter?scenario=alert-arrives` 처럼 홈이 아닌 화면에서 열면 약 20초 뒤에 홈으로 바뀐다. 다시 보려면 로그아웃하거나 localStorage `ddori.childAlertRedirected`를 지우고 새로고침한다(보낸 알림은 기록이 남는다). |
 | `reply-not-found`       | 아이 응답(`PUT .../reply`)이 `404`(`ALERT_NOT_FOUND`)다. 목록과 상세는 `default`와 같다.                                                                                                                                                                                                                                                                                    |
+| `voice-polly`           | 아이의 가장 최근 알림이 `DONE` 지진 알림(30번)이다. 음성 API(`GET .../voice`)가 소리 없는 MP3(`audio/mpeg`)를 돌려준다. 소리로 듣기 버튼을 누르면 서버 음성으로 읽는다.                                                                                                                                                                                                     |
+| `voice-failed`          | `voice-polly`와 같은 지진 알림이고, 음성 API가 `502`(`VOICE_SYNTHESIS_FAILED`)다. 브라우저 음성(ko-KR)으로 읽는다.                                                                                                                                                                                                                                                          |
+| `voice-slow`            | `voice-polly`와 같지만 음성 API가 3초 뒤에 답한다. 버튼의 만드는 중 상태를 본다.                                                                                                                                                                                                                                                                                            |
+| `voice-unsupported`     | `voice-polly`와 같은 지진 알림이고, 음성 API가 `503`(`VOICE_UNAVAILABLE`)이며 브라우저 음성도 없는 가짜 환경이다. 소리로 듣기 버튼이 숨는다.                                                                                                                                                                                                                                |
 | `guardian-live`         | 보호자 아이 상태 맨 위에 응답 전인 새 지진 알림이 있고(응답대기, P-02), 스트림을 열면 3초마다 응답 없음(재알림 1번), 괜찮아요(안전, P-03), 도와줘요(긴급, P-04, 위치 있음), 위치만 바뀜 이벤트가 온다. 다시 연결하면 처음부터 다시 보낸다.                                                                                                                                  |
 | `guardian-unauthorized` | 보호자 아이 상태 조회와 실시간 스트림이 `401`(`UNAUTHORIZED`)이다. 토큰을 지우고 로그인 화면으로 간다.                                                                                                                                                                                                                                                                      |
 | `admin-generate-failed` | 관리자 문제 후보 만들기(`POST /api/admin/training/question-candidates`)가 `502`(`QUESTION_GENERATION_FAILED`)다. 나머지는 `default`와 같다.                                                                                                                                                                                                                                 |
@@ -127,6 +131,7 @@ TypeScript는 typescript-eslint가 7을 아직 지원하지 않아 6.x에 맞춘
 예: http://localhost:5173/child?scenario=loading
 
 - `push-*` 시나리오는 `?scenario=`로 열면 `src/mocks/push-environment.ts`의 가짜 브라우저 환경(권한, 구독, iOS 여부)도 함께 쓴다. 푸시 화면은 `/child`, `/child/settings`, `/guardian`, `/guardian/settings`에서 본다.
+- `voice-unsupported` 시나리오는 `src/mocks/voice-environment.ts`의 가짜 음성 환경(브라우저 음성 없음)도 함께 쓴다. 다른 시나리오는 실제 브라우저의 음성을 쓴다.
 - 시나리오는 `src/mocks/scenarios.ts`, 기본 핸들러는 `src/mocks/handlers.ts`에 둔다. 시나리오를 더하면 이 표도 고친다.
 - 목데이터는 `src/mocks/db.ts`의 메모리에 있고 새로고침하면 처음으로 돌아간다. 보호자 로그인은 가짜 계정 `guardian1`(비밀번호는 `db.ts`의 `mockGuardian`), 아이 로그인은 처음부터 발급해 둔 연결 코드 `024680`(10분, 한 번)으로 해 본다. 새로 가입하거나 아이를 등록해도 된다.
 - 아이 재난 알림 목데이터는 `src/mocks/alerts.ts`에 있다. 김아이(`대구광역시 북구`)의 가장 최근 알림은 5번 지진 알림으로, 상세를 두 번 읽으면 변환 중(`PENDING`)에서 `DONE`이 되고 행동 카드 4장이 있다. 행동 카드는 backend와 같이 재난 종류로 묶음을 고른다(지진 4장, 호우, 홍수, 태풍, 산사태 4장, 화재 4장, 폭염 4장, 그 밖은 0장). 그 밖에 `DONE`(3번 호우), `FAILED`(2번 폭염), 단어 풀이 없는 `DONE`(7번 미세먼지), 받지 않는 다른 지역 알림(1번)과 7일 지난 알림(6번)이 있다.
@@ -213,6 +218,15 @@ API 명세는 backend Swagger가 원본이다. backend를 로컬에서 실행한
 - 응답은 누른 순서대로 하나씩 보낸다. 같은 값을 보내는 중이거나 이미 저장된 값을 다시 누르면 보내지 않는다. 자동으로 다시 보내지 않고, 15초가 지나면 끊고 다시 보내기를 보여 준다.
 - 위치는 "도와줘요"를 누를 때만 찾는다(권한도 이때 묻는다). "도와줘요"를 먼저 보내고, 위치를 찾으면 붙여 다시 보낸다. 위치를 못 찾거나 못 보내도 "도와줘요"는 저장된 채로 두고 위치만 못 보냈다고 알린다. 찾는 사이 "괜찮아요"를 누르거나 다른 알림으로 바뀌면 찾은 위치는 버린다.
 - 위치는 보내는 요청에만 담는다. 로그, URL, localStorage, Query 캐시에 남기지 않고, 상세의 `myReply`에서도 위치를 뺀다.
+
+#### 음성 읽어 주기
+
+- 알림 화면(K-02)과 "도와줘요" 뒤 화면(K-03)의 빨강 카드 왼쪽 위에 "소리로 듣기" 버튼이 있다. 누르면 쉬운 말 문장을 읽어 주고, 다시 누르면 멈춘다.
+- 서버 음성(Polly, `GET /api/children/me/alerts/{alertId}/voice`)을 먼저 쓴다. 서버가 `503`, `502`거나 네트워크로 실패하면 브라우저 음성(`speechSynthesis`, ko-KR)으로 읽는다.
+- 서버 음성도 브라우저 음성도 안 되면 버튼을 숨긴다.
+- 알림이 떠도 저절로 읽지 않는다. 아이가 버튼을 눌렀을 때만 소리가 난다.
+- 소리가 안 나면 iOS의 무음 스위치(벨소리 스위치)와 기기 볼륨을 확인한다.
+- 개발 서버에서는 `?scenario=voice-polly`, `voice-failed`, `voice-slow`, `voice-unsupported`로 상태를 하나씩 본다.
 
 ### 보호자 실시간 상태
 

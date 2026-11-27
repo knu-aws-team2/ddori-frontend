@@ -3,6 +3,7 @@ import { resetMockDb } from '@/mocks/db'
 import { server } from '@/mocks/node'
 import { childToken, guardianToken } from '@/mocks/token'
 import { isScenarioName, resetAlertArrives, scenarios } from '@/mocks/scenarios'
+import { voiceEnvironmentFor } from '@/mocks/voice-environment'
 
 // 실제 API 핸들러가 아직 없어, 테스트 전용 경로로 시나리오가 응답을 바꾸는지만 확인한다.
 const url = () => new URL('/api/example', window.location.origin)
@@ -69,6 +70,10 @@ describe('MSW 시나리오', () => {
     'alert-no-cards',
     'alert-arrives',
     'reply-not-found',
+    'voice-polly',
+    'voice-failed',
+    'voice-slow',
+    'voice-unsupported',
     'guardian-live',
     'guardian-unauthorized',
     'error',
@@ -182,6 +187,76 @@ describe('MSW 시나리오', () => {
       ).toBeGreaterThan(0)
     },
   )
+
+  describe('음성 시나리오', () => {
+    const voice = () =>
+      fetch(
+        new URL('/api/children/me/alerts/30/voice', window.location.origin),
+        {
+          headers: { Authorization: `Bearer ${childToken(10)}` },
+        },
+      )
+
+    it('voice-polly 는 알림 30번 음성을 audio/mpeg 로 돌려준다', async () => {
+      server.use(...scenarios['voice-polly'])
+      const response = await voice()
+      expect(response.status).toBe(200)
+      expect(response.headers.get('Content-Type')).toBe('audio/mpeg')
+    })
+
+    it('voice-failed 는 502 VOICE_SYNTHESIS_FAILED 를 돌려준다', async () => {
+      server.use(...scenarios['voice-failed'])
+      const response = await voice()
+      expect(response.status).toBe(502)
+      await expect(response.json()).resolves.toMatchObject({
+        code: 'VOICE_SYNTHESIS_FAILED',
+      })
+    })
+
+    it('voice-unsupported 는 음성 API 가 503 이다', async () => {
+      server.use(...scenarios['voice-unsupported'])
+      const response = await voice()
+      expect(response.status).toBe(503)
+    })
+
+    it('voice-slow 는 3초 뒤에 음성을 돌려준다', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      try {
+        server.use(...scenarios['voice-slow'])
+        const request = voice()
+        const early = await Promise.race([
+          request.then(() => 'done'),
+          new Promise((resolve) => setTimeout(() => resolve('pending'), 500)),
+        ])
+        expect(early).toBe('pending')
+        await vi.advanceTimersByTimeAsync(3000)
+        expect((await request).status).toBe(200)
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
+    it('음성 시나리오는 알림 30번 지진 알림을 가장 최근으로 더한다', async () => {
+      server.use(...scenarios['voice-polly'])
+      const list = (await (
+        await fetch(
+          new URL('/api/children/me/alerts', window.location.origin),
+          {
+            headers: { Authorization: `Bearer ${childToken(10)}` },
+          },
+        )
+      ).json()) as { id: number; disasterType: string }[]
+      expect(list[0]).toMatchObject({ id: 30, disasterType: '지진' })
+    })
+
+    it('voiceEnvironmentFor 는 voice-unsupported 에서만 음성 미지원 환경을 돌려준다', () => {
+      expect(voiceEnvironmentFor('voice-unsupported')?.speechSupported()).toBe(
+        false,
+      )
+      expect(voiceEnvironmentFor('default')).toBeNull()
+      expect(voiceEnvironmentFor('voice-polly')).toBeNull()
+    })
+  })
 
   it.each(['', 'unknown', 'toString'])(
     '%s 는 시나리오 이름이 아니다',
