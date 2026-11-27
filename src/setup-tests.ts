@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom/vitest'
 import { cleanup, configure } from '@testing-library/react'
 import { afterAll, afterEach, beforeAll, vi } from 'vitest'
+import { setPushEnvironment } from '@/features/push/environment'
 import { resetMockAdmin } from '@/mocks/admin'
 import { resetMockAdminTraining } from '@/mocks/admin-training'
 import { resetMockDb } from '@/mocks/db'
@@ -26,6 +27,8 @@ afterEach(() => {
   resetMockAdminTraining()
   resetMockPush()
   localStorage.clear()
+  setPushEnvironment(null)
+  vi.unstubAllGlobals()
   vi.restoreAllMocks()
 })
 afterAll(() => server.close())
