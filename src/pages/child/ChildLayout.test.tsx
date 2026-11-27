@@ -8,6 +8,7 @@ import { ALERT_LIST_REFETCH_MS } from '@/features/child-alerts/use-child-alerts'
 import { putMockAlert, saveReplyFor, type MockAlert } from '@/mocks/alerts'
 import { alertNotFound } from '@/mocks/handlers'
 import { server } from '@/mocks/node'
+import { scenarios } from '@/mocks/scenarios'
 import { childToken } from '@/mocks/token'
 import { clearAccessToken, setAccessToken } from '@/shared/api/access-token'
 import { renderWithProviders } from '@/shared/test/render-with-providers'
@@ -202,5 +203,82 @@ describe('ChildLayout: 새 재난 알림이 오면 홈으로', () => {
     await advance(30_000)
     expect(count).toBeGreaterThanOrEqual(3)
     expect(count).toBeLessThanOrEqual(4)
+  })
+
+  it('알림 상세가 500 이면 응답 여부를 몰라 대피소에서 홈으로 보낸다', async () => {
+    server.use(
+      http.get(DETAIL, () =>
+        HttpResponse.json({ code: 'INTERNAL_ERROR' }, { status: 500 }),
+      ),
+    )
+    const { router } = renderWithProviders(routes, {
+      initialEntries: ['/child/shelter'],
+    })
+    await waitFor(() => expect(pathOf(router)).toBe('/child'))
+  })
+
+  it('알림 목록이 끝나지 않으면(loading) 경로를 그대로 둔다', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    server.use(...scenarios.loading)
+    const { router } = renderWithProviders(routes, {
+      initialEntries: ['/child/shelter'],
+    })
+    await advance(ALERT_LIST_REFETCH_MS * 2)
+    expect(pathOf(router)).toBe('/child/shelter')
+  })
+
+  it('대피소에서 시작해 5초 뒤 홈 탭으로 옮겨도 30초 동안 알림 목록 요청은 4번 이하다', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    startQuiet()
+    let count = 0
+    server.use(
+      http.get(LIST, () => {
+        count += 1
+      }),
+    )
+    const { router } = renderWithProviders(routes, {
+      initialEntries: ['/child/shelter'],
+    })
+    await advance(5_000)
+    await act(() => router.navigate('/child'))
+    await advance(30_000)
+    expect(count).toBeLessThanOrEqual(4)
+  })
+
+  describe('상세가 오프라인으로 멈춰 있을 때', () => {
+    // 목록은 받았지만 그 직후 연결이 끊겨 상세를 못 불러오는 상태를 만든다.
+    function goOfflineAfterList() {
+      server.use(
+        http.get(LIST, () => {
+          onlineManager.setOnline(false)
+          return undefined
+        }),
+      )
+    }
+
+    it('홈에서는 알림을 아직 못 봤으니 본 것으로 기록하지 않고, 연결되면 기록한다', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      goOfflineAfterList()
+      const { router } = renderWithProviders(routes, {
+        initialEntries: ['/child'],
+      })
+      await advance(2_000)
+      expect(pathOf(router)).toBe('/child')
+      expect(localStorage.getItem(REDIRECTED_ALERT_STORAGE_KEY)).toBeNull()
+
+      act(() => onlineManager.setOnline(true))
+      await waitFor(() =>
+        expect(localStorage.getItem(REDIRECTED_ALERT_STORAGE_KEY)).toBe('5'),
+      )
+    })
+
+    it('다른 화면에서는 안전 쪽으로 홈으로 보낸다', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      goOfflineAfterList()
+      const { router } = renderWithProviders(routes, {
+        initialEntries: ['/child/shelter'],
+      })
+      await waitFor(() => expect(pathOf(router)).toBe('/child'))
+    })
   })
 })
