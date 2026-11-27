@@ -55,6 +55,13 @@ describe('MSW 인증 핸들러', () => {
     ['/api/children/me/badges', () => undefined, 'UNAUTHORIZED', 401],
     ['/api/children/me/shelters', () => undefined, 'UNAUTHORIZED', 401],
     ['/api/guardians/me/children/10/badges', childToken, 'FORBIDDEN', 403],
+    ['/api/guardians/me/children/10/shelters', childToken, 'FORBIDDEN', 403],
+    [
+      '/api/guardians/me/children/10/shelters',
+      () => undefined,
+      'UNAUTHORIZED',
+      401,
+    ],
     [
       '/api/guardians/me/children/10/badges',
       () => undefined,

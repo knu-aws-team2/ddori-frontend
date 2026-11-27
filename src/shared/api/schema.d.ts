@@ -49,7 +49,7 @@ export interface paths {
      *     오류: status 없음, 위도(-90~90)나 경도(-180~180) 범위 밖, 위도나 경도 하나만 보냄, accuracyMeters 음수는
      *     400(INVALID_INPUT). status 가 SAFE, HELP 밖이거나 JSON 형식 오류는 400(INVALID_REQUEST_BODY).
      *     SAFE 에 location 을 보내면 400(LOCATION_NOT_ALLOWED).
-     *     없는 알림, 내 지역이 아닌 알림, 7일이 지난 알림, 지역이 없는 아이는 404(ALERT_NOT_FOUND)이고 저장하지 않는다.
+     *     없는 알림, 내 지역이 아닌 알림, 7일이 지난 알림, 아이 등록 이전에 발송된 알림, 지역이 없는 아이는 404(ALERT_NOT_FOUND)이고 저장하지 않는다.
      *     토큰의 아이가 없으면 401(UNAUTHORIZED), 보호자 토큰이면 403(FORBIDDEN)이다.
      */
     put: operations['reply']
@@ -440,6 +440,28 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/api/guardians/me/children/{childId}/shelters': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * 내 아이 동네 대피소 목록
+     * @description 내 아이 지역의 지진 옥외대피소를 아이용 GET /api/children/me/shelters 와 같은 형식, 같은 값으로 돌려준다. 보호자 토큰이 필요하다.
+     *     지역이 없거나 데이터가 없는 지역의 아이는 빈 배열이다. 거리 계산과 가까운 순 정렬은 프론트엔드가 기기 안에서 한다.
+     *     내 아이가 아니거나 없는 아이면 404(CHILD_NOT_FOUND), 토큰이 없거나 토큰의 보호자가 없으면 401(UNAUTHORIZED), 아이나 관리자 토큰이면 403(FORBIDDEN)이다.
+     */
+    get: operations['getSheltersForGuardian']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/api/guardians/me/children/{childId}/badges': {
     parameters: {
       query?: never
@@ -470,8 +492,8 @@ export interface paths {
     }
     /**
      * 내 아이들의 최근 알림 응답
-     * @description 최근 7일 안에 온 알림 중 내 아이 지역에 해당하는 것을 최신순으로 최대 20건 돌려준다. 보호자 토큰이 필요하다.
-     *     알림마다 children 에 그 알림 지역에 맞는 내 아이만 아이 id 오름차순으로 담는다. 지역이 없는 아이는 빠진다.
+     * @description 최근 7일 안에 아이 등록 이후로 발송된 알림 중 내 아이 지역에 해당하는 것을 최신순으로 최대 20건 돌려준다. 보호자 토큰이 필요하다.
+     *     알림마다 children 에 그 알림 지역에 맞고 알림 발송 시각 이전에 등록된 내 아이만 아이 id 오름차순으로 담는다. 지역이 없는 아이와 알림 발송 뒤에 등록된 아이는 빠진다.
      *     reply 는 아이가 아직 응답하지 않았으면 null 이다.
      *     remindCount 는 재알림 횟수, noResponseSince 는 처음 응답 없음으로 올라간 시각(첫 재알림 시각), lastRemindedAt 은 마지막 재알림 시각이다.
      *     대상 줄이 없거나 재알림 전이면 0, null, null 이다. 아이가 응답한 뒤에도 그때까지의 값은 그대로 나온다.
@@ -612,7 +634,7 @@ export interface paths {
     }
     /**
      * 내 지역 재난 알림 목록
-     * @description 최근 7일 안에 온 알림 중 아이 지역에 해당하는 것을 최신순으로 최대 20건 돌려준다. 아이 토큰이 필요하다.
+     * @description 최근 7일 안에 아이 등록 이후로 발송된 알림 중 아이 지역에 해당하는 것을 최신순으로 최대 20건 돌려준다. 아이 토큰이 필요하다.
      *     변환이 끝나지 않았거나 실패한 알림은 재난 종류별 기본 문장을 easyMessage 로, 빈 목록을 terms 로 돌려준다.
      *     remindCount 는 이 아이가 받은 재알림 횟수, lastRemindedAt 은 마지막 재알림 시각이다. 대상 줄이 없으면 0 과 null 이다.
      *     지역이 없는 아이는 빈 목록이다. 토큰의 아이가 없으면 401(UNAUTHORIZED), 보호자 토큰이면 403(FORBIDDEN)이다.
@@ -635,10 +657,10 @@ export interface paths {
     }
     /**
      * 재난 알림 한 건
-     * @description 최근 7일 안에 온 아이 지역 알림 한 건을 돌려준다. 목록과 같은 기간이다.
+     * @description 최근 7일 안에 아이 등록 이후로 발송된 아이 지역 알림 한 건을 돌려준다. 목록과 같은 기간이다.
      *     목록과 같은 필드(remindCount, lastRemindedAt 포함)에 myReply(이 아이가 남긴 응답, 없으면 null)와 actionCards(따라 하기 행동 카드)를 더한다.
      *     actionCards 는 재난 종류로 고른 카드를 step 순서로 담는다. 카드가 없는 재난 종류면 빈 배열이다.
-     *     없는 알림, 내 지역이 아닌 알림, 7일이 지난 알림, 지역이 없는 아이는 모두 404(ALERT_NOT_FOUND)이다.
+     *     없는 알림, 내 지역이 아닌 알림, 7일이 지난 알림, 아이 등록 이전에 발송된 알림, 지역이 없는 아이는 모두 404(ALERT_NOT_FOUND)이다.
      *     토큰의 아이가 없으면 401(UNAUTHORIZED), 보호자 토큰이면 403(FORBIDDEN)이다.
      */
     get: operations['get']
@@ -662,7 +684,7 @@ export interface paths {
      * @description 알림 한 건의 안내 문장을 읽는 MP3 음성을 돌려준다. 아이 토큰이 필요하다.
      *     읽는 문장은 알림 화면의 easyMessage 와 같다. 변환이 끝났으면 쉬운 말, 아직이거나 실패했으면 재난 종류별 기본 문장이다.
      *     <audio src> 에는 Authorization 헤더가 붙지 않는다. API 클라이언트로 받아서 blob 으로 재생한다.
-     *     없는 알림, 내 지역이 아닌 알림, 7일이 지난 알림, 지역이 없는 아이는 404(ALERT_NOT_FOUND)이다.
+     *     없는 알림, 내 지역이 아닌 알림, 7일이 지난 알림, 아이 등록 이전에 발송된 알림, 지역이 없는 아이는 404(ALERT_NOT_FOUND)이다.
      *     토큰이 없거나 토큰의 아이가 없으면 401(UNAUTHORIZED), 보호자 토큰이면 403(FORBIDDEN)이다.
      *     음성을 만들지 못하면 502(VOICE_SYNTHESIS_FAILED), 음성 기능이 꺼져 있으면 503(VOICE_UNAVAILABLE)이다.
      *     502, 503 이면 브라우저 음성으로 읽는다.
@@ -1130,6 +1152,17 @@ export interface components {
       name?: string
       regionName?: string
     }
+    ShelterResponse: {
+      /** Format: int64 */
+      id?: number
+      name?: string
+      address?: string
+      /** Format: double */
+      latitude?: number
+      /** Format: double */
+      longitude?: number
+      type?: string
+    }
     ChildBadgeResponse: {
       /** Format: int64 */
       id?: number
@@ -1227,17 +1260,6 @@ export interface components {
       options?: string[]
       answer?: string[]
       explanation?: string
-    }
-    ShelterResponse: {
-      /** Format: int64 */
-      id?: number
-      name?: string
-      address?: string
-      /** Format: double */
-      latitude?: number
-      /** Format: double */
-      longitude?: number
-      type?: string
     }
     ChildAlertResponse: {
       /** Format: int64 */
@@ -1793,6 +1815,28 @@ export interface operations {
         }
         content: {
           'text/event-stream': components['schemas']['SseEmitter']
+        }
+      }
+    }
+  }
+  getSheltersForGuardian: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        childId: number
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          '*/*': components['schemas']['ShelterResponse'][]
         }
       }
     }

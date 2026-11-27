@@ -1,6 +1,7 @@
 import { http, HttpResponse, type RequestHandler } from 'msw'
 import type { Shelter } from '@/entities/shelter/api'
-import { authenticateChild } from '@/mocks/auth'
+import { authenticateChild, authenticateGuardian, problem } from '@/mocks/auth'
+import { findChildOf } from '@/mocks/db'
 
 /**
  * 대구광역시 북구 지진 옥외대피소 목데이터.
@@ -59,18 +60,33 @@ export const mockDaeguBukguShelters: readonly Shelter[] = [
 
 const SEED_REGION = '대구광역시 북구'
 
+function sheltersOf(regionName: string | null) {
+  return regionName === SEED_REGION ? mockDaeguBukguShelters : []
+}
+
 /**
  * 대피소 MSW 핸들러.
  * backend ChildShelterService 와 같이 대구광역시 북구 아이에게만 목록을 주고,
- * 다른 지역이나 지역이 없는 아이는 빈 배열을 돌려준다.
+ * 다른 지역이나 지역이 없는 아이는 빈 배열을 돌려준다. 보호자용은 경로의 아이 지역을 기준으로 같은 목록을 준다.
  */
 export const shelterHandlers: RequestHandler[] = [
   http.get('/api/children/me/shelters', ({ request }) => {
     const auth = authenticateChild(request)
     if ('error' in auth) return auth.error
-    if (auth.child.regionName !== SEED_REGION) {
-      return HttpResponse.json([])
-    }
-    return HttpResponse.json(mockDaeguBukguShelters)
+    return HttpResponse.json(sheltersOf(auth.child.regionName))
   }),
+
+  // backend 처럼 남의 아이와 없는 아이는 둘 다 404 CHILD_NOT_FOUND 다.
+  http.get(
+    '/api/guardians/me/children/:childId/shelters',
+    ({ request, params }) => {
+      const auth = authenticateGuardian(request)
+      if ('error' in auth) return auth.error
+      const child = findChildOf(auth.guardian.id, Number(params.childId))
+      if (!child) {
+        return problem(404, 'CHILD_NOT_FOUND', '아이를 찾을 수 없어요.')
+      }
+      return HttpResponse.json(sheltersOf(child.regionName))
+    },
+  ),
 ]

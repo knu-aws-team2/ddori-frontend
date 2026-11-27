@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { fetchChildShelters } from '@/entities/shelter/api'
+import {
+  fetchChildShelters,
+  fetchGuardianChildShelters,
+  shelterKeys,
+} from '@/entities/shelter/api'
 import { childToken, guardianToken } from '@/mocks/token'
 import { setAccessToken } from '@/shared/api/access-token'
 import { ApiError, ErrorCode } from '@/shared/api/api-error'
@@ -46,5 +50,42 @@ describe('대피소 API (SHELTER-01)', () => {
       status: 403,
       code: ErrorCode.FORBIDDEN,
     })
+  })
+
+  it('보호자 토큰으로 내 아이 지역의 대피소를 아이용과 같은 모양으로 조회한다', async () => {
+    setAccessToken(childToken(10))
+    const forChild = await fetchChildShelters()
+
+    setAccessToken(guardianToken())
+    await expect(fetchGuardianChildShelters(10)).resolves.toEqual(forChild)
+    // 지역이 없는 아이는 빈 목록이다.
+    await expect(fetchGuardianChildShelters(11)).resolves.toEqual([])
+  })
+
+  it('남의 아이나 없는 아이는 404 CHILD_NOT_FOUND, 아이 토큰이면 403 이다', async () => {
+    setAccessToken(guardianToken())
+    const notMine = await errorOf(fetchGuardianChildShelters(999))
+    expect(notMine).toMatchObject({
+      kind: 'problem',
+      status: 404,
+      code: ErrorCode.CHILD_NOT_FOUND,
+    })
+
+    setAccessToken(childToken(10))
+    const wrongRole = await errorOf(fetchGuardianChildShelters(10))
+    expect(wrongRole).toMatchObject({
+      kind: 'problem',
+      status: 403,
+      code: ErrorCode.FORBIDDEN,
+    })
+  })
+
+  it('보호자용 쿼리 키는 아이마다 다르고 아이용 키와 섞이지 않는다', () => {
+    expect(shelterKeys.guardianChildList(10)).not.toEqual(
+      shelterKeys.guardianChildList(11),
+    )
+    expect(shelterKeys.guardianChildList(10)).not.toEqual(
+      shelterKeys.childList(),
+    )
   })
 })
