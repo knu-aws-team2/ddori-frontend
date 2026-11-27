@@ -4,8 +4,8 @@ import { parseUtc } from '@/shared/lib/format-seoul-time'
 
 /**
  * 학습 잠금 상태(K-07).
- * - `loading`: 잠글지 아직 모른다. 훈련이나 잠금 카드가 잠깐 보였다 바뀌지 않게 자리만 잡는다.
- * - `locked`: 재난 중이라 훈련 대신 잠금 카드를 보여 준다.
+ * - `loading`: 잠글지 아직 모른다. 훈련이 잠깐 보였다 홈으로 바뀌지 않게 자리만 잡는다.
+ * - `locked`: 재난 중이라 학습 화면이 홈(알림 화면)으로 바꿔 보낸다.
  * - `unlocked`: 훈련을 할 수 있다.
  */
 export type LearningLock = 'loading' | 'locked' | 'unlocked'

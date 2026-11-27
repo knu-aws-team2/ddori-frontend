@@ -1,5 +1,5 @@
 import { useEffect, useReducer, useRef, type ReactNode } from 'react'
-import { Link, useParams } from 'react-router'
+import { Link, Navigate, useParams } from 'react-router'
 import type { LessonDetail } from '@/entities/training/api'
 import { useCompleteLesson, useLesson } from '@/features/training/api'
 import {
@@ -16,9 +16,9 @@ import {
   LessonResultPending,
 } from '@/features/training/ui/LessonResult'
 import { LockChecking } from '@/features/training/ui/LockChecking'
-import { LockedCard } from '@/features/training/ui/LockedCard'
 import { QuestionCard } from '@/features/training/ui/QuestionCard'
 import { useLearningLock } from '@/features/training/use-learning-lock'
+import { paths } from '@/shared/lib/paths'
 import { isApiError } from '@/shared/api/api-error'
 import totoCheer from '@/shared/assets/characters/toto-cheer.png'
 import { Button } from '@/shared/ui/Button'
@@ -237,10 +237,7 @@ export function ChildLessonPage() {
           <LockChecking />
         </div>
       ) : lock === 'locked' ? (
-        <div className="pt-4">
-          <h1 className="sr-only">훈련 잠금</h1>
-          <LockedCard />
-        </div>
+        <Navigate to={paths.childHome} replace />
       ) : (
         <LessonContent id={Number(lessonId)} />
       )}

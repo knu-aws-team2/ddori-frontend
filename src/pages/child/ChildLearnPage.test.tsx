@@ -1,5 +1,5 @@
 import { onlineManager, QueryClientProvider } from '@tanstack/react-query'
-import { act, render, screen, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { createMemoryRouter, RouterProvider } from 'react-router'
@@ -487,28 +487,29 @@ describe('오프라인 처리', () => {
   })
 })
 
-describe('재난 중 잠금', () => {
-  // 잠금 화면은 응답 전 알림(5번)이 있는 상태를 확인한다. 새 알림 이동(ChildLayout)이 먼저 홈으로 보내지 않도록 이미 보낸 기록을 남긴다.
+describe('재난 중 학습 잠금: 홈으로 보냄', () => {
+  // 새 알림 이동(ChildLayout)은 알림마다 한 번만 보낸다. 5번은 이미 보낸 알림으로 두고,
+  // 학습 화면이 잠금이면 스스로 홈으로 보내는지만 확인한다.
   beforeEach(() => markAlertRedirected(5))
+
+  const pathOf = (router: { state: { location: { pathname: string } } }) =>
+    router.state.location.pathname
 
   it.each([
     '/child/learn',
     '/child/learn/sections/EARTHQUAKE',
     '/child/learn/lessons/2',
   ])(
-    '%s 는 응답하지 않은 재난 알림이 있으면 잠금 카드로 홈에 보낸다',
+    '%s 는 응답하지 않은 재난 알림이 있으면 홈으로 바꿔 보낸다',
     async (path) => {
       // 기본 MSW 알림 핸들러(미응답 5번 지진 알림)를 그대로 쓴다.
       server.resetHandlers()
-      renderWithProviders(routes, { initialEntries: [path] })
+      const { router } = renderWithProviders(routes, {
+        initialEntries: [path],
+      })
 
-      expect(
-        await screen.findByText('재난이 끝나면 훈련을 다시 할 수 있어요.'),
-      ).toBeInTheDocument()
-      expect(screen.getByRole('link', { name: '홈으로 가기' })).toHaveAttribute(
-        'href',
-        '/child',
-      )
+      await waitFor(() => expect(pathOf(router)).toBe('/child'))
+      expect(router.state.historyAction).toBe('REPLACE')
       expect(
         screen.queryByRole('list', { name: '재난별 훈련' }),
       ).not.toBeInTheDocument()
@@ -518,21 +519,11 @@ describe('재난 중 잠금', () => {
     },
   )
 
-  it('재난 중 잠긴 학습 탭 헤더에는 이름만 있고 등급 배지는 없다', async () => {
-    server.resetHandlers()
-    renderWithProviders(routes, { initialEntries: ['/child/learn'] })
-
-    await screen.findByText('재난이 끝나면 훈련을 다시 할 수 있어요.')
-    const header = within(document.querySelector('header') as HTMLElement)
-    expect(await header.findByText('김아이')).toBeInTheDocument()
-    expect(header.queryByText(/LV\./)).not.toBeInTheDocument()
-  })
-
   it.each([
     ['/child/learn', '재난별 훈련'],
     ['/child/learn/lessons/2', '번째 레슨'],
   ])(
-    '%s 는 알림을 불러오는 동안 훈련을 먼저 보여 주지 않는다',
+    '%s 는 알림을 불러오는 동안 훈련을 먼저 보여 주지 않고, 잠금이면 홈으로 간다',
     async (path, trainingText) => {
       server.resetHandlers()
       let release = () => {}
@@ -545,7 +536,9 @@ describe('재난 중 잠금', () => {
           return undefined
         }),
       )
-      renderWithProviders(routes, { initialEntries: [path] })
+      const { router } = renderWithProviders(routes, {
+        initialEntries: [path],
+      })
 
       expect(
         await screen.findByText('훈련을 열 수 있는지 보고 있어요'),
@@ -558,79 +551,78 @@ describe('재난 중 잠금', () => {
       expect(
         screen.queryByRole('list', { name: trainingText }),
       ).not.toBeInTheDocument()
+      expect(pathOf(router)).toBe(path)
 
       release()
-      expect(
-        await screen.findByText('재난이 끝나면 훈련을 다시 할 수 있어요.'),
-      ).toBeInTheDocument()
+      await waitFor(() => expect(pathOf(router)).toBe('/child'))
     },
   )
 
-  it('도와줘요(HELP)로 응답한 뒤 30분 안에는 잠금을 유지하고, 30분이 지나면 푼다', async () => {
+  it('도와줘요(HELP)로 응답한 뒤 30분 안에는 홈으로 보내고, 30분이 지나면 연다', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     server.resetHandlers()
     saveReplyFor(CHILD, 5, 'HELP', null)
 
-    renderWithProviders(routes, { initialEntries: ['/child/learn'] })
-    expect(
-      await screen.findByText('재난이 끝나면 훈련을 다시 할 수 있어요.'),
-    ).toBeInTheDocument()
+    const { router } = renderWithProviders(routes, {
+      initialEntries: ['/child/learn'],
+    })
+    await waitFor(() => expect(pathOf(router)).toBe('/child'))
 
+    // 30분이 지난 뒤 다시 학습 탭으로 간다. 홈에서도 잠금을 보고 있으므로 같은 목록을 쓴다.
     await act(() => vi.advanceTimersByTimeAsync(REPLIED_ALERT_HOLD_MS))
+    await act(() => router.navigate('/child/learn'))
     expect(
       await screen.findByRole('list', { name: '재난별 훈련' }),
     ).toBeInTheDocument()
+    expect(pathOf(router)).toBe('/child/learn')
   })
 
-  it('괜찮아요(SAFE)로 응답하면 즉시 잠금이 풀려 훈련을 할 수 있다', async () => {
+  it('괜찮아요(SAFE)로 응답하면 잠기지 않아 훈련을 할 수 있다', async () => {
     server.resetHandlers()
     saveReplyFor(CHILD, 5, 'SAFE', null)
 
-    renderWithProviders(routes, { initialEntries: ['/child/learn'] })
+    const { router } = renderWithProviders(routes, {
+      initialEntries: ['/child/learn'],
+    })
     expect(
       await screen.findByRole('list', { name: '재난별 훈련' }),
     ).toBeInTheDocument()
-    expect(
-      screen.queryByText('재난이 끝나면 훈련을 다시 할 수 있어요.'),
-    ).not.toBeInTheDocument()
+    expect(pathOf(router)).toBe('/child/learn')
   })
 
   it('알림 상세가 ALERT_NOT_FOUND 면 잠그지 않는다', async () => {
     server.resetHandlers()
     server.use(http.get(ALERT_DETAIL, () => alertNotFound()))
 
-    renderWithProviders(routes, { initialEntries: ['/child/learn'] })
+    const { router } = renderWithProviders(routes, {
+      initialEntries: ['/child/learn'],
+    })
     expect(
       await screen.findByRole('list', { name: '재난별 훈련' }),
     ).toBeInTheDocument()
+    expect(pathOf(router)).toBe('/child/learn')
   })
 
-  it('재난 알림 중에도 또또에게 묻기는 열 수 있다', async () => {
+  it('이미 보낸 알림이면 또또에게 묻기에 머문다', async () => {
     server.resetHandlers()
-    renderWithProviders(routes, { initialEntries: ['/child/learn/ask'] })
+    const { router } = renderWithProviders(routes, {
+      initialEntries: ['/child/learn/ask'],
+    })
 
     expect(
       await screen.findByRole('heading', { name: '또또에게 묻기' }),
     ).toBeInTheDocument()
-    expect(
-      screen.queryByText('재난이 끝나면 훈련을 다시 할 수 있어요.'),
-    ).not.toBeInTheDocument()
+    await act(() => new Promise((resolve) => setTimeout(resolve, 100)))
+    expect(pathOf(router)).toBe('/child/learn/ask')
   })
 
   it.each([
     '/child/learn?locked=1',
     '/child/learn/sections/EARTHQUAKE?locked=1',
     '/child/learn/lessons/2?locked=1',
-  ])('%s 는 알림이 없어도 개발용 파라미터로 강제 잠금한다', (path) => {
-    renderWithProviders(routes, { initialEntries: [path] })
-    expect(
-      screen.getByText('재난이 끝나면 훈련을 다시 할 수 있어요.'),
-    ).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: '홈으로 가기' })).toHaveAttribute(
-      'href',
-      '/child',
-    )
-    expect(screen.queryByText('문제를 가져오고 있어요')).not.toBeInTheDocument()
+  ])('%s 는 알림이 없어도 개발용 파라미터로 홈으로 보낸다', async (path) => {
+    const { router } = renderWithProviders(routes, { initialEntries: [path] })
+    await waitFor(() => expect(pathOf(router)).toBe('/child'))
   })
 
   it('미응답 재난 알림이 있어도 개발용 ?locked=0 으로 잠금을 풀 수 있다', async () => {

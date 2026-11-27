@@ -26,11 +26,11 @@ function readDevOverride(params: URLSearchParams): boolean | null {
 }
 
 /**
- * 재난 중이면 학습을 잠근다(K-07). 규칙은 learning-lock.ts 와 README 의 "아이 재난 알림" 절에 있다.
+ * 재난 중이면 학습을 잠근다. 잠긴 학습 화면은 홈(알림 화면)으로 바꿔 보낸다(K-07 잠금 카드는 쓰지 않는다). 규칙은 learning-lock.ts 와 README 의 "아이 재난 알림" 절에 있다.
  * - 알림 목록이나 최근 알림 상세를 처음 불러오는 동안은 `loading` 이다.
  * - 목록을 한 번도 못 불러왔으면(오류, 오프라인) 잠그지 않는다. 훈련 API 도 같은 이유로 실패해 각 화면의 오류, 오프라인 안내가 보인다.
  * - 최근 알림이 있는데 상세만 못 불러오면 응답 여부를 몰라 안전 쪽으로 잠근다.
- * - 개발 서버에서는 `?locked=1`(강제 잠금), `?locked=0`(강제 해제)으로 바로 확인할 수 있다.
+ * - 개발 서버에서는 `?locked=1`(강제 잠금, 홈으로 보냄), `?locked=0`(강제 해제, 새 알림 이동도 건너뜀)으로 바로 확인할 수 있다.
  */
 export function useLearningLock(): LearningLock {
   const [params] = useSearchParams()

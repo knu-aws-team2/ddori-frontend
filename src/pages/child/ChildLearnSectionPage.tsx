@@ -1,5 +1,11 @@
 import { useEffect, useState } from 'react'
-import { Link, useLocation, useNavigate, useParams } from 'react-router'
+import {
+  Link,
+  Navigate,
+  useLocation,
+  useNavigate,
+  useParams,
+} from 'react-router'
 import type { LessonSummary, TrainingSection } from '@/entities/training/api'
 import { useChildBadges } from '@/entities/badge/api'
 import { useTrainingSections } from '@/features/training/api'
@@ -16,9 +22,9 @@ import {
 import { BadgeArt } from '@/features/training/ui/BadgeArt'
 import { LoadError } from '@/features/training/ui/LoadError'
 import { LockChecking } from '@/features/training/ui/LockChecking'
-import { LockedCard } from '@/features/training/ui/LockedCard'
 import { Stamps } from '@/features/training/ui/Stamps'
 import { useLearningLock } from '@/features/training/use-learning-lock'
+import { paths } from '@/shared/lib/paths'
 import { isApiError } from '@/shared/api/api-error'
 import { Icon } from '@/shared/ui/Icon'
 
@@ -318,10 +324,7 @@ export function ChildLearnSectionPage() {
           <LockChecking />
         </>
       ) : lock === 'locked' ? (
-        <>
-          <TopBar title="훈련" />
-          <LockedCard />
-        </>
+        <Navigate to={paths.childHome} replace />
       ) : (
         <SectionDetail code={sectionCode} stamp={stamp} />
       )}
