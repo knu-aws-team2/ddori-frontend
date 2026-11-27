@@ -35,10 +35,10 @@ describe('Header', () => {
   })
 
   it('badge를 넘기지 않으면 이름만 보여 주고 배지는 그리지 않는다', () => {
-    const { container } = render(<Header role="child" name="김민우" />)
+    const { container } = renderAt(<Header role="child" name="김민우" />)
     expect(screen.getByText('김민우')).toBeInTheDocument()
     expect(container.querySelector('.bg-info-soft')).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: '알림' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '설정' })).toBeInTheDocument()
   })
 
   it('아이와 보호자는 서로 다른 프로필 그림을 쓴다', () => {
