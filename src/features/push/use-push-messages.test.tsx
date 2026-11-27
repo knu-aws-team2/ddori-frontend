@@ -1,13 +1,18 @@
 import { act, waitFor } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { routes } from '@/app/routes'
 import { alertKeys } from '@/entities/alert/api'
+import { homePathFor } from '@/entities/session'
 import { setPushEnvironment } from '@/features/push/environment'
 import { server } from '@/mocks/node'
 import { createFakePushEnvironment } from '@/mocks/push-environment'
 import { childToken, guardianToken } from '@/mocks/token'
 import { setAccessToken } from '@/shared/api/access-token'
 import { renderWithProviders } from '@/shared/test/render-with-providers'
+
+afterEach(() => {
+  server.events.removeAllListeners()
+})
 
 function setup(token: string, path: string) {
   const env = createFakePushEnvironment({ permission: 'default' })
@@ -84,9 +89,8 @@ describe('usePushMessages', () => {
       }),
     )
     await waitFor(() =>
-      expect(router.state.location.pathname).not.toBe('/child/shelter'),
+      expect(router.state.location.pathname).toBe(homePathFor('CHILD')),
     )
-    expect(router.state.location.pathname).not.toContain('evil')
   })
 
   it('모양이 틀린 메시지는 무시한다', async () => {

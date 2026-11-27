@@ -3,7 +3,7 @@ import { act, render, waitFor } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { StrictMode } from 'react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createQueryClient } from '@/shared/lib/query-client'
 import { routes } from '@/app/routes'
 import { setPushEnvironment } from '@/features/push/environment'
@@ -19,9 +19,18 @@ beforeEach(() => {
   resetPushSyncMemory()
 })
 
+afterEach(() => {
+  server.events.removeAllListeners()
+})
+
 function putCounter() {
-  const counter = { count: 0 }
+  const counter = { count: 0, keyGets: 0 }
   server.events.on('request:start', ({ request }) => {
+    if (
+      request.method === 'GET' &&
+      request.url.endsWith('/api/push/public-key')
+    )
+      counter.keyGets += 1
     if (
       request.method === 'PUT' &&
       request.url.endsWith('/api/push/subscriptions')
@@ -84,12 +93,15 @@ describe('usePushSync', () => {
   })
 
   it('관리자 토큰이면 등록하지 않는다', async () => {
-    setPushEnvironment(createFakePushEnvironment({ permission: 'granted' }))
+    const env = createFakePushEnvironment({ permission: 'granted' })
+    setPushEnvironment(env)
     setAccessToken(adminToken(1))
     const puts = putCounter()
     renderWithProviders(routes, { initialEntries: ['/admin'] })
     await new Promise((r) => setTimeout(r, 100))
     expect(puts.count).toBe(0)
+    expect(puts.keyGets).toBe(0)
+    expect(env.subscribeCalls).toBe(0)
   })
 
   it('권한이 default 면 등록하지 않는다', async () => {
