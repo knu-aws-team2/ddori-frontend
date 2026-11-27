@@ -106,6 +106,22 @@ describe('Header', () => {
     )
   })
 
+  it.each([' ', '\u00A0', ''])(
+    '이름과 배지가 빈 글자(%j)면 글자 없는 배지 대신 회색 막대로 자리만 잡는다',
+    (blank) => {
+      const { container } = renderAt(
+        <Header role="child" name={blank} badge={blank} />,
+      )
+      expect(container.querySelector('.bg-info-soft')).not.toBeInTheDocument()
+      expect(container.querySelector('header p')).not.toBeInTheDocument()
+      const name = container.querySelector('[data-placeholder="name"]')
+      const badge = container.querySelector('[data-placeholder="badge"]')
+      expect(name).toHaveClass('animate-pulse', 'motion-reduce:animate-none')
+      expect(badge).toHaveClass('animate-pulse', 'motion-reduce:animate-none')
+      expect(badge?.closest('[aria-hidden]')).toBeInTheDocument()
+    },
+  )
+
   it('badge에 요소를 넘기면 그대로 그리고, 생략하면 배지를 그리지 않는다', () => {
     const { rerender } = renderAt(
       <Header

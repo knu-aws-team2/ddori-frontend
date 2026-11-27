@@ -19,7 +19,10 @@ export function GuardianHistoryPage() {
 
   return (
     <main className="flex flex-col gap-3 pt-7.5">
-      <GuardianPageHeader childName={status.children[0]?.childName} />
+      <GuardianPageHeader
+        childName={status.children[0]?.childName}
+        childPending={status.mode === 'loading'}
+      />
 
       <h1
         id="guardian-history"
@@ -28,7 +31,8 @@ export function GuardianHistoryPage() {
         {m.historyHeading}
       </h1>
 
-      {status.connectionNotice ? (
+      {/* 처음부터 못 받았으면(error) 아래 안내 상자가 같은 내용을 말하므로 연결 안내는 두지 않는다. */}
+      {status.connectionNotice && status.mode !== 'error' ? (
         <p className="flex items-center gap-1.5 text-meta text-ink-muted">
           <Icon name="status" size={16} />
           {status.connectionNotice}
@@ -43,9 +47,17 @@ export function GuardianHistoryPage() {
 function HistoryBody({ status }: { status: Status }) {
   if (status.mode === 'loading') {
     return (
-      <p aria-busy className="py-10 text-center text-body text-ink-muted">
-        {m.historyLoading}
-      </p>
+      // 기록 줄(Row/기록) 모양으로 자리를 잡는다.
+      <div aria-busy className="flex flex-col gap-2">
+        <p className="sr-only">{m.historyLoading}</p>
+        {[0, 1, 2, 3].map((i) => (
+          <div
+            key={i}
+            aria-hidden
+            className="h-15.5 rounded-md animate-pulse bg-surface-sunken motion-reduce:animate-none"
+          />
+        ))}
+      </div>
     )
   }
   if (status.mode === 'error') {

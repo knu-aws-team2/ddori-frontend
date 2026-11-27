@@ -562,6 +562,19 @@ describe('GuardianHomePage', () => {
     ).toBeVisible()
   })
 
+  it('불러오는 동안은 "보호자" 대신 Header 이름과 배지 자리에 막대를 둔다 (scenario=loading)', async () => {
+    server.use(...scenarios.loading)
+    renderGuardianHome()
+    await screen.findByText('아이 상태를 불러오는 중이에요.')
+    expect(screen.queryByText('보호자')).not.toBeInTheDocument()
+    expect(
+      document.querySelector('header [data-placeholder="name"]'),
+    ).toBeInTheDocument()
+    expect(
+      document.querySelector('header [data-placeholder="badge"]'),
+    ).toBeInTheDocument()
+  })
+
   it('첫 조회가 실패하면 오류와 다시 불러오기를 보여 주고, 누르면 다시 받는다', async () => {
     server.use(
       http.get(ALERTS_PATH, () =>
@@ -625,6 +638,15 @@ describe('GuardianHomePage', () => {
     expect(
       screen.getByRole('button', { name: '아이 상태 다시 불러오기' }),
     ).toBeVisible()
+    // 안내 상자가 이미 말하므로 연결 안내는 두지 않고, Header 에 "보호자"가 두 번 나오지 않는다.
+    expect(
+      screen.queryByText('연결이 끊겨 다시 연결하는 중이에요.'),
+    ).not.toBeInTheDocument()
+    await waitFor(() =>
+      expect(
+        within(screen.getByRole('banner')).getAllByText('보호자'),
+      ).toHaveLength(1),
+    )
   })
 
   it('끊기면 이전 상태를 두고 다시 연결 중이라고 알린다', async () => {

@@ -43,7 +43,10 @@ export function GuardianSettingsPage() {
   return (
     <main className="flex flex-col gap-3 pt-7.5">
       <h1 className="sr-only">{m.pageTitle}</h1>
-      <GuardianPageHeader childName={children.data?.[0]?.name} />
+      <GuardianPageHeader
+        childName={children.data?.[0]?.name}
+        childPending={children.isPending && !children.isPaused}
+      />
 
       <ChildrenCard query={children} />
       <PushOptInCard role="GUARDIAN" placement="settings" />
@@ -78,9 +81,14 @@ function ChildrenCard({ query }: { query: ReturnType<typeof useMyChildren> }) {
   let body
   if (query.isPending) {
     body = (
-      <p aria-busy className="text-body-sm text-ink-muted">
-        {m.childrenLoading}
-      </p>
+      // 아이 한 명 칸(이름, 연결 코드)과 같은 크기의 흰 칸으로 자리를 잡는다.
+      <div aria-busy>
+        <p className="sr-only">{m.childrenLoading}</p>
+        <div
+          aria-hidden
+          className="h-32.5 rounded-md bg-surface animate-pulse motion-reduce:animate-none"
+        />
+      </div>
     )
   } else if (query.isError) {
     const offline =
@@ -225,9 +233,22 @@ function ChildBadgesItem({ child }: { child: GuardianChild & { id: number } }) {
   let body
   if (badges.isPending) {
     body = (
-      <p aria-busy className="text-body-sm text-ink-muted">
-        {m.badgesLoading}
-      </p>
+      // 받은 개수 줄과 배지 5칸 줄 자리에 막대와 빈 동그라미를 둔다.
+      <div aria-busy className="flex flex-col gap-2">
+        <p className="sr-only">{m.badgesLoading}</p>
+        <span
+          aria-hidden
+          className="h-4.5 w-36 rounded-full bg-surface-sunken animate-pulse motion-reduce:animate-none"
+        />
+        <div aria-hidden className="grid h-23.5 grid-cols-5 items-start gap-1">
+          {[0, 1, 2, 3, 4].map((i) => (
+            <span
+              key={i}
+              className="mx-auto size-12 rounded-full bg-surface-sunken animate-pulse motion-reduce:animate-none"
+            />
+          ))}
+        </div>
+      </div>
     )
   } else if (badges.isError) {
     const offline =

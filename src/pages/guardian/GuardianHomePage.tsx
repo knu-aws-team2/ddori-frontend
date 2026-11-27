@@ -128,7 +128,10 @@ export function GuardianHomePage() {
     >
       <h1 className="sr-only">보호자 화면</h1>
       {/* 설정 링크는 Header 오른쪽에 늘 있다. */}
-      <GuardianPageHeader childName={firstChild?.childName} />
+      <GuardianPageHeader
+        childName={firstChild?.childName}
+        childPending={status.mode === 'loading'}
+      />
 
       {/* 스트림으로 바뀐 상태를 알린다. 도와줘요는 바로 끼어들어 읽히도록 alert 로 둔다. */}
       <p role="status" className="sr-only">
@@ -138,7 +141,8 @@ export function GuardianHomePage() {
         {urgent ? announced : ''}
       </p>
 
-      {status.connectionNotice ? (
+      {/* 처음부터 못 받았으면(error) 아래 안내 상자가 같은 내용을 말하므로 연결 안내는 두지 않는다. */}
+      {status.connectionNotice && status.mode !== 'error' ? (
         <p className="flex items-center gap-1.5 text-meta text-ink-muted">
           <Icon name="status" size={16} />
           {status.connectionNotice}
@@ -170,9 +174,18 @@ function StatusBody({
 }) {
   if (status.mode === 'loading') {
     return (
-      <p aria-busy className="py-10 text-center text-body text-ink-muted">
-        {m.loading}
-      </p>
+      // 다 받은 화면(히어로 카드와 정보 줄)과 같은 자리를 잡아, 받은 뒤 화면이 덜컥 밀리지 않게 한다.
+      <div aria-busy className="flex flex-col gap-3">
+        <p className="sr-only">{m.loading}</p>
+        <div
+          aria-hidden
+          className="h-95.5 rounded-hero animate-pulse bg-surface-sunken motion-reduce:animate-none"
+        />
+        <div
+          aria-hidden
+          className="h-19 rounded-card animate-pulse bg-surface-sunken motion-reduce:animate-none"
+        />
+      </div>
     )
   }
   if (!isCardStatus(status)) {

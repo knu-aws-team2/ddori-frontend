@@ -10,11 +10,12 @@ export type HeaderRole = 'child' | 'guardian'
 type HeaderProps = {
   /** 아이(초록 원, 안전모 꼬마) 또는 보호자(분홍 원, 앞치마 보호자) */
   role: HeaderRole
-  /** 이름. 예: 김민우 */
+  /** 이름. 예: 김민우. 아직 모르면 빈 글자(공백)를 넘기고, 그 자리에 회색 막대를 그린다. */
   name: string
   /**
    * 이름 아래 배지. 아이는 레벨(LV3 대원), 보호자는 관계(김민우 보호자).
    * 문자열이면 기본 배지 모양으로 감싸고, 요소를 넘기면 그대로 그린다.
+   * 빈 글자(공백)면 글자 없는 배지 대신 같은 크기의 회색 막대로 자리만 잡는다.
    * 넘기지 않으면 배지를 그리지 않는다(대피소 탭, 재난 알림 화면).
    */
   badge?: ReactNode
@@ -45,6 +46,15 @@ const profile = {
     },
   },
 } as const
+
+/** 아직 받지 못한 값. 공백만 있는 글자(' ', '\u00A0' 포함)다. */
+function isBlank(value: ReactNode): value is string {
+  return typeof value === 'string' && value.trim() === ''
+}
+
+// 불러오는 동안의 자리. 다른 화면의 불러오는 중 상자와 같은 색이다.
+const PLACEHOLDER =
+  'block animate-pulse rounded-full bg-surface-sunken motion-reduce:animate-none'
 
 /**
  * Figma Header/아이(67:500), Header/보호자(67:501).
@@ -78,8 +88,25 @@ export function Header({
       </span>
 
       <div className="flex shrink-0 flex-col items-start py-px">
-        <p className="font-display text-heading text-ink">{name}</p>
-        {typeof badge === 'string' ? (
+        {isBlank(name) ? (
+          // 이름 한 줄(24px, 줄 높이 1.6)과 같은 높이에 막대를 둔다.
+          <span aria-hidden className="flex h-9.5 items-center">
+            <span
+              data-placeholder="name"
+              className={`h-6 w-20 ${PLACEHOLDER}`}
+            />
+          </span>
+        ) : (
+          <p className="font-display text-heading text-ink">{name}</p>
+        )}
+        {isBlank(badge) ? (
+          // 배지 한 줄(12px, 줄 높이 1.625)과 같은 높이다.
+          <span
+            aria-hidden
+            data-placeholder="badge"
+            className={`h-5 w-24 ${PLACEHOLDER}`}
+          />
+        ) : typeof badge === 'string' ? (
           <p className="rounded-full bg-info-soft px-2.5 text-caption leading-relaxed font-bold text-info">
             {badge}
           </p>
