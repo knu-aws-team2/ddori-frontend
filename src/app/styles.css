@@ -125,6 +125,11 @@
     color-mix(in oklab, var(--color-accent), #000 15%);
   --shadow-ledge-accent-pressed: 0 1px 0 0
     color-mix(in oklab, var(--color-accent), #000 15%);
+  /* 재난 알림 빨강 카드의 소리로 듣기 버튼 턱(#160). 흰 버튼이 카드에서 도톰하게 떠 보이고, 누르면 턱이 줄며 내려앉는다 */
+  --shadow-ledge-voice: 0 4px 0 0
+    color-mix(in oklab, var(--color-danger), #000 20%);
+  --shadow-ledge-voice-pressed: 0 1px 0 0
+    color-mix(in oklab, var(--color-danger), #000 20%);
   /* 레벨 막대: 칸은 안으로 파이고(track), 채운 막대는 아래쪽이 진해 도톰해 보인다(fill) */
   --inset-shadow-track: inset 0 2px 0 0 rgb(0 0 0 / 0.08);
   --inset-shadow-fill: inset 0 -3px 0 0 rgb(0 0 0 / 0.12);
@@ -209,6 +214,12 @@
   --animate-tag-water: tag-water 560ms ease-out 220ms;
   --animate-tag-fire: tag-fire 560ms ease-out 220ms;
   --animate-tag-heat: tag-heat 560ms var(--ease-snappy) 220ms;
+  /*
+   * 소리로 듣기(#160): 읽는 동안 스피커 물결 두 줄이 안쪽부터 차례로 진해졌다 옅어진다. 바깥 줄은 style 의 animationDelay 로 200ms 늦춘다.
+   * 준비하는 동안은 두 줄이 함께 옅게 천천히 깜빡인다.
+   */
+  --animate-voice-wave: voice-wave 1200ms ease-in-out infinite both;
+  --animate-voice-preparing: voice-preparing 1600ms ease-in-out infinite;
 
   @keyframes sheet-up {
     from {
@@ -502,6 +513,26 @@
     }
     to {
       transform: rotate(45deg);
+    }
+  }
+
+  @keyframes voice-wave {
+    from,
+    to {
+      opacity: 0.15;
+    }
+    40% {
+      opacity: 1;
+    }
+  }
+
+  @keyframes voice-preparing {
+    from,
+    to {
+      opacity: 0.25;
+    }
+    50% {
+      opacity: 0.6;
     }
   }
 }
