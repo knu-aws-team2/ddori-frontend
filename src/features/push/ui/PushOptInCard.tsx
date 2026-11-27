@@ -11,7 +11,7 @@ type Props = {
 
 /** 재난 알림 받기. 이유를 먼저 보여 주고, 사용자가 버튼을 눌렀을 때만 알림 권한을 묻는다. */
 export function PushOptInCard({ role, placement }: Props) {
-  const { state, enable, retry } = usePushOptIn()
+  const { state, installed, enable, retry } = usePushOptIn()
   const statusRef = useRef<HTMLParagraphElement>(null)
   const buttonFocused = useRef(false)
   const hasAction =
@@ -53,7 +53,7 @@ export function PushOptInCard({ role, placement }: Props) {
       live = true
       break
     case 'denied':
-      text = copy.denied
+      text = installed ? copy.deniedApp : copy.deniedBrowser
       live = true
       break
     case 'ios-browser':
