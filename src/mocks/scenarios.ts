@@ -60,15 +60,22 @@ const noAlertHandlers: RequestHandler[] = [
 /** alert-arrives: 아이 알림 목록이 처음 이 시간 동안 비어 있다가 응답 전 새 알림이 생긴다. */
 const ALERT_ARRIVES_AFTER_MS = 12_000
 
-// 처음 목록 요청 시각부터 센다. 시간이 지나면 새 알림을 한 번만 더하고, 응답은 default 핸들러에 맡긴다.
+// 처음 목록 요청(0초) 시각부터 센다. 목록은 10초마다 다시 부르므로 10초 때는 아직 비어 있고, 20초쯤 때 새 알림이 보인다.
+// 시간이 지나면 새 알림을 한 번만 더하고, 응답은 default 핸들러에 맡긴다.
+let alertArrivesStartedAt: number | null = null
+
+/** alert-arrives 의 시작 시각을 비운다. 다음 목록 요청부터 다시 센다(테스트마다 부른다). */
+export function resetAlertArrives(): void {
+  alertArrivesStartedAt = null
+}
+
 function alertArrivesHandlers(): RequestHandler[] {
-  let startedAt: number | null = null
   return [
     http.get('/api/children/me/alerts', ({ request }) => {
       const auth = authenticateChild(request)
       if ('error' in auth) return auth.error
-      startedAt ??= Date.now()
-      if (Date.now() - startedAt < ALERT_ARRIVES_AFTER_MS) {
+      alertArrivesStartedAt ??= Date.now()
+      if (Date.now() - alertArrivesStartedAt < ALERT_ARRIVES_AFTER_MS) {
         return HttpResponse.json([])
       }
       ensureLatestAlert(
@@ -95,7 +102,8 @@ export const scenarios = {
   ],
   // 목록 API(지역 목록, 아이 알림 목록, 학습 섹션, 보호자 아이 상태)가 빈 목록을 돌려준다. 나머지는 default 와 같다.
   empty: [...emptyListHandlers, ...handlers],
-  // 아이 알림 목록이 처음 약 12초 동안 비어 있다가, 그 뒤 응답 전 호우 알림(30번)이 생긴다. 어느 화면에서든 홈으로 바뀌는지 본다.
+  // 아이 알림 목록이 첫 조회부터 12초 동안 비어 있다가, 그 뒤 응답 전 호우 알림(30번)이 생긴다(목록을 10초마다 부르므로 보이는 때는 약 20초 뒤).
+  // 어느 화면에서든 홈으로 바뀌는지 본다. 홈으로 한 번 보내면 기록이 남으니, 다시 보려면 로그아웃하거나 localStorage `ddori.childAlertRedirected` 를 지운다.
   'alert-arrives': alertArrivesHandlers(),
   // 아이의 가장 최근 알림이 쉬운 말 변환에 실패한(FAILED) 알림이다. 기본 문장만 있고 단어 풀이가 없다.
   // 응답을 돌려주지 않으면 다음 핸들러(default)가 응답한다. (alert-water 부터 alert-no-cards 까지도 같다.)

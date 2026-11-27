@@ -9,6 +9,7 @@ import { resetMockAdminTraining } from '@/mocks/admin-training'
 import { resetMockDb } from '@/mocks/db'
 import { server } from '@/mocks/node'
 import { resetMockPush } from '@/mocks/push'
+import { resetAlertArrives } from '@/mocks/scenarios'
 import { resetTrainingMock } from '@/mocks/training'
 import { resetHomeGreeting } from '@/pages/child/home-greeting'
 import { clearTestQueryClients } from '@/shared/test/render-with-providers'
@@ -29,6 +30,7 @@ afterEach(() => {
   resetMockAdmin()
   resetMockAdminTraining()
   resetMockPush()
+  resetAlertArrives()
   clearDismissedAlerts()
   clearRedirectedAlert()
   resetHomeGreeting()
