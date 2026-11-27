@@ -104,6 +104,14 @@ describe('LessonResult 연출', () => {
     expect(screen.getByText('다음 레벨까지 30P')).toBeInTheDocument()
   })
 
+  it('레벨업 표시가 생략되어도 포인트가 경계를 넘으면 새 레벨의 잔여 포인트를 보여 준다', () => {
+    renderResult({ ...result, leveledUp: undefined, totalPoints: 36 })
+    expect(screen.getByText('LV.1 새싹 대원')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '연출 건너뛰기' }))
+    expect(screen.getByText('LV.2 꼬마 대원')).toBeInTheDocument()
+    expect(screen.getByText('6/30P')).toBeInTheDocument()
+  })
+
   it('레벨 막대는 이번 레벨에서 모은 포인트를 보여 준다', () => {
     renderResult({
       ...result,

@@ -89,10 +89,12 @@ export function LessonResult({
   const badgeImage = badge?.code ? badgeImageByCode[badge.code] : undefined
   const perfect = wrongCount === 0
   const earned = result.pointsEarned ?? 0
-  const levelUp = Boolean(result.leveledUp)
   const totalPoints = result.totalPoints ?? 0
   const before = calculateLevelProgress(Math.max(0, totalPoints - earned))
   const after = calculateLevelProgress(totalPoints, result.level)
+  const levelUp =
+    result.leveledUp ??
+    (earned > 0 && before.currentPoints + earned >= POINTS_PER_LEVEL)
   const afterPlay: Phase = badge ? 'badge' : 'done'
   // 보상 카드가 다 끝난 뒤(레벨업이면 막대가 다시 차고 LV 가 앉은 뒤) 잠깐 쉬고 다음으로 넘어간다.
   const playMs =
