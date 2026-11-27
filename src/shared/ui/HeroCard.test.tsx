@@ -74,6 +74,7 @@ describe('HeroCard', () => {
       'toto-evacuate',
       'toto-cheer',
       'riri',
+      'riri-urgent',
     ]
     const sources = names.map((character) => {
       const { container, unmount } = render(

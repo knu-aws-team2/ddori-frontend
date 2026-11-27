@@ -20,7 +20,12 @@ import { MapPlaceholder } from '@/pages/guardian/MapPlaceholder'
 import { ProblemBox } from '@/pages/guardian/ProblemBox'
 import { RecordRow } from '@/pages/guardian/RecordRow'
 import { Button } from '@/shared/ui/Button'
-import { HeroCard, type HeroTone } from '@/shared/ui/HeroCard'
+import { useWarmUrgentImage } from '@/pages/guardian/use-warm-urgent-image'
+import {
+  HeroCard,
+  type HeroCharacter,
+  type HeroTone,
+} from '@/shared/ui/HeroCard'
 import { Icon } from '@/shared/ui/Icon'
 
 type Status = ReturnType<typeof useGuardianStatus>
@@ -32,6 +37,14 @@ const TONES: Record<CardStatus['mode'], HeroTone> = {
   safe: 'green',
   // Figma P-04 처럼 진한 빨강. 아이 재난 알림(red, 연한 빨강)과 같은 색이면 평상시 분홍과 구분이 안 된다
   emergency: 'danger',
+}
+
+// 긴급만 놀라서 달리는 리리다. 웃는 리리면 지나가며 보는 보호자가 "별일 없구나"로 읽는다(#155)
+const CHARACTERS: Record<CardStatus['mode'], HeroCharacter> = {
+  idle: 'riri',
+  waiting: 'riri',
+  safe: 'riri',
+  emergency: 'riri-urgent',
 }
 
 /** 응답대기 설명. 아이가 한 명이면 Figma 54:555 처럼 "응답 기다리는 중, 재알림 N회"로 쓴다. */
@@ -93,6 +106,7 @@ function isCardStatus(status: Status): status is CardStatus {
 export function GuardianHomePage() {
   const mainRef = useRef<HTMLElement>(null)
   const status = useGuardianStatus()
+  useWarmUrgentImage()
   const signal = useStatusSignal(status.mode)
   const isFresh = useFreshRecords(status.records, isCardStatus(status))
   const firstChild = status.children[0]
@@ -183,7 +197,7 @@ function StatusBody({
       ) : null}
 
       <HeroCard
-        character="riri"
+        character={CHARACTERS[status.mode]}
         tone={TONES[status.mode]}
         title={hero.title}
         description={hero.description}

@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { routes } from '@/app/routes'
 import { setPushEnvironment } from '@/features/push/environment'
 import { problem } from '@/mocks/auth'
@@ -92,6 +92,12 @@ function controlledStream() {
   }
 }
 
+// 히어로 카드의 캐릭터 이름. 긴급만 놀라서 달리는 리리다(#155)
+const heroCharacter = () =>
+  document
+    .querySelector('section[data-tone] img[data-character]')
+    ?.getAttribute('data-character')
+
 describe('GuardianHomePage', () => {
   it('접근성용 h1 과 보호자 머리글(이름, 아이 보호자 배지, 설정 링크)을 보여 준다', async () => {
     renderGuardianHome()
@@ -114,6 +120,7 @@ describe('GuardianHomePage', () => {
     renderGuardianHome()
     expect(await heroTitle('안녕! 나는 안전친구 리리야')).toBeVisible()
     expect(screen.getByText('재난문자가 오면 알려 드려요!')).toBeVisible()
+    expect(heroCharacter()).toBe('riri')
     expect(
       screen.queryByRole('heading', { name: '최근 기록' }),
     ).not.toBeInTheDocument()
@@ -237,6 +244,8 @@ describe('GuardianHomePage', () => {
       'data-tone',
       'danger',
     )
+    // 웃는 리리 대신 놀라서 달리는 리리다(#155)
+    expect(heroCharacter()).toBe('riri-urgent')
     expect(screen.getByText('아이 위치를 확인해 주세요.')).toBeVisible()
     expect(screen.getAllByText('위치를 받았어요(오차 약 25m)')).toHaveLength(1)
     const location = screen.getByRole('region', { name: '김아이 위치' })
@@ -244,7 +253,9 @@ describe('GuardianHomePage', () => {
       within(location).getByText('위치를 받았어요(오차 약 25m)'),
     ).toBeVisible()
     expect(within(location).getByText(/에 받았어요$/)).toBeVisible()
-    const coordinates = within(location).getByText('북위 35.8858, 동경 128.5828')
+    const coordinates = within(location).getByText(
+      '북위 35.8858, 동경 128.5828',
+    )
     expect(coordinates).not.toBeVisible()
     await user.click(within(location).getByText('위치 좌표'))
     expect(coordinates).toBeVisible()
@@ -395,6 +406,22 @@ describe('GuardianHomePage', () => {
     ).toBeVisible()
   })
 
+  it('대기 화면에 들어와도 긴급용 리리 그림을 미리 받기 시작한다 (#155)', async () => {
+    // React 는 <img> 의 src 를 setAttribute 로 넣으므로, 이 setter 에는 new Image().src 로 넣은 값만 잡힌다.
+    const spy = vi.spyOn(HTMLImageElement.prototype, 'src', 'set')
+    // 단언이 실패해도 spy 를 풀어 뒤 테스트로 새지 않게 한다
+    try {
+      server.use(...scenarios.empty)
+      renderGuardianHome()
+      await heroTitle('안녕! 나는 안전친구 리리야')
+      expect(spy.mock.calls.map(([src]) => String(src))).toContainEqual(
+        expect.stringContaining('riri-urgent'),
+      )
+    } finally {
+      spy.mockRestore()
+    }
+  })
+
   describe('상태가 바뀐 순간의 움직임 (#125)', () => {
     const ripples = () => [
       ...document.querySelectorAll<HTMLElement>('[data-hero-ripple]'),
@@ -448,6 +475,7 @@ describe('GuardianHomePage', () => {
         statusChanged: true,
       })
       expect(await heroTitle('김아이 안전해요!')).toBeVisible()
+      expect(heroCharacter()).toBe('riri')
       const soft = ripples()
       expect(soft).toHaveLength(1)
       expect(soft[0]).toHaveClass('animate-hero-ripple-soft', 'bg-primary')
@@ -464,6 +492,7 @@ describe('GuardianHomePage', () => {
         statusChanged: true,
       })
       expect(await heroTitle('김아이 도와줘요!')).toBeVisible()
+      expect(heroCharacter()).toBe('riri-urgent')
       const urgent = ripples()
       expect(urgent).toHaveLength(2)
       for (const ripple of urgent) {
