@@ -153,6 +153,49 @@ describe('useAlertVoice', () => {
     expect(playbacks()).toEqual([{ kind: 'speak', text: TEXT }])
   })
 
+  it('받는 중에 누른 뒤 음성 재생이 거절되면 숨기지 않고 다시 누를 수 있다', async () => {
+    counted(async () => {
+      await delay(100)
+      return mp3Response()
+    })
+    const { result } = renderVoice()
+
+    act(() => result.current.press())
+    await waitFor(() => expect(playbacks()).toHaveLength(1))
+    expect(playbacks()[0]).toMatchObject({ kind: 'blob' })
+
+    act(() => fake.fail())
+
+    expect(result.current.state).toBe('listen')
+    expect(playbacks()).toHaveLength(1)
+
+    act(() => result.current.press())
+
+    expect(playbacks()).toHaveLength(2)
+    expect(playbacks()[1]).toMatchObject({ kind: 'blob' })
+  })
+
+  it('받는 중에 누른 뒤 브라우저 음성이 거절되어도 숨기지 않고 다시 누를 수 있다', async () => {
+    counted(async () => {
+      await delay(100)
+      return problem(503, 'VOICE_UNAVAILABLE', '음성을 만들 수 없어요.')
+    })
+    const { result } = renderVoice()
+
+    act(() => result.current.press())
+    await waitFor(() => expect(playbacks()).toHaveLength(1))
+    expect(playbacks()[0]).toEqual({ kind: 'speak', text: TEXT })
+
+    act(() => fake.fail())
+
+    expect(result.current.state).toBe('listen')
+
+    act(() => result.current.press())
+
+    expect(playbacks()).toHaveLength(2)
+    expect(playbacks()[1]).toEqual({ kind: 'speak', text: TEXT })
+  })
+
   it('재생 중에 문장이 바뀌면 멈추고 새 문장을 새로 받는다', async () => {
     const counter = counted(() => mp3Response())
     const { result, rerender } = renderVoice()

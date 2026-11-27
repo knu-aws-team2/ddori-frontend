@@ -71,21 +71,32 @@ export function useAlertVoice(
         : { kind: 'hidden' }
   } else source = { kind: 'pending' }
 
-  const playSpeech = useCallback(() => {
-    getVoiceEnvironment().speak(text, {
-      onEnd: () => patch(key, { phase: 'idle', heard: true }),
-      onError: () => patch(key, { phase: 'idle', dead: true }),
-    })
-  }, [key, text, patch])
+  // fromWait: 받는 중에 눌러 두고 결과가 온 뒤 시작한 재생. 사용자 동작 밖이라 브라우저가 거절할 수 있다(iOS).
+  // 이 경우 실패는 방법이 없다는 뜻이 아니라서, 숨기지 않고 다음 탭(진짜 사용자 동작)에서 다시 시도하게 둔다.
+  const playSpeech = useCallback(
+    (fromWait: boolean) => {
+      getVoiceEnvironment().speak(text, {
+        onEnd: () => patch(key, { phase: 'idle', heard: true }),
+        onError: () =>
+          patch(
+            key,
+            fromWait ? { phase: 'idle' } : { phase: 'idle', dead: true },
+          ),
+      })
+    },
+    [key, text, patch],
+  )
 
   const playBlob = useCallback(
-    (blob: Blob) => {
+    (blob: Blob, fromWait: boolean) => {
       getVoiceEnvironment().playBlob(blob, {
         onEnd: () => patch(key, { phase: 'idle', heard: true }),
         onError: () => {
-          if (getVoiceEnvironment().speechSupported()) {
+          if (fromWait) {
+            patch(key, { phase: 'idle' })
+          } else if (getVoiceEnvironment().speechSupported()) {
             patch(key, { phase: 'playing', speechOnly: true })
-            playSpeech()
+            playSpeech(false)
           } else {
             patch(key, { phase: 'idle', dead: true })
           }
@@ -96,9 +107,9 @@ export function useAlertVoice(
   )
 
   const play = useCallback(
-    (from: Source) => {
-      if (from.kind === 'blob') playBlob(from.blob)
-      else if (from.kind === 'speech') playSpeech()
+    (from: Source, fromWait: boolean) => {
+      if (from.kind === 'blob') playBlob(from.blob, fromWait)
+      else if (from.kind === 'speech') playSpeech(fromWait)
     },
     [playBlob, playSpeech],
   )
@@ -116,7 +127,7 @@ export function useAlertVoice(
     // 읽을 방법이 없으면 상태가 hidden 이라 따로 지울 것이 없다.
     if (source.kind === 'hidden') return
     // 재생을 시작하면 이 단계는 playing 으로 보이고(아래 state), 끝나면 콜백이 idle 로 돌린다.
-    play(source)
+    play(source, true)
     // source 는 이 값들로 정해진다.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [waiting, source.kind, query.data])
@@ -128,7 +139,7 @@ export function useAlertVoice(
     }
     if (source.kind === 'hidden') return
     patch(key, { phase: 'playing' })
-    play(source)
+    play(source, false)
   }, [source, key, patch, play])
 
   let state: AlertVoiceState
