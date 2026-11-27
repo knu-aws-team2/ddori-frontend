@@ -10,6 +10,12 @@ import {
 import { useGuardianStatus } from '@/features/guardian-alerts/use-guardian-status'
 import { PushOptInCard } from '@/features/push/ui/PushOptInCard'
 import { GuardianPageHeader } from '@/pages/guardian/GuardianPageHeader'
+import {
+  recordKey,
+  type StatusSignal,
+  useFreshRecords,
+  useStatusSignal,
+} from '@/pages/guardian/home-motion'
 import { MapPlaceholder } from '@/pages/guardian/MapPlaceholder'
 import { ProblemBox } from '@/pages/guardian/ProblemBox'
 import { RecordRow } from '@/pages/guardian/RecordRow'
@@ -86,6 +92,8 @@ function isCardStatus(status: Status): status is CardStatus {
 export function GuardianHomePage() {
   const mainRef = useRef<HTMLElement>(null)
   const status = useGuardianStatus()
+  const signal = useStatusSignal(status.mode)
+  const isFresh = useFreshRecords(status.records, isCardStatus(status))
   const firstChild = status.children[0]
   const announcement = status.announcement
   const announced = announcement ? announcementText(announcement) : ''
@@ -121,16 +129,27 @@ export function GuardianHomePage() {
         </p>
       ) : null}
 
-      <StatusBody status={status} onDismiss={handleDismiss} />
+      <StatusBody
+        status={status}
+        signal={signal}
+        isFresh={isFresh}
+        onDismiss={handleDismiss}
+      />
     </main>
   )
 }
 
 function StatusBody({
   status,
+  signal,
+  isFresh,
   onDismiss,
 }: {
   status: Status
+  /** 화면을 보는 동안 상태가 바뀌었을 때 퍼질 원(#125). 없으면 원이 없다. */
+  signal: StatusSignal | null
+  /** 화면을 보는 동안 새로 온 기록 줄인지(#125). */
+  isFresh: (record: Status['records'][number]) => boolean
   onDismiss: () => void
 }) {
   if (status.mode === 'loading') {
@@ -167,6 +186,8 @@ function StatusBody({
         tone={TONES[status.mode]}
         title={hero.title}
         description={hero.description}
+        motion={signal?.motion}
+        replayKey={signal?.key}
       />
 
       {status.mode === 'idle' ? (
@@ -241,16 +262,13 @@ function StatusBody({
             aria-labelledby="guardian-records"
             className="flex flex-col gap-2"
           >
-            {records.map((record) => {
-              const childId =
-                record.kind === 'alert-received' ? 0 : record.childId
-              return (
-                <RecordRow
-                  key={`${record.kind}-${childId}-${record.at}`}
-                  record={record}
-                />
-              )
-            })}
+            {records.map((record) => (
+              <RecordRow
+                key={recordKey(record)}
+                record={record}
+                fresh={isFresh(record)}
+              />
+            ))}
           </ol>
         </section>
       ) : null}

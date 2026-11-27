@@ -19,11 +19,26 @@ function iconOf(record: AlertRecord): { name: IconName; className: string } {
  * Figma Row/기록(48:171). 연분홍 줄에 분홍 시각, 아이콘, 내용을 둔다.
  * 보호자 현황(P-02~P-04)의 최근 기록과 기록 화면(P-05)이 같이 쓴다. 아이콘은 장식이라 읽지 않는다.
  */
-export function RecordRow({ record }: { record: AlertRecord }) {
+export function RecordRow({
+  record,
+  fresh = false,
+}: {
+  record: AlertRecord
+  /** 화면을 보는 동안 새로 온 줄이면 한 번 올라온다(#125). */
+  fresh?: boolean
+}) {
   const text = recordText(record)
   const icon = iconOf(record)
   return (
-    <li className="flex items-start gap-2.5 rounded-md bg-guardian-soft px-4 py-2.5 text-body-sm">
+    <li
+      data-fresh={fresh || undefined}
+      className={[
+        'flex items-start gap-2.5 rounded-md bg-guardian-soft px-4 py-2.5 text-body-sm',
+        fresh && 'animate-record-in motion-reduce:animate-none',
+      ]
+        .filter(Boolean)
+        .join(' ')}
+    >
       <span className="shrink-0 text-meta font-bold text-guardian-strong">
         {text.time}
       </span>

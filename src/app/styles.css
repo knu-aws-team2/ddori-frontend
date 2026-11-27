@@ -151,7 +151,9 @@
    */
   --animate-hero-ripple: hero-ripple 1800ms var(--ease-snappy) 3 forwards; /* 재난 알림. 3번 퍼지고 멈춘다 */
   --animate-hero-ripple-soft: hero-ripple-soft 1600ms var(--ease-snappy) 200ms
-    forwards; /* 평상시 첫 방문, 괜찮아요 뒤 */
+    forwards; /* 평상시 첫 방문, 괜찮아요 뒤, 보호자 응답대기와 안전 */
+  /* 보호자 홈 최근 기록에 스트림으로 새로 온 줄(#125). 목록 한 줄이라 화면 등장(rise-in 450ms)보다 짧다 */
+  --animate-record-in: rise-in 300ms var(--ease-snappy) both;
 
   @keyframes sheet-up {
     from {
