@@ -87,6 +87,15 @@ describe('usePushOptIn', () => {
     expect(ask).toHaveBeenCalledTimes(1)
   })
 
+  it('권한 창을 닫으면(default 로 남으면) error 가 아니라 prompt 로 돌아간다', async () => {
+    const { env, queryClient, result } = setup({ requestResult: 'default' })
+    await keyLoaded(queryClient)
+    act(() => result.current.enable())
+    await waitFor(() => expect(env.subscribeCalls).toBe(1))
+    await waitFor(() => expect(result.current.state).toBe('prompt'))
+    expect(mockPushSubscriptions().size).toBe(0)
+  })
+
   it('서비스 워커가 조금 늦게 준비돼도 done 에 닿는다', async () => {
     const { result } = setup({ registrationDelayMs: 50 })
     act(() => result.current.enable())

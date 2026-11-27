@@ -73,6 +73,13 @@ export function usePushOptIn(): {
       if (hasErrorCode(error, ErrorCode.PUSH_UNAVAILABLE))
         setOverride('unavailable')
       else if (env.permission() === 'denied') setOverride('denied')
+      // 권한 창을 닫았을 뿐이면 다시 누를 수 있게 prompt 로 돌아간다.
+      else if (
+        env.permission() === 'default' &&
+        error instanceof DOMException &&
+        error.name === 'NotAllowedError'
+      )
+        setOverride('prompt')
       else setOverride('error')
     }
   }
