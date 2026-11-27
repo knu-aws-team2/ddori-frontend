@@ -123,6 +123,8 @@ export function createFakePushEnvironment(
     current: () => subscription,
     setPermission(p) {
       permission = p
+      // 실제 브라우저처럼 권한을 끄거나 되돌리면 구독도 지운다.
+      if (p !== 'granted') subscription = null
     },
   }
 

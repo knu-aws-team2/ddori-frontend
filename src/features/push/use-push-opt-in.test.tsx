@@ -207,6 +207,17 @@ describe('usePushOptIn: 화면이 다시 보이면 권한을 다시 읽는다 (#
     expect(result.current.state).toBe('denied')
   })
 
+  it('가짜 환경도 실제 브라우저처럼 권한을 끄면 구독을 지운다', async () => {
+    const { env, result } = setup()
+    act(() => result.current.enable())
+    await waitFor(() => expect(result.current.state).toBe('done'))
+    expect(env.current()).not.toBeNull()
+
+    env.setPermission('denied')
+
+    expect(env.current()).toBeNull()
+  })
+
   it('알림을 켠 뒤 권한이 그대로면 돌아와도 done 이 남는다', async () => {
     const { result } = setup()
     act(() => result.current.enable())

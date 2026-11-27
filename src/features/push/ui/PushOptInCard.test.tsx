@@ -382,6 +382,36 @@ describe('PushOptInCard', () => {
     expect(screen.queryByRole('region')).not.toBeInTheDocument()
   })
 
+  it('홈에서 켜서 접힌 카드도 권한을 끄고 돌아오면 경고로 다시 나온다', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const env = createFakePushEnvironment()
+    setPushEnvironment(env)
+    setAccessToken(childToken(10))
+    renderWithProviders([
+      { path: '/', element: <PushOptInCard role="CHILD" placement="home" /> },
+    ])
+    fireEvent.click(screen.getByRole('button', { name: '알림 켜기' }))
+    await screen.findByText('알림을 켰어요.')
+    await act(() => vi.advanceTimersByTimeAsync(DONE_HOLD_MS + 1000))
+    expect(screen.queryByRole('region')).not.toBeInTheDocument()
+
+    env.setPermission('denied')
+    const visibility = vi.spyOn(document, 'visibilityState', 'get')
+    visibility.mockReturnValue('hidden')
+    act(() => {
+      window.dispatchEvent(new Event('visibilitychange'))
+    })
+    visibility.mockReturnValue('visible')
+    act(() => {
+      window.dispatchEvent(new Event('visibilitychange'))
+    })
+
+    expect(region()).toHaveTextContent('알림이 꺼져 있어요.')
+    expect(region().parentElement?.parentElement).not.toHaveClass(
+      'animate-collapse',
+    )
+  })
+
   it('설정에서는 알림을 켠 뒤에도 카드가 남아 있다', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     renderCard('GUARDIAN', 'settings')

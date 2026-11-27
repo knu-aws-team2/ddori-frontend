@@ -44,11 +44,34 @@ async function sync(queryClient: QueryClient): Promise<void> {
   }
 }
 
-/** 로그인한 사용자(아이, 보호자)의 이 기기 푸시 구독을 서버에 다시 등록한다. */
+function readPermission(): NotificationPermission | null {
+  const env = getPushEnvironment()
+  // 지원하지 않는 브라우저는 Notification 이 없어 권한을 읽으면 예외가 난다.
+  return env.support() === 'supported' ? env.permission() : null
+}
+
+/**
+ * 로그인한 사용자(아이, 보호자)의 이 기기 푸시 구독을 서버에 다시 등록한다.
+ * 앱을 열 때, 토큰이 바뀔 때, 그리고 화면이 다시 보였는데 권한이 허용으로 바뀌었을 때 돈다.
+ * 마지막은 휴대폰 설정에서 알림을 다시 허용하고 돌아온 경우다(#121). 브라우저는 권한을 끄면 구독을 지우므로 다시 만들어야 한다.
+ */
 export function usePushSync(): void {
   const queryClient = useQueryClient()
   useEffect(() => {
     void sync(queryClient)
-    return subscribeAccessToken(() => void sync(queryClient))
+    let seen = readPermission()
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') return
+      const next = readPermission()
+      const regranted = next === 'granted' && seen !== 'granted'
+      seen = next
+      if (regranted) void sync(queryClient)
+    }
+    window.addEventListener('visibilitychange', onVisibility)
+    const unsubscribe = subscribeAccessToken(() => void sync(queryClient))
+    return () => {
+      window.removeEventListener('visibilitychange', onVisibility)
+      unsubscribe()
+    }
   }, [queryClient])
 }
