@@ -113,6 +113,8 @@
 
   --animate-sheet-up: sheet-up 280ms cubic-bezier(0.16, 1, 0.3, 1); /* 정답, 오답 피드백 */
   --animate-question-in: question-in 260ms var(--ease-snappy) both; /* 새 문제가 옆에서 들어온다 */
+  /* 도와줘요를 보낸 뒤(K-03) 119 버튼과 위치 카드가 올라온다. 재난 중이라 레슨 결과의 rise-in 보다 짧다 */
+  --animate-help-in: rise-in 260ms var(--ease-snappy) both;
   --animate-option-pop: option-pop 260ms var(--ease-snappy); /* 맞힌 보기 */
   --animate-option-shake: option-shake 320ms var(--ease-shake); /* 틀린 보기 */
   /* 알림을 켠 카드가 접혀 사라진다. 길이를 바꾸면 PushOptInCard 의 COLLAPSE_MS 도 바꾼다 */
