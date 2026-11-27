@@ -3,6 +3,7 @@ import {
   FALLBACK_NOTIFICATION,
   handleNotificationClick,
   handlePush,
+  readPushJson,
   type SwClient,
   type SwMessage,
 } from './handlers'
@@ -115,5 +116,25 @@ describe('handleNotificationClick', () => {
       { origin, matchAll: async () => [], openWindow },
     )
     expect(openWindow).toHaveBeenCalledWith('/')
+  })
+})
+
+describe('readPushJson', () => {
+  it('data 가 없으면 null 을 돌려준다', () => {
+    expect(readPushJson(null)).toBeNull()
+    expect(readPushJson(undefined)).toBeNull()
+  })
+
+  it('json() 이 던지면 null 을 돌려준다', () => {
+    const data = {
+      json: () => {
+        throw new SyntaxError('잘못된 JSON')
+      },
+    }
+    expect(readPushJson(data)).toBeNull()
+  })
+
+  it('올바른 JSON 은 그대로 돌려준다', () => {
+    expect(readPushJson({ json: () => ({ a: 1 }) })).toEqual({ a: 1 })
   })
 })

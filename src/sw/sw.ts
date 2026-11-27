@@ -5,7 +5,7 @@ import {
   precacheAndRoute,
 } from 'workbox-precaching'
 import { NavigationRoute, registerRoute } from 'workbox-routing'
-import { handleNotificationClick, handlePush } from './handlers'
+import { handleNotificationClick, handlePush, readPushJson } from './handlers'
 
 declare const self: ServiceWorkerGlobalScope & {
   __WB_MANIFEST: Array<string | { url: string; revision: string | null }>
@@ -24,20 +24,12 @@ registerRoute(
   }),
 )
 
-function readJson(event: PushEvent): unknown {
-  try {
-    return event.data?.json() ?? null
-  } catch {
-    return null
-  }
-}
-
 const matchAll = () =>
   self.clients.matchAll({ type: 'window', includeUncontrolled: true })
 
 self.addEventListener('push', (event) => {
   event.waitUntil(
-    handlePush(readJson(event), {
+    handlePush(readPushJson(event.data), {
       showNotification: (title, options) =>
         self.registration.showNotification(title, options),
       matchAll,

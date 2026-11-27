@@ -20,6 +20,17 @@ export const FALLBACK_NOTIFICATION = {
   url: '/',
 }
 
+// push 이벤트의 data 를 JSON 으로 읽는다. 없거나 JSON 이 아니면 null 이다.
+export function readPushJson(
+  data: { json(): unknown } | null | undefined,
+): unknown {
+  try {
+    return data?.json() ?? null
+  } catch {
+    return null
+  }
+}
+
 const ICON = '/icons/icon-192.png'
 
 export async function handlePush(
