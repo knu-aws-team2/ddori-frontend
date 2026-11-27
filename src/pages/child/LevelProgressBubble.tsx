@@ -49,11 +49,22 @@ export function LevelProgressBubble({
       }
     }
 
+    function handleFocusIn(event: FocusEvent) {
+      if (
+        containerRef.current &&
+        !containerRef.current.contains(event.target as Node)
+      ) {
+        setOpen(false)
+      }
+    }
+
     document.addEventListener('pointerdown', handlePointerDown)
     document.addEventListener('keydown', handleKeyDown)
+    document.addEventListener('focusin', handleFocusIn)
     return () => {
       document.removeEventListener('pointerdown', handlePointerDown)
       document.removeEventListener('keydown', handleKeyDown)
+      document.removeEventListener('focusin', handleFocusIn)
     }
   }, [open])
 
@@ -77,9 +88,9 @@ export function LevelProgressBubble({
         onClick={() => setOpen((prev) => !prev)}
         className={[
           // 헤더 세로 높이를 밀지 않으면서 터치 영역은 44px 이상 확보한다.
-          'relative inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 text-caption leading-relaxed font-bold text-info transition',
+          'relative inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 text-caption leading-relaxed font-bold whitespace-nowrap text-info transition motion-reduce:transition-none',
           "before:absolute before:-inset-x-1 before:-inset-y-3 before:content-['']",
-          'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink active:scale-98',
+          'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink active:scale-98 motion-reduce:active:scale-100',
           open
             ? 'border-info/40 bg-info-soft shadow-xs'
             : 'border-info/20 bg-info-soft hover:border-info/35',
@@ -109,7 +120,7 @@ export function LevelProgressBubble({
               strokeLinecap="round"
               strokeDasharray={RING_CIRCUMFERENCE}
               strokeDashoffset={strokeDashoffset}
-              className="stroke-info transition-[stroke-dashoffset] duration-300"
+              className="stroke-info transition-[stroke-dashoffset] duration-300 motion-reduce:transition-none"
             />
           </svg>
           <span>
@@ -119,7 +130,7 @@ export function LevelProgressBubble({
             viewBox="0 0 12 12"
             fill="none"
             className={[
-              'size-2.5 shrink-0 text-info/70 transition-transform duration-200',
+              'size-2.5 shrink-0 text-info/70 transition-transform duration-200 motion-reduce:transition-none',
               open ? 'rotate-180 text-info' : '',
             ].join(' ')}
           >
@@ -158,7 +169,7 @@ export function LevelProgressBubble({
               className="h-2 flex-1 overflow-hidden rounded-full bg-info-soft"
             >
               <div
-                className="h-full rounded-full bg-info transition-[width] duration-300"
+                className="h-full rounded-full bg-info transition-[width] duration-300 motion-reduce:transition-none"
                 style={{ width: `${progress.percent}%` }}
               />
             </div>

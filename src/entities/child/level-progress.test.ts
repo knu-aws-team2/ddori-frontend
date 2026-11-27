@@ -51,11 +51,17 @@ describe('calculateLevelProgress', () => {
     expect(progress.changesTitle).toBe(false)
   })
 
-  it('음수 포인트가 들어와도 0P로 안전하게 다룬다', () => {
+  it('음수나 비유한 포인트가 들어와도 0P, LV.1로 안전하게 다룬다', () => {
     const progress = calculateLevelProgress(-10)
     expect(progress.level).toBe(1)
     expect(progress.currentPoints).toBe(0)
     expect(progress.remainingPoints).toBe(30)
     expect(levelTitleOf(0)).toBe('새싹 대원')
+
+    const nanProgress = calculateLevelProgress(Number.NaN, Number.NaN)
+    expect(nanProgress.level).toBe(1)
+    expect(nanProgress.currentPoints).toBe(0)
+    expect(nanProgress.remainingPoints).toBe(30)
+    expect(levelTitleOf(Number.NaN)).toBe('새싹 대원')
   })
 })

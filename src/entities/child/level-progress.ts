@@ -25,7 +25,7 @@ export type LevelProgress = {
 }
 
 export function levelTitleOf(level: number): string {
-  const safeLevel = Math.max(1, Math.floor(level))
+  const safeLevel = Number.isFinite(level) ? Math.max(1, Math.floor(level)) : 1
   return LEVEL_TITLES[Math.min(safeLevel, LEVEL_TITLES.length) - 1]
 }
 
@@ -33,10 +33,14 @@ export function calculateLevelProgress(
   totalPoints: number,
   serverLevel?: number,
 ): LevelProgress {
-  const safePoints = Math.max(0, Math.floor(totalPoints))
+  const safePoints = Number.isFinite(totalPoints)
+    ? Math.max(0, Math.floor(totalPoints))
+    : 0
   const computedLevel = Math.floor(safePoints / POINTS_PER_LEVEL) + 1
   const level =
-    serverLevel !== undefined && serverLevel >= 1
+    serverLevel !== undefined &&
+    Number.isFinite(serverLevel) &&
+    serverLevel >= 1
       ? Math.floor(serverLevel)
       : computedLevel
   const currentPoints = safePoints % POINTS_PER_LEVEL

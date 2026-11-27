@@ -70,6 +70,16 @@ describe('LevelProgressBubble', () => {
       screen.queryByRole('region', { name: '다음 레벨 안내' }),
     ).not.toBeInTheDocument()
     expect(trigger).toHaveFocus()
+
+    await user.click(trigger)
+    expect(
+      screen.getByRole('region', { name: '다음 레벨 안내' }),
+    ).toBeInTheDocument()
+    await user.tab()
+    expect(screen.getByRole('button', { name: '바깥' })).toHaveFocus()
+    expect(
+      screen.queryByRole('region', { name: '다음 레벨 안내' }),
+    ).not.toBeInTheDocument()
   })
 
   it('LV.5 이후에는 칭호가 유지되어 다음 레벨 문구로 안내한다', async () => {

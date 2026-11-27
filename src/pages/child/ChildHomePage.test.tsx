@@ -187,6 +187,9 @@ describe('아이 메인의 재난 알림 흐름', () => {
     await user.click(screen.getByRole('button', { name: '괜찮아요!' }))
     await screen.findByRole('heading', { level: 2, name: SAFE_TITLE })
     expect(screen.queryByText(/^LV\.\d+/)).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: /다음 레벨까지/ }),
+    ).not.toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: '다 봤어요' }))
     expect(
@@ -196,6 +199,9 @@ describe('아이 메인의 재난 알림 흐름', () => {
     ).toBeInTheDocument()
     expect(screen.getByRole('region', { name: '내 배지' })).toBeInTheDocument()
     expect(screen.getByText(/^LV\.\d+/)).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: /다음 레벨까지/ }),
+    ).toBeInTheDocument()
     expect(screen.getByRole('main')).toHaveFocus()
   })
 
