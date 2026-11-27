@@ -74,15 +74,19 @@ afterEach(() => {
 })
 
 describe('K-08 대피소 탭 가는 길', () => {
-  it('내 위치가 없으면 경로를 부르지 않고 내 위치로 찾기를 누르라고 알려 준다', async () => {
+  it('내 위치가 없으면 경로를 부르지 않고 내 위치로 찾기를 누르라는 안내는 한 번만 보여 준다', async () => {
     const getCurrentPosition = mockGeolocation()
     const seen = watchTmap()
     renderWithProviders(routes, { initialEntries: ['/child/shelter'] })
 
     await screen.findByRole('list', { name: '대피소 목록' })
     expect(
-      screen.getByText('내 위치로 찾기를 누르면 가는 길을 보여 줘요'),
+      screen.getByText('내 위치로 찾기를 누르면 가까운 곳부터 보여 줘요.'),
     ).toBeInTheDocument()
+    // 목록 위 안내와 같은 말을 지도 아래에 한 번 더 쓰지 않는다.
+    expect(
+      screen.queryByText('내 위치로 찾기를 누르면 가는 길을 보여 줘요'),
+    ).not.toBeInTheDocument()
     expect(screen.queryByText('길을 찾고 있어요')).not.toBeInTheDocument()
     expect(getCurrentPosition).not.toHaveBeenCalled()
     expect(seen).toHaveLength(0)

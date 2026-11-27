@@ -116,6 +116,40 @@ describe('SignupDonePage S-05', () => {
     expect(queryClient.getMutationCache().getAll()).toHaveLength(0)
   })
 
+  it('코드 복사를 누르면 연결 코드를 클립보드에 넣고 복사했다고 알린다', async () => {
+    const user = userEvent.setup()
+    renderDone()
+    await register(user, '새아이', '대구광역시', '대구광역시 수성구')
+    await screen.findByText('0 1 2 3 4 5')
+    await user.click(screen.getByRole('button', { name: '코드 복사' }))
+    expect(await navigator.clipboard.readText()).toBe('012345')
+    expect(
+      await screen.findByRole('button', { name: '복사했어요' }),
+    ).toBeInTheDocument()
+    expect(screen.getByText('연결 코드를 복사했어요.')).toHaveClass('sr-only')
+    // 복사는 클립보드에만 쓰고 저장소에는 남기지 않는다.
+    expect(JSON.stringify(localStorage)).not.toContain('012345')
+  })
+
+  it('복사하지 못하면 숫자를 보고 알려 달라고 안내한다', async () => {
+    const user = userEvent.setup()
+    renderDone()
+    await register(user, '새아이', '대구광역시', '대구광역시 수성구')
+    await screen.findByText('0 1 2 3 4 5')
+    vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValueOnce(
+      new DOMException('denied', 'NotAllowedError'),
+    )
+    await user.click(screen.getByRole('button', { name: '코드 복사' }))
+    expect(
+      await screen.findByText(
+        '복사하지 못했어요. 숫자를 보고 직접 알려 주세요.',
+      ),
+    ).not.toHaveClass('sr-only')
+    expect(
+      screen.getByRole('button', { name: '코드 복사' }),
+    ).toBeInTheDocument()
+  })
+
   it('이름과 지역이 비어 있으면 보내지 않고 오류를 보여 준 뒤 이름 칸으로 초점을 옮긴다', async () => {
     const user = userEvent.setup()
     renderDone()

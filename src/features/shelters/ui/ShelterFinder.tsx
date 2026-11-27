@@ -148,12 +148,12 @@ function RouteGuidePanel({
   if (guide.kind === 'none') return null
   const box = 'rounded-md bg-surface-muted px-4 py-3 text-center'
   if (guide.kind === 'need-location') {
-    // 권한이 꺼져 있으면 버튼을 다시 눌러도 바로 실패한다. 그때 쓸 수 있는 길(아래 카카오맵 링크)을 알려 준다.
+    // 위치를 찾기 전(찾는 중, 못 찾음 포함)에는 목록 위 안내가 "내 위치로 찾기"를 이미 알려 주므로 여기서는 말하지 않는다.
+    // 권한이 꺼져 있으면 버튼을 다시 눌러도 바로 실패한다. 그때 쓸 수 있는 길(아래 카카오맵 링크)만 알려 준다.
+    if (locationStatus !== 'denied') return null
     return (
       <p className={`${box} text-body-sm text-ink-muted`}>
-        {locationStatus === 'denied'
-          ? '위치를 켜지 않아서 길을 그리지 못해요. 카카오맵에서 길을 볼 수 있어요'
-          : '내 위치로 찾기를 누르면 가는 길을 보여 줘요'}
+        위치를 켜지 않아서 길을 그리지 못해요. 카카오맵에서 길을 볼 수 있어요
       </p>
     )
   }

@@ -92,7 +92,7 @@ describe('SignupPage S-04', () => {
     expect(field.password()).toHaveAttribute('type', 'password')
     expect(field.password()).toHaveAttribute(
       'placeholder',
-      '8자 이상 입력해 주세요',
+      '영문, 숫자, 기호 8~64자',
     )
     expect(field.passwordConfirm()).toHaveAttribute('type', 'password')
     // backend 에 없는 칸은 두지 않는다.

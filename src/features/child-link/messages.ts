@@ -39,6 +39,10 @@ export const signupDoneMessages = {
   remaining: '남은 시간',
   codeHint: '10분 안에 아이 폰에 넣어 주세요. 한 번 쓰면 다시 쓸 수 없어요.',
   newCode: '새 코드 받기',
+  copyCode: '코드 복사',
+  codeCopied: '복사했어요',
+  codeCopiedStatus: '연결 코드를 복사했어요.',
+  copyFailed: '복사하지 못했어요. 숫자를 보고 직접 알려 주세요.',
   home: '홈으로 가기',
 } as const
 
