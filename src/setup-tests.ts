@@ -3,6 +3,7 @@ import { cleanup, configure } from '@testing-library/react'
 import { afterAll, afterEach, beforeAll, vi } from 'vitest'
 import { clearDismissedAlerts } from '@/entities/alert/dismissed'
 import { clearRedirectedAlert } from '@/entities/alert/redirected'
+import { setVoiceEnvironment } from '@/features/child-alerts/voice-environment'
 import { setPushEnvironment } from '@/features/push/environment'
 import { resetMockAdmin } from '@/mocks/admin'
 import { resetMockAdminTraining } from '@/mocks/admin-training'
@@ -36,6 +37,7 @@ afterEach(() => {
   resetHomeGreeting()
   localStorage.clear()
   setPushEnvironment(null)
+  setVoiceEnvironment(null)
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
 })
