@@ -26,6 +26,7 @@ import { ChildLearnSectionPage } from '@/pages/child/ChildLearnSectionPage'
 import { ChildLessonPage } from '@/pages/child/ChildLessonPage'
 import { ChildSettingsPage } from '@/pages/child/ChildSettingsPage'
 import { ChildShelterPage } from '@/pages/child/ChildShelterPage'
+import { ChildTabLayout } from '@/pages/child/ChildTabLayout'
 import { GuardianHistoryPage } from '@/pages/guardian/GuardianHistoryPage'
 import { GuardianHomePage } from '@/pages/guardian/GuardianHomePage'
 import { GuardianShelterPage } from '@/pages/guardian/GuardianShelterPage'
@@ -98,7 +99,7 @@ export const routes: RouteObject[] = [
                     element: <ChildLayout />,
                     children: [
                       {
-                        element: <TabLayout role="child" />,
+                        element: <ChildTabLayout />,
                         children: [
                           { index: true, element: <ChildHomePage /> },
                           { path: 'learn', element: <ChildLearnPage /> },

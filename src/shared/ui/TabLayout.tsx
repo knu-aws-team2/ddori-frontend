@@ -1,10 +1,12 @@
 import type { ReactNode } from 'react'
 import { Outlet } from 'react-router'
-import { TabBar, type TabBarRole } from '@/shared/ui/TabBar'
+import { TabBar, type TabBarRole, type TabLocks } from '@/shared/ui/TabBar'
 
 type TabLayoutProps = {
   /** 아래 TabBar 종류 */
   role: TabBarRole
+  /** 잠긴 탭(TabBar 의 locked) */
+  locked?: TabLocks
   /** 넘기면 Outlet 대신 그린다. 라우트에 연결하면 보통 넘기지 않는다 */
   children?: ReactNode
 }
@@ -21,7 +23,7 @@ type TabLayoutProps = {
  *       { path: 'shelter', element: <ChildShelterPage /> },
  *   ] }
  */
-export function TabLayout({ role, children }: TabLayoutProps) {
+export function TabLayout({ role, locked, children }: TabLayoutProps) {
   return (
     <>
       <div
@@ -30,7 +32,7 @@ export function TabLayout({ role, children }: TabLayoutProps) {
       >
         {children ?? <Outlet />}
       </div>
-      <TabBar role={role} />
+      <TabBar role={role} locked={locked} />
     </>
   )
 }
