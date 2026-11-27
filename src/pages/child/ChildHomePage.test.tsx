@@ -663,3 +663,52 @@ describe('K-04 가까운 대피소', () => {
     )
   })
 })
+
+describe('평상시 홈 첫 방문 인사 모션', () => {
+  it('평상시(K-01)를 처음 볼 때만 퍼지는 원이 나오고, 다시 돌아오면 나오지 않는다', async () => {
+    server.use(...scenarios.empty)
+    const first = renderHome()
+    expect(
+      await screen.findByRole(
+        'heading',
+        { name: '안녕! 나는 안전친구 또또야' },
+        FIRST_SCREEN,
+      ),
+    ).toBeInTheDocument()
+    expect(first.container.querySelectorAll('[data-hero-ripple]')).toHaveLength(
+      1,
+    )
+    first.unmount()
+
+    const second = renderHome()
+    expect(
+      await screen.findByRole(
+        'heading',
+        { name: '안녕! 나는 안전친구 또또야' },
+        FIRST_SCREEN,
+      ),
+    ).toBeInTheDocument()
+    expect(
+      second.container.querySelectorAll('[data-hero-ripple]'),
+    ).toHaveLength(0)
+  })
+
+  it('재난 알림으로 먼저 들어왔다 나간 뒤 처음 평상시(K-01)를 보면 인사가 나온다', async () => {
+    const alertVisit = renderHome()
+    await screen.findByRole('button', { name: '괜찮아요!' }, FIRST_SCREEN)
+    alertVisit.unmount()
+
+    server.use(...scenarios.empty)
+    const firstIdle = renderHome()
+    expect(
+      await screen.findByRole(
+        'heading',
+        { name: '안녕! 나는 안전친구 또또야' },
+        FIRST_SCREEN,
+      ),
+    ).toBeInTheDocument()
+    expect(
+      firstIdle.container.querySelectorAll('[data-hero-ripple]'),
+    ).toHaveLength(1)
+  })
+})

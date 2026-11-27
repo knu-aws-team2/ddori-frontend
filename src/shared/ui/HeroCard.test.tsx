@@ -99,4 +99,67 @@ describe('HeroCard', () => {
     render(<HeroCard character="toto" tone="green" title="제목" />)
     expect(screen.queryByRole('img')).not.toBeInTheDocument()
   })
+
+  it('motion 이 없으면 퍼지는 원을 그리지 않는다', () => {
+    const { container } = render(
+      <HeroCard character="toto" tone="green" title="제목" />,
+    )
+    expect(container.querySelector('[data-hero-ripple]')).toBeNull()
+    expect(container.firstChild).not.toHaveClass('animate-result-in')
+  })
+
+  it('alert 는 카드가 나타난 뒤 원 두 개가 반 박자 차이로 퍼진다', () => {
+    const { container } = render(
+      <HeroCard
+        character="toto-evacuate"
+        tone="red"
+        title="제목"
+        motion="alert"
+      />,
+    )
+    expect(container.firstChild).toHaveClass('animate-result-in')
+    const ripples = [...container.querySelectorAll('[data-hero-ripple]')]
+    expect(ripples).toHaveLength(2)
+    expect(ripples.map((r) => (r as HTMLElement).style.animationDelay)).toEqual(
+      ['450ms', '1350ms'],
+    )
+    for (const ripple of ripples) {
+      expect(ripple).toHaveClass(
+        'animate-hero-ripple',
+        'bg-danger-muted',
+        'motion-reduce:animate-none',
+      )
+      expect(ripple).toHaveAttribute('aria-hidden')
+    }
+  })
+
+  it('hello 는 옅은 원 하나만 퍼지고 캐릭터는 그대로다', () => {
+    const { container } = render(
+      <HeroCard character="toto" tone="green" title="제목" motion="hello" />,
+    )
+    const ripples = container.querySelectorAll('[data-hero-ripple]')
+    expect(ripples).toHaveLength(1)
+    expect(ripples[0]).toHaveClass('animate-hero-ripple-soft', 'bg-primary')
+    expect(container.querySelector('[data-character]')).not.toHaveClass(
+      'animate-toto-hop',
+    )
+  })
+
+  it('cheer 는 원 하나가 퍼지고 캐릭터가 한 번 뛴다', () => {
+    const { container } = render(
+      <HeroCard
+        character="toto-cheer"
+        tone="green"
+        title="제목"
+        motion="cheer"
+      />,
+    )
+    expect(container.querySelectorAll('[data-hero-ripple]')).toHaveLength(1)
+    const character = container.querySelector('[data-character]')
+    expect(character).toHaveClass(
+      'animate-toto-hop',
+      'motion-reduce:animate-none',
+    )
+    expect(character?.parentElement).not.toHaveClass('overflow-hidden')
+  })
 })

@@ -26,6 +26,7 @@ export function SafeDone({
         character="toto-cheer"
         tone="green"
         title={alertMessages.safeTitle}
+        motion="cheer"
       />
       {tip && <Bubble>{tip}</Bubble>}
       <NearbyShelters />

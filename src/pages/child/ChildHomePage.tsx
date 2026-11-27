@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useChildMe } from '@/entities/child/api'
 import { alertMessages } from '@/features/child-alerts/messages'
 import { AlertView } from '@/features/child-alerts/ui/AlertView'
@@ -8,7 +8,9 @@ import {
 } from '@/features/child-alerts/use-current-child-alert'
 import { PushOptInCard } from '@/features/push/ui/PushOptInCard'
 import { ChildBadges } from '@/pages/child/ChildBadges'
+import { hasGreetedHome, markHomeGreeted } from '@/pages/child/home-greeting'
 import { childHomeMessages } from '@/pages/child/home-messages'
+import { getAccessToken } from '@/shared/api/access-token'
 import { Button } from '@/shared/ui/Button'
 import { Header } from '@/shared/ui/Header'
 import { HeroCard } from '@/shared/ui/HeroCard'
@@ -58,8 +60,13 @@ function LoadError({
  * 알림 화면(K-02~K-04)은 AlertView 가 그린다. 평상시(K-01)는 또또 히어로와 내 배지 칸이다.
  */
 export function ChildHomePage() {
+  const token = getAccessToken()
+  const [greet] = useState(() => !hasGreetedHome(token))
   const mainRef = useRef<HTMLElement>(null)
   const current = useCurrentChildAlert()
+  useEffect(() => {
+    if (current.mode === 'idle') markHomeGreeted(token)
+  }, [current.mode, token])
   const { data: me } = useChildMe()
   const name = me?.name ?? BLANK
   const badge =
@@ -112,6 +119,7 @@ export function ChildHomePage() {
           <HeroCard
             character="toto"
             tone="green"
+            motion={greet ? 'hello' : undefined}
             title={childHomeMessages.heroTitle}
             description={childHomeMessages.heroDescription}
           />
