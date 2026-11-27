@@ -114,6 +114,55 @@ describe('registerServiceWorker', () => {
     expect(update).toHaveBeenCalledTimes(1)
   })
 
+  it('등록 실패 후 온라인으로 복귀하면 재등록하고 진행 중인 요청은 중복하지 않는다', async () => {
+    let time = 0
+    let online = false
+    const { container, register, update } = createFakeContainer()
+    let finishRetry!: () => void
+    const retry = new Promise<{ update: typeof update }>((resolve) => {
+      finishRetry = () => resolve({ update })
+    })
+    register.mockRejectedValueOnce(new Error('네트워크 오류'))
+    register.mockReturnValueOnce(retry)
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible')
+    const resume = () => document.dispatchEvent(new Event('visibilitychange'))
+
+    registerWithCleanup({
+      prod: true,
+      container,
+      now: () => time,
+      isOnline: () => online,
+    })
+    await flushMicrotasks()
+    time = 60_000
+    resume()
+    expect(register).toHaveBeenCalledTimes(1)
+    online = true
+    resume()
+    expect(register).toHaveBeenCalledTimes(2)
+    time += 60_000
+    resume()
+    expect(register).toHaveBeenCalledTimes(2)
+    finishRetry()
+    await flushMicrotasks()
+    resume()
+    await flushMicrotasks()
+    expect(update).toHaveBeenCalledTimes(1)
+  })
+
+  it('기기 시각이 뒤로 바뀌면 한 번 확인한 뒤 다시 최소 간격을 적용한다', async () => {
+    let time = 120_000
+    const { container, update } = createFakeContainer()
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible')
+    registerWithCleanup({ prod: true, container, now: () => time })
+    await flushMicrotasks()
+    time = 1_000
+    document.dispatchEvent(new Event('visibilitychange'))
+    document.dispatchEvent(new Event('visibilitychange'))
+    await flushMicrotasks()
+    expect(update).toHaveBeenCalledTimes(1)
+  })
+
   it('숨김 상태(hidden)의 visibilitychange 에서는 update 를 호출하지 않는다', async () => {
     let time = 1_000
     const { container, update } = createFakeContainer()

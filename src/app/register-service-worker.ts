@@ -43,14 +43,31 @@ export function registerServiceWorker({
   let hadController = Boolean(container.controller)
   let reloading = false
 
+  let registrationFailed = false
+
+  const register = async () => {
+    registrationFailed = false
+    lastCheckedAt = now()
+    try {
+      const reg = await container.register('/sw.js', { scope: '/' })
+      if (!disposed && reg) registration = reg
+    } catch {
+      registrationFailed = true
+    }
+  }
+
   const checkForUpdate = () => {
-    if (disposed || !registration?.update || !isOnline()) return
+    if (disposed || !isOnline()) return
     const current = now()
-    if (current - lastCheckedAt < minUpdateIntervalMs) return
+    const elapsed = current - lastCheckedAt
+    if (elapsed >= 0 && elapsed < minUpdateIntervalMs) return
+    if (registrationFailed) {
+      void register()
+      return
+    }
+    if (!registration?.update) return
     lastCheckedAt = current
-    void Promise.resolve()
-      .then(() => registration?.update?.())
-      .catch(() => {})
+    void registration.update().catch(() => {})
   }
 
   const onVisibilityChange = () => {
@@ -70,17 +87,6 @@ export function registerServiceWorker({
     if (reloading) return
     reloading = true
     reload()
-  }
-
-  const register = () => {
-    lastCheckedAt = now()
-    // 등록에 실패해도 앱은 그대로 쓸 수 있다.
-    void container
-      .register('/sw.js', { scope: '/' })
-      .then((reg) => {
-        if (!disposed && reg) registration = reg
-      })
-      .catch(() => {})
   }
 
   container.addEventListener?.('controllerchange', onControllerChange)
