@@ -4,6 +4,7 @@ import { getSectionMeta } from '@/features/training/section-meta'
 import type { SectionProgress } from '@/features/training/section-progress'
 import { BadgeArt } from '@/features/training/ui/BadgeArt'
 import { Stamps } from '@/features/training/ui/Stamps'
+import { Icon } from '@/shared/ui/Icon'
 
 const focusRing =
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink'
@@ -41,18 +42,29 @@ export function SectionCard({ section, progress }: SectionCardProps) {
 
   return (
     // isolate 로 카드 안에 쌓임 맥락을 가둬, 내부 버튼의 z-10 이 탭바 등 페이지 레이어로 새지 않게 한다.
+    // 카드도 누를 수 있다는 걸 보이려고 아래에 턱을 두고, 카드(버튼 말고)를 누르면 턱만큼 내려간다.
     <li
-      className={`relative isolate flex h-58 flex-col items-center rounded-card px-2.5 py-4 text-center ${
+      className={`relative isolate flex h-58 flex-col items-center rounded-card px-2.5 py-4 text-center transition-[translate,box-shadow] duration-100 ease-snappy has-[[data-card-link]:active]:translate-y-1 ${
         highlighted
-          ? 'bg-accent-soft ring-3 ring-accent ring-inset'
-          : 'bg-surface-muted'
+          ? 'bg-accent-soft shadow-ledge-accent ring-3 ring-accent ring-inset has-[[data-card-link]:active]:shadow-ledge-accent-pressed'
+          : 'bg-surface shadow-ledge-card ring-2 ring-line ring-inset has-[[data-card-link]:active]:shadow-ledge-card-pressed'
       }`}
     >
       <Link
         to={`/child/learn/sections/${code}`}
         aria-label={cardLabel(section, progress)}
+        data-card-link
         className={`flex flex-col items-center after:absolute after:inset-0 after:rounded-card focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-ink`}
       >
+        {/* 안에 레슨 목록이 있다는 표시. 위치는 li 기준이다. */}
+        <span
+          aria-hidden
+          className={`absolute top-3 right-3 flex size-7 items-center justify-center rounded-full text-ink-muted ${
+            highlighted ? 'bg-surface' : 'bg-surface-muted'
+          }`}
+        >
+          <Icon name="arrow-right" size={16} />
+        </span>
         <BadgeArt code={code} earned={progress.earned} size={92} />
         <h2 className="mt-1 font-display text-section leading-snug text-ink">
           {group}

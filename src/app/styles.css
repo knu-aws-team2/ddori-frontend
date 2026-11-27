@@ -55,6 +55,7 @@
   --color-surface-sunken: #f3f4f6; /* Segmented 트랙 */
   --color-surface-idle: #eeeeee; /* StatusCard 대기 */
   --color-border: #d1d5db; /* Checkbox 해제 테두리 */
+  --color-line: #e5e7eb; /* 학습 탭 재난 카드 테두리와 턱 */
   --color-map-from: #bfebba; /* placeholder/지도 그라디언트 시작 */
   --color-map-to: #bfe3f5; /* placeholder/지도 그라디언트 끝 */
 
@@ -104,6 +105,14 @@
   --shadow-thumb: 0 2px 6px 0 rgb(0 0 0 / 0.12); /* Segmented 선택된 칸 */
   /* 레슨 결과 보상 카드 아래의 단단한 턱. 카드가 바닥에서 살짝 떠 보인다 */
   --shadow-ledge-info: 0 4px 0 0 rgb(79 70 229 / 0.18);
+  /* 학습 탭 재난 카드의 턱. 누르면(pressed) 턱이 줄고 카드가 그만큼 내려가 눌린 것처럼 보인다 */
+  --shadow-ledge-card: 0 5px 0 0 var(--color-line);
+  --shadow-ledge-card-pressed: 0 1px 0 0 var(--color-line);
+  /* 새 레슨이 온 노란 카드의 턱 */
+  --shadow-ledge-accent: 0 5px 0 0
+    color-mix(in oklab, var(--color-accent), #000 15%);
+  --shadow-ledge-accent-pressed: 0 1px 0 0
+    color-mix(in oklab, var(--color-accent), #000 15%);
   /* 레벨 막대: 칸은 안으로 파이고(track), 채운 막대는 아래쪽이 진해 도톰해 보인다(fill) */
   --inset-shadow-track: inset 0 2px 0 0 rgb(0 0 0 / 0.08);
   --inset-shadow-fill: inset 0 -3px 0 0 rgb(0 0 0 / 0.12);
