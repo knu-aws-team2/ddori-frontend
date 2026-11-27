@@ -97,4 +97,25 @@ describe('LevelProgressBubble', () => {
       screen.getByRole('region', { name: '다음 레벨 안내' }),
     ).toHaveTextContent('다음 레벨 LV.6 안전 지킴이')
   })
+
+  it('말풍선은 버블 쪽에서 짧게 펼쳐지고, 움직임 줄이기면 커지지 않는다', async () => {
+    const user = userEvent.setup()
+    render(
+      <LevelProgressBubble label="LV.2 꼬마 대원" totalPoints={42} level={2} />,
+    )
+
+    await user.click(screen.getByRole('button', { name: /LV\.2 꼬마 대원/ }))
+    expect(
+      screen.getByRole('region', { name: '다음 레벨 안내' }),
+    ).toHaveClass(
+      'origin-top',
+      'transition-[opacity,scale]',
+      'duration-300',
+      'ease-out',
+      'starting:scale-90',
+      'starting:opacity-0',
+      'motion-reduce:starting:scale-100',
+      '-translate-x-1/2',
+    )
+  })
 })
