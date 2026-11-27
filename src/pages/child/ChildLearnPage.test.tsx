@@ -578,6 +578,32 @@ describe('재난 중 학습 잠금: 홈으로 보냄', () => {
     expect(pathOf(router)).toBe('/child/learn')
   })
 
+  it('도장 state 와 함께 재난 상세에 들어와도 잠겨 있으면 홈으로 가서 머문다', async () => {
+    server.resetHandlers()
+    const router = createMemoryRouter(routes, {
+      initialEntries: [
+        {
+          pathname: '/child/learn/sections/EARTHQUAKE',
+          state: { stampedLessonId: 1, badgeEarned: false },
+        },
+      ],
+    })
+    const queryClient = createQueryClient()
+    const view = render(
+      <QueryClientProvider client={queryClient}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>,
+    )
+    try {
+      await waitFor(() => expect(pathOf(router)).toBe('/child'))
+      await act(() => new Promise((resolve) => setTimeout(resolve, 100)))
+      expect(pathOf(router)).toBe('/child')
+    } finally {
+      view.unmount()
+      queryClient.clear()
+    }
+  })
+
   it('괜찮아요(SAFE)로 응답하면 잠기지 않아 훈련을 할 수 있다', async () => {
     server.resetHandlers()
     saveReplyFor(CHILD, 5, 'SAFE', null)

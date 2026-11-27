@@ -307,14 +307,15 @@ export function ChildLearnSectionPage() {
   const [stamp] = useState(() => readStampState(location.state))
 
   // 새로고침, 뒤로 가기로 다시 왔을 때 또 찍히지 않게 기록의 state 를 비운다.
+  // 잠겨 있으면 아래 <Navigate> 가 홈으로 보내므로 겹치지 않게 비우지 않는다.
   useEffect(() => {
-    if (readStampState(location.state)) {
+    if (lock !== 'locked' && readStampState(location.state)) {
       void navigate(location.pathname + location.search, {
         replace: true,
         state: null,
       })
     }
-  }, [location, navigate])
+  }, [lock, location, navigate])
 
   return (
     <main className="pt-6 pb-4">
