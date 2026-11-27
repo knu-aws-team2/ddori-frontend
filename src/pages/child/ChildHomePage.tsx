@@ -7,6 +7,7 @@ import {
 } from '@/features/child-alerts/use-current-child-alert'
 import { PushOptInCard } from '@/features/push/ui/PushOptInCard'
 import { ChildBadges } from '@/pages/child/ChildBadges'
+import { LevelProgressBubble } from '@/pages/child/LevelProgressBubble'
 import { childHomeMessages } from '@/pages/child/home-messages'
 import { Button } from '@/shared/ui/Button'
 import { Header } from '@/shared/ui/Header'
@@ -65,9 +66,23 @@ export function ChildHomePage() {
       ? `LV.${me.level} ${me.levelTitle}`
       : BLANK
 
+  const headerBadge =
+    current.mode === 'idle' &&
+    me?.level !== undefined &&
+    me?.levelTitle &&
+    me?.totalPoints !== undefined ? (
+      <LevelProgressBubble
+        label={badge}
+        totalPoints={me.totalPoints}
+        level={me.level}
+      />
+    ) : (
+      badge
+    )
+
   return (
     <main className="flex flex-col gap-3 pt-7.5 pb-4">
-      <Header role="child" name={name} badge={badge} />
+      <Header role="child" name={name} badge={headerBadge} />
       <h1 className="sr-only">아이 화면</h1>
 
       {current.mode === 'loading' && (

@@ -14,4 +14,18 @@ export const childHomeMessages = {
   badgesError: '배지를 못 불러왔어요.',
   badgesOffline: '인터넷이 안 돼서 배지를 못 불러왔어요.',
   badgesRetry: '배지 다시 불러오기',
+
+  levelBubbleLabel: (
+    badge: string,
+    remaining: number,
+    current: number,
+    total: number,
+  ) => `${badge}, 다음 레벨까지 ${remaining}포인트 남음 (${current}/${total})`,
+  levelPopoverLabel: '다음 레벨 안내',
+  levelProgressBarLabel: '레벨 포인트 진행률',
+  levelRemaining: (remaining: number) => `다음 레벨까지 ${remaining}P 남았어요`,
+  levelNextTitle: (level: number, title: string) =>
+    `다음 칭호 LV.${level} ${title}`,
+  levelNextLevel: (level: number, title: string) =>
+    `다음 레벨 LV.${level} ${title}`,
 } as const

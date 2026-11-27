@@ -10,8 +10,11 @@ type HeaderProps = {
   role: HeaderRole
   /** 이름. 예: 김민우 */
   name: string
-  /** 이름 아래 배지 글자. 아이는 레벨(LV3 대원), 보호자는 관계(김민우 보호자) */
-  badge: string
+  /**
+   * 이름 아래 배지. 아이는 레벨(LV3 대원), 보호자는 관계(김민우 보호자).
+   * 문자열이면 기본 배지 모양으로 감싸고, 요소를 넘기면 그대로 그린다. 넘기지 않으면 숨긴다.
+   */
+  badge?: ReactNode
   /** 가운데 칸(Figma Frame 10). Figma에서는 빈 칸이다 */
   children?: ReactNode
   /** 알림(종) 버튼을 눌렀을 때. 동작은 나중에 붙인다 */
@@ -66,9 +69,13 @@ export function Header({
 
       <div className="flex shrink-0 flex-col items-start py-px">
         <p className="font-display text-heading text-ink">{name}</p>
-        <p className="rounded-full bg-info-soft px-2.5 text-caption leading-relaxed font-bold text-info">
-          {badge}
-        </p>
+        {typeof badge === 'string' ? (
+          <p className="rounded-full bg-info-soft px-2.5 text-caption leading-relaxed font-bold text-info">
+            {badge}
+          </p>
+        ) : (
+          (badge ?? null)
+        )}
       </div>
 
       <div className="h-13 min-w-0 flex-1">{children}</div>
