@@ -142,6 +142,14 @@
   --animate-twinkle: twinkle 1100ms var(--ease-snappy) 2 both; /* 배지 둘레 반짝이 */
   --animate-confetti: confetti 1700ms both; /* 색종이. 터지고 떨어진다 */
 
+  /*
+   * 홈 히어로: 또또 뒤 원에서 같은 색 원이 퍼져 나간다(#109).
+   * 퍼지는 원은 "알림이 왔다"로 읽혀서 재난 알림에서만 몇 번 반복하고, 평상시와 괜찮아요 뒤에는 한 번만 옅게 퍼진다.
+   * 원 뒤에서 scale(1)로 시작해서 시작 전과 끝난 뒤에는 보이지 않는다. 차례(delay)는 쓰는 곳에서 정한다.
+   */
+  --animate-hero-ripple: hero-ripple 1800ms var(--ease-snappy) 3 both; /* 재난 알림. 3번 퍼지고 멈춘다 */
+  --animate-hero-ripple-soft: hero-ripple-soft 1600ms var(--ease-snappy) 200ms both; /* 평상시 첫 방문, 괜찮아요 뒤 */
+
   @keyframes sheet-up {
     from {
       transform: translateY(24px);
@@ -343,6 +351,28 @@
   @keyframes icon-pop {
     from {
       transform: scale(0.5);
+      opacity: 0;
+    }
+  }
+
+  @keyframes hero-ripple {
+    from {
+      transform: scale(1);
+      opacity: 0.55;
+    }
+    to {
+      transform: scale(1.35);
+      opacity: 0;
+    }
+  }
+
+  @keyframes hero-ripple-soft {
+    from {
+      transform: scale(1);
+      opacity: 0.4;
+    }
+    to {
+      transform: scale(1.25);
       opacity: 0;
     }
   }

@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { useChildMe } from '@/entities/child/api'
 import { alertMessages } from '@/features/child-alerts/messages'
 import { AlertView } from '@/features/child-alerts/ui/AlertView'
@@ -14,6 +15,10 @@ import { Icon } from '@/shared/ui/Icon'
 
 // 이름, 레벨을 불러오기 전에도 헤더 높이가 흔들리지 않게 빈칸을 둔다.
 const BLANK = ' '
+
+// 또또 뒤 원이 퍼지는 인사는 앱을 켜고 처음 홈에 왔을 때만 한다(#109). 탭을 오갈 때마다 나오면 금방 거슬린다.
+// 새로고침하면 처음으로 돌아간다.
+let greeted = false
 
 function StaleNotice({ problem }: { problem: CurrentAlertProblem }) {
   if (!problem) return null
@@ -56,6 +61,10 @@ function LoadError({
  * 알림 화면(K-02~K-04)은 AlertView 가 그린다. 평상시(K-01)는 또또 히어로와 내 배지 칸이다.
  */
 export function ChildHomePage() {
+  const [greet] = useState(() => !greeted)
+  useEffect(() => {
+    greeted = true
+  }, [])
   const current = useCurrentChildAlert()
   const { data: me } = useChildMe()
   const name = me?.name ?? BLANK
@@ -88,6 +97,7 @@ export function ChildHomePage() {
           <HeroCard
             character="toto"
             tone="green"
+            motion={greet ? 'hello' : undefined}
             title={childHomeMessages.heroTitle}
             description={childHomeMessages.heroDescription}
           />
