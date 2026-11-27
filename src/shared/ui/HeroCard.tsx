@@ -1,11 +1,13 @@
 import { type ReactNode, useCallback, useState } from 'react'
 import riri from '@/shared/assets/characters/riri.png'
+import ririUrgent from '@/shared/assets/characters/riri-urgent.png'
 import toto from '@/shared/assets/characters/toto.png'
 import totoCheer from '@/shared/assets/characters/toto-cheer.png'
 import totoEvacuate from '@/shared/assets/characters/toto-evacuate.png'
 import { Icon, type IconName } from '@/shared/ui/Icon'
 
-export type HeroCharacter = 'toto' | 'toto-evacuate' | 'toto-cheer' | 'riri'
+export type HeroCharacter =
+  'toto' | 'toto-evacuate' | 'toto-cheer' | 'riri' | 'riri-urgent'
 export type HeroTone = 'green' | 'red' | 'danger' | 'pink' | 'yellow'
 export type HeroMotion = 'alert' | 'urgent' | 'hello' | 'cheer'
 
@@ -61,6 +63,11 @@ const characters: Record<HeroCharacter, { src: string; className: string }> = {
     className: 'top-2.75 left-5.5 h-66.5 w-55.5',
   },
   riri: { src: riri, className: 'top-8 left-7.75 h-61 w-51.25' },
+  // 보호자 긴급(P-04)의 놀라서 달리는 리리(#155). Figma 에는 아직 없는 그림이라 그림 칸 가운데에 발끝까지 들어가게 둔다
+  'riri-urgent': {
+    src: ririUrgent,
+    className: 'top-0.5 left-3 h-68 w-60.5',
+  },
 }
 
 /*
