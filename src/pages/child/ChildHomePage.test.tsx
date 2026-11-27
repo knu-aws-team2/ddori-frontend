@@ -73,7 +73,9 @@ describe('아이 메인의 재난 알림 흐름', () => {
     // 행동 카드는 한 번에 한 단계씩 나온다(#157)
     const follow = within(screen.getByRole('region', { name: '따라 해요' }))
     expect(follow.getAllByRole('button')).toHaveLength(1)
-    expect(follow.getByRole('status')).toHaveTextContent('3개 남았어요')
+    expect(follow.getByRole('status')).toHaveTextContent(
+      '했으면 카드를 눌러요. 뒤에 3개 더 있어요.',
+    )
     expect(
       screen.queryByRole('link', { name: '119 전화하기' }),
     ).not.toBeInTheDocument()

@@ -1,7 +1,7 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ActionCardStep } from '@/entities/alert/action-cards'
 import { FollowSteps } from '@/features/child-alerts/ui/FollowSteps'
 import { useActionCards } from '@/features/child-alerts/use-action-cards'
@@ -27,13 +27,20 @@ function setup(cards: ActionCardStep[] = CARDS) {
   return { user, cardButtons, status }
 }
 
+const originalScroll = Element.prototype.scrollIntoView
+afterEach(() => {
+  Element.prototype.scrollIntoView = originalScroll
+})
+
 describe('FollowSteps: 한 번에 한 단계씩 (#157, ALERT-03)', () => {
   it('처음에는 첫 카드 하나만 보이고, 남은 수를 알려 준다', () => {
     const { cardButtons, status } = setup()
     expect(cardButtons()).toHaveLength(1)
     expect(cardButtons()[0]).toHaveAccessibleName(CARDS[0]!.text)
     expect(cardButtons()[0]).toHaveAttribute('aria-pressed', 'false')
-    expect(status()).toHaveTextContent('3개 남았어요')
+    // 눌러야 다음이 나온다는 것을 알려 준다
+    expect(status()).toHaveTextContent('했으면 카드를 눌러요.')
+    expect(status()).toHaveTextContent('뒤에 3개 더 있어요.')
   })
 
   it('체크하면 그 카드는 완료로 남고 바로 아래에 다음 카드가 올라온다', async () => {
@@ -51,16 +58,36 @@ describe('FollowSteps: 한 번에 한 단계씩 (#157, ALERT-03)', () => {
       'motion-reduce:animate-none',
     )
     expect(first?.closest('li')).not.toHaveClass('animate-help-in')
-    expect(status()).toHaveTextContent('2개 남았어요')
+    expect(status()).toHaveTextContent('뒤에 2개 더 있어요.')
   })
 
-  it('마지막 카드가 나오면 남은 수는 사라지고, 다 하면 칭찬한다', async () => {
+  it('새로 올라온 카드는 탭바에 가리지 않게 화면 안으로 스크롤한다', async () => {
+    const scroll = vi.fn()
+    Element.prototype.scrollIntoView = scroll
+    const { user, cardButtons } = setup()
+    // 처음 그릴 때는 화면을 움직이지 않는다
+    expect(scroll).not.toHaveBeenCalled()
+
+    await user.click(cardButtons()[0]!)
+    expect(scroll).toHaveBeenCalledTimes(1)
+    expect(scroll.mock.contexts[0]).toBe(cardButtons()[1]!.closest('li'))
+    expect(scroll).toHaveBeenCalledWith(
+      expect.objectContaining({ block: 'nearest' }),
+    )
+    expect(cardButtons()[1]!.closest('li')?.className).toMatch(/scroll-mb-/)
+
+    // 되돌릴 때는 움직이지 않는다
+    await user.click(cardButtons()[0]!)
+    expect(scroll).toHaveBeenCalledTimes(1)
+  })
+
+  it('마지막 카드가 나오면 남은 수 없이 누르라는 말만 남고, 다 하면 칭찬한다', async () => {
     const { user, cardButtons, status } = setup()
     for (let index = 0; index < CARDS.length - 1; index += 1) {
       await user.click(cardButtons()[index]!)
     }
     expect(cardButtons()).toHaveLength(4)
-    expect(status()).toBeEmptyDOMElement()
+    expect(status()).toHaveTextContent(/^했으면 카드를 눌러요\.$/)
 
     await user.click(cardButtons()[3]!)
     for (const button of cardButtons()) {
@@ -78,7 +105,7 @@ describe('FollowSteps: 한 번에 한 단계씩 (#157, ALERT-03)', () => {
     await user.click(cardButtons()[0]!)
     expect(cardButtons()).toHaveLength(1)
     expect(cardButtons()[0]).toHaveAttribute('aria-pressed', 'false')
-    expect(status()).toHaveTextContent('3개 남았어요')
+    expect(status()).toHaveTextContent('뒤에 3개 더 있어요.')
 
     // 다시 1번을 하면 2번은 미완료로 새로 나온다
     await user.click(cardButtons()[0]!)
@@ -89,7 +116,7 @@ describe('FollowSteps: 한 번에 한 단계씩 (#157, ALERT-03)', () => {
   it('카드가 한 장이면 남은 수 없이 그 카드만 보인다', () => {
     const { cardButtons, status } = setup(CARDS.slice(0, 1))
     expect(cardButtons()).toHaveLength(1)
-    expect(status()).toBeEmptyDOMElement()
+    expect(status()).toHaveTextContent(/^했으면 카드를 눌러요\.$/)
   })
 
   it('칸이 다시 그려지면 이미 나온 카드는 다시 올라오지 않는다', async () => {

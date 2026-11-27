@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { alertMessages } from '@/features/child-alerts/messages'
 import type { useActionCards } from '@/features/child-alerts/use-action-cards'
 import { StepCard } from '@/shared/ui/StepCard'
@@ -21,6 +21,23 @@ export function FollowSteps({ progress }: Props) {
   // 이미 나온 카드는 가만히 있다. 되돌리거나 알림이 바뀌어 보이는 카드가 줄면 기준도 같이 내려간다
   const [settled, setSettled] = useState(shown)
   if (shown < settled) setSettled(shown)
+  // 체크해서 새 카드가 나오면 탭바에 가리지 않게 화면 안으로 올린다. 처음 그릴 때와 되돌릴 때는 움직이지 않는다
+  const listRef = useRef<HTMLOListElement>(null)
+  const prevShown = useRef(shown)
+  useEffect(() => {
+    const grew = shown > prevShown.current
+    prevShown.current = shown
+    if (!grew) return
+    const el = listRef.current?.children[shown - 1]
+    if (!el || typeof el.scrollIntoView !== 'function') return
+    const reduceMotion =
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    el.scrollIntoView({
+      behavior: reduceMotion ? 'auto' : 'smooth',
+      block: 'nearest',
+    })
+  }, [shown])
   if (progress.total === 0) return null
   const remaining = progress.total - shown
   const undoFrom = (index: number) => {
@@ -34,15 +51,17 @@ export function FollowSteps({ progress }: Props) {
       >
         {alertMessages.followHeading}
       </h2>
-      <ol className="flex flex-col gap-3">
+      <ol ref={listRef} className="flex flex-col gap-3">
         {progress.items.slice(0, shown).map((item, index) => (
           <li
             key={`${item.number}-${item.text}`}
-            className={
-              index >= settled
-                ? 'animate-help-in motion-reduce:animate-none'
-                : undefined
-            }
+            className={[
+              // 탭바(120px)에 가리지 않게 스크롤해 올 때 아래에 여유를 둔다
+              'scroll-mb-[calc(136px+env(safe-area-inset-bottom))]',
+              index >= settled && 'animate-help-in motion-reduce:animate-none',
+            ]
+              .filter(Boolean)
+              .join(' ')}
           >
             <StepCard
               step={item.number}
@@ -56,13 +75,23 @@ export function FollowSteps({ progress }: Props) {
           </li>
         ))}
       </ol>
-      {/* 단계가 바뀔 때 화면 읽기 프로그램이 남은 수나 칭찬을 읽는다 */}
+      {/* 눌러야 다음이 나온다는 안내와 남은 수. 단계가 바뀔 때 화면 읽기 프로그램이 읽는다 */}
       <p role="status" className="text-center text-body-sm text-ink-muted">
-        {progress.allDone
-          ? alertMessages.followAllDone
-          : remaining > 0
-            ? alertMessages.followRemaining(remaining)
-            : ''}
+        {progress.allDone ? (
+          alertMessages.followAllDone
+        ) : (
+          <>
+            {alertMessages.followHint}
+            {remaining > 0 && (
+              <>
+                {' '}
+                <span className="inline-block">
+                  {alertMessages.followRemaining(remaining)}
+                </span>
+              </>
+            )}
+          </>
+        )}
       </p>
     </section>
   )
