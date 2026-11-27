@@ -74,6 +74,7 @@ describe('MSW 시나리오', () => {
     'voice-failed',
     'voice-slow',
     'voice-unsupported',
+    'hero-image-slow',
     'guardian-live',
     'guardian-unauthorized',
     'error',
