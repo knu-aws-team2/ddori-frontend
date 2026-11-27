@@ -93,6 +93,28 @@ describe('아이 설정 (#90)', () => {
     ).toBeVisible()
   })
 
+  it('재난 알림 화면(K-02)에는 카드가 없지만 재난 중에도 설정에서는 알림을 켤 수 있다', async () => {
+    // 기본 목데이터에는 응답하지 않은 지진 알림이 있어 /child 가 K-02 를 보여 준다.
+    setPushEnvironment(createFakePushEnvironment())
+    const user = userEvent.setup()
+    renderWithProviders(routes, { initialEntries: ['/child'] })
+
+    await screen.findByRole('button', { name: '괜찮아요!' }, FIRST_SCREEN)
+    expect(
+      screen.queryByRole('region', { name: '재난 알림 받기' }),
+    ).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('link', { name: '설정' }))
+    const push = await screen.findByRole(
+      'region',
+      { name: '재난 알림 받기' },
+      FIRST_SCREEN,
+    )
+    expect(
+      within(push).getByRole('button', { name: '알림 켜기' }),
+    ).toBeVisible()
+  })
+
   it('알림을 이미 받고 있으면 설정에서도 카드가 남아 그렇다고 알려 준다', async () => {
     setPushEnvironment(
       createFakePushEnvironment({ permission: 'granted', subscribed: true }),

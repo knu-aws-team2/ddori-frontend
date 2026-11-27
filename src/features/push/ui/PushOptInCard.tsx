@@ -78,8 +78,8 @@ export function PushOptInCard({ role, placement }: Props) {
   // 아이는 어디서든 text-body-sm. 보호자는 설정에서만 text-meta 로 줄인다.
   const textClass =
     placement === 'settings' && !child
-      ? 'text-meta text-ink' // ink-muted 는 분홍 배경에서 4.38:1 이라 본문 기준 미달
-      : 'text-body-sm text-ink'
+      ? 'text-meta break-keep text-ink' // ink-muted 는 분홍 배경에서 4.38:1 이라 본문 기준 미달
+      : 'text-body-sm break-keep text-ink'
   const color = child ? 'green' : 'pink'
   // 모양만 봐도 알림이 오는지 알 수 있게 상태마다 아이콘을 바꾼다.
   // 켬은 역할 색의 체크, 알림이 오지 않으면 응답 대기와 같은 노란 경고. 빨강은 긴급에만 쓴다.

@@ -41,7 +41,7 @@ export function CardHeading({
           {title}
         </h2>
         {description ? (
-          <p className="text-meta text-ink">{description}</p>
+          <p className="text-meta break-keep text-ink">{description}</p>
         ) : null}
         {children}
       </div>
