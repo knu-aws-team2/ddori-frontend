@@ -145,6 +145,67 @@ describe('HeroCard', () => {
     )
   })
 
+  it('urgent 는 카드는 그대로 두고 원 두 개만 반 박자 차이로 3번 퍼진다', () => {
+    const { container } = render(
+      <HeroCard character="riri" tone="red" title="제목" motion="urgent" />,
+    )
+    expect(container.firstChild).not.toHaveClass('animate-result-in')
+    const ripples = [...container.querySelectorAll('[data-hero-ripple]')]
+    expect(ripples.map((r) => (r as HTMLElement).style.animationDelay)).toEqual(
+      ['200ms', '1100ms'],
+    )
+    for (const ripple of ripples) {
+      expect(ripple).toHaveClass('animate-hero-ripple', 'bg-danger-muted')
+    }
+  })
+
+  it('tone 이 바뀌면 카드와 원 색이 넘어가도록 배경색 전환을 둔다', () => {
+    const { container } = render(
+      <HeroCard character="riri" tone="yellow" title="제목" />,
+    )
+    const transition = [
+      'transition-[background-color]',
+      'duration-400',
+      'ease-[ease]',
+    ]
+    expect(container.firstChild).toHaveClass(...transition)
+    expect(container.querySelector('[data-hero-circle]')).toHaveClass(
+      ...transition,
+    )
+  })
+
+  it('replayKey 가 바뀌면 원만 새로 그려 다시 퍼지고, 카드와 그림은 그대로 둔다', () => {
+    const { container, rerender } = render(
+      <HeroCard
+        character="riri"
+        tone="yellow"
+        title="제목"
+        motion="hello"
+        replayKey={1}
+      />,
+    )
+    const card = container.firstChild
+    const circle = container.querySelector('[data-hero-circle]')
+    const ripple = container.querySelector('[data-hero-ripple]')
+    rerender(
+      <HeroCard
+        character="riri"
+        tone="green"
+        title="제목"
+        motion="hello"
+        replayKey={2}
+      />,
+    )
+    expect(container.firstChild).toBe(card)
+    expect(container.querySelector('[data-hero-circle]')).toBe(circle)
+    expect(container.querySelector('[data-hero-circle]')).toHaveClass(
+      'bg-primary',
+    )
+    const replayed = container.querySelector('[data-hero-ripple]')
+    expect(replayed).not.toBe(ripple)
+    expect(replayed).toHaveClass('animate-hero-ripple-soft', 'bg-primary')
+  })
+
   it('cheer 는 원 하나가 퍼지고 캐릭터가 한 번 뛴다', () => {
     const { container } = render(
       <HeroCard

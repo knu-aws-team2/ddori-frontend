@@ -6,7 +6,7 @@ import { Icon, type IconName } from '@/shared/ui/Icon'
 
 export type HeroCharacter = 'toto' | 'toto-evacuate' | 'toto-cheer' | 'riri'
 export type HeroTone = 'green' | 'red' | 'pink' | 'yellow'
-export type HeroMotion = 'alert' | 'hello' | 'cheer'
+export type HeroMotion = 'alert' | 'urgent' | 'hello' | 'cheer'
 
 type HeroCardProps = {
   /** 캐릭터 그림. 그림마다 Figma 크기와 위치가 달라서 이름으로 고른다 */
@@ -25,10 +25,16 @@ type HeroCardProps = {
   /**
    * 움직임(#109). 넘기지 않으면 움직이지 않는다.
    * - `alert`: 카드가 살짝 커지며 나타난 뒤 원이 3번 퍼지고 멈춘다(재난 알림)
-   * - `hello`: 원이 한 번 옅게 퍼진다(평상시 첫 방문)
+   * - `urgent`: 카드는 그대로 두고 원만 3번 퍼진다(보호자 화면이 긴급으로 바뀜, #125)
+   * - `hello`: 원이 한 번 옅게 퍼진다(평상시 첫 방문, 보호자 화면이 응답대기나 안전으로 바뀜)
    * - `cheer`: 캐릭터가 한 번 뛰고 원이 한 번 옅게 퍼진다(괜찮아요 뒤)
    */
   motion?: HeroMotion
+  /**
+   * 바꾸면 퍼지는 원만 처음부터 다시 퍼진다. 카드는 다시 그리지 않아서 색이 바뀌는 모습이 그대로 보인다.
+   * 같은 motion 을 다시 틀 때 쓴다(예: 보호자 화면에서 응답대기 → 안전).
+   */
+  replayKey?: number
   className?: string
 }
 
@@ -51,10 +57,12 @@ const characters: Record<HeroCharacter, { src: string; className: string }> = {
 
 /*
  * 퍼지는 원. 재난 알림은 카드가 나타난 뒤(result-in 450ms) 두 개가 반 박자 차이로 퍼진다.
+ * 긴급(urgent)은 나타나는 카드가 없어서 soft 와 같은 200ms 뒤에 같은 반 박자(900ms) 차이로 퍼진다.
  * 나머지는 하나가 토큰의 delay(200ms) 뒤에 한 번 퍼진다.
  */
 const ripples: Record<HeroMotion, { className: string; delays: string[] }> = {
   alert: { className: 'animate-hero-ripple', delays: ['450ms', '1350ms'] },
+  urgent: { className: 'animate-hero-ripple', delays: ['200ms', '1100ms'] },
   hello: { className: 'animate-hero-ripple-soft', delays: [''] },
   cheer: { className: 'animate-hero-ripple-soft', delays: [''] },
 }
@@ -68,6 +76,10 @@ const tones: Record<HeroTone, { card: string; circle: string }> = {
   yellow: { card: 'bg-accent-soft', circle: 'bg-accent' },
 }
 
+// tone 이 바뀌면(보호자 화면의 응답대기 → 안전, 긴급) 카드와 원 색이 한 프레임에 바뀌지 않고 넘어간다.
+// 큰 면의 색이라 버튼보다 길게 400ms, 색 전환이라 ease 를 쓴다. 움직임이 아니라 움직임 줄이기에서도 둔다.
+const toneTransition = 'transition-[background-color] duration-400 ease-[ease]'
+
 /**
  * 화면 위쪽의 "원 배경 + 캐릭터 + 제목, 설명" 카드.
  * Figma 37:1085(아이 평상시), 55:1498(재난 알림), 55:1934(괜찮아요 완료), 43:219(보호자).
@@ -80,6 +92,7 @@ export function HeroCard({
   description,
   badge,
   motion,
+  replayKey = 0,
   className,
 }: HeroCardProps) {
   const c = characters[character]
@@ -91,6 +104,7 @@ export function HeroCard({
       className={[
         'flex w-full flex-col items-center overflow-hidden rounded-hero px-9.5 py-6 text-center text-ink',
         t.card,
+        toneTransition,
         motion === 'alert' && 'animate-result-in motion-reduce:animate-none',
         className,
       ]
@@ -101,7 +115,7 @@ export function HeroCard({
       <div className="relative h-69.25 w-66.5 shrink-0">
         {ripple?.delays.map((delay, index) => (
           <span
-            key={index}
+            key={`${replayKey}-${index}`}
             aria-hidden
             data-hero-ripple
             style={delay ? { animationDelay: delay } : undefined}
@@ -117,7 +131,7 @@ export function HeroCard({
         >
           <span
             data-hero-circle
-            className={`absolute top-0 left-3.75 size-59.25 rounded-full ${t.circle}`}
+            className={`absolute top-0 left-3.75 size-59.25 rounded-full ${t.circle} ${toneTransition}`}
           />
           <img
             src={c.src}
