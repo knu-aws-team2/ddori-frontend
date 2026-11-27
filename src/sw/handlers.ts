@@ -58,7 +58,11 @@ export async function handlePush(
     body: payload.body,
     icon: ICON,
     badge: ICON,
-    tag: `${payload.type}-${payload.alertId}`,
+    // 보호자 푸시는 아이별로 따로 쌓이도록 childId 를 tag 에 넣는다.
+    tag:
+      payload.childId === undefined
+        ? `${payload.type}-${payload.alertId}`
+        : `${payload.type}-${payload.alertId}-${payload.childId}`,
     // 같은 tag 로 다시 와도(재알림, 답장 변경) 소리와 진동을 낸다.
     renotify: true,
     lang: 'ko',
