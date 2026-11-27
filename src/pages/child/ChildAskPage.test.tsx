@@ -83,7 +83,8 @@ describe('또또에게 묻기', () => {
     ).not.toBeInTheDocument()
 
     const openSources = screen.getByRole('button', { name: '근거 자세히 보기' })
-    await user.click(openSources)
+    input.focus()
+    fireEvent.click(openSources)
 
     const sheet = screen.getByRole('dialog', { name: '근거 자세히 보기' })
     expect(sheet).toHaveAttribute('aria-modal', 'true')

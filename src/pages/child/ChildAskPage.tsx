@@ -94,7 +94,12 @@ function AskSourcesFooter({
         <div className="mt-1">
           <button
             type="button"
-            onClick={onOpenDetails}
+            aria-haspopup="dialog"
+            onClick={(event) => {
+              // 포인터 클릭이 포커스를 옮기지 않는 브라우저에서도 시트를 닫으면 여기로 돌아온다.
+              event.currentTarget.focus({ preventScroll: true })
+              onOpenDetails()
+            }}
             className="inline-flex min-h-11 cursor-pointer items-center gap-1 text-caption font-medium text-ink-muted underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
           >
             근거 자세히 보기
