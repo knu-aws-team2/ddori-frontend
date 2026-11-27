@@ -99,7 +99,11 @@ export function PushOptInCard({ role, placement }: Props) {
           </h2>
           <p
             role={live ? 'status' : undefined}
-            className={`text-ink ${placement === 'settings' ? 'text-meta text-ink-muted' : 'text-body-sm'}`}
+            className={
+              placement === 'settings'
+                ? 'text-meta text-ink-muted'
+                : 'text-body-sm text-ink'
+            }
           >
             {text}
           </p>
