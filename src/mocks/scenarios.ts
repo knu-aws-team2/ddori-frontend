@@ -2,6 +2,7 @@ import { delay, http, HttpResponse, type RequestHandler } from 'msw'
 import { ensureLatestAlert, type MockAlert } from '@/mocks/alerts'
 import { authenticateAdmin } from '@/mocks/admin'
 import {
+  authenticate,
   authenticateChild,
   authenticateGuardian,
   problem,
@@ -164,6 +165,33 @@ export const scenarios = {
           ],
         },
       )
+    }),
+    ...handlers,
+  ],
+  // 푸시 화면 시나리오. 아래 네 개는 default 와 같고, 브라우저 환경(권한, iOS 브라우저, 미지원)은 가짜 환경이 정한다.
+  'push-granted': handlers,
+  'push-denied': handlers,
+  'push-ios-browser': handlers,
+  'push-unsupported': handlers,
+  // 푸시 공개키가 503(PUSH_UNAVAILABLE)이다. 서버에 VAPID 키가 없는 상태다.
+  'push-unavailable': [
+    http.get('/api/push/public-key', ({ request }) => {
+      const auth = authenticate(request, ['CHILD', 'GUARDIAN'])
+      if ('error' in auth) return auth.error
+      return problem(
+        503,
+        'PUSH_UNAVAILABLE',
+        '지금은 알림을 켤 수 없어요. 잠시 후 다시 시도해 주세요.',
+      )
+    }),
+    ...handlers,
+  ],
+  // 푸시 구독 저장이 500(INTERNAL_ERROR)이다.
+  'push-error': [
+    http.put('/api/push/subscriptions', ({ request }) => {
+      const auth = authenticate(request, ['CHILD', 'GUARDIAN'])
+      if ('error' in auth) return auth.error
+      return problem(500, 'INTERNAL_ERROR', '잠시 후 다시 시도해 주세요.')
     }),
     ...handlers,
   ],

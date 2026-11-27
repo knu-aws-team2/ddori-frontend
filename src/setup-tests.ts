@@ -5,6 +5,7 @@ import { resetMockAdmin } from '@/mocks/admin'
 import { resetMockAdminTraining } from '@/mocks/admin-training'
 import { resetMockDb } from '@/mocks/db'
 import { server } from '@/mocks/node'
+import { resetMockPush } from '@/mocks/push'
 import { resetTrainingMock } from '@/mocks/training'
 import { clearTestQueryClients } from '@/shared/test/render-with-providers'
 
@@ -23,6 +24,7 @@ afterEach(() => {
   resetTrainingMock()
   resetMockAdmin()
   resetMockAdminTraining()
+  resetMockPush()
   localStorage.clear()
   vi.restoreAllMocks()
 })
