@@ -97,4 +97,45 @@ describe('LevelProgressBubble', () => {
       screen.getByRole('region', { name: '다음 레벨 안내' }),
     ).toHaveTextContent('다음 레벨 LV.6 안전 지킴이')
   })
+
+  it('말풍선은 버블 쪽에서 짧게 펼쳐지고, 움직임 줄이기면 커지지 않는다', async () => {
+    const user = userEvent.setup()
+    render(
+      <LevelProgressBubble label="LV.2 꼬마 대원" totalPoints={42} level={2} />,
+    )
+
+    const trigger = screen.getByRole('button', { name: /LV\.2 꼬마 대원/ })
+    const expectedClasses = [
+      'origin-top',
+      'transition-[opacity,scale]',
+      'duration-300',
+      'ease-out',
+      'starting:scale-90',
+      'starting:opacity-0',
+      'motion-reduce:transition-opacity',
+      'motion-reduce:starting:scale-100',
+      '-translate-x-1/2',
+    ]
+
+    await user.click(trigger)
+    const firstPopover = screen.getByRole('region', { name: '다음 레벨 안내' })
+    expect(firstPopover).toHaveClass(...expectedClasses)
+    expect(firstPopover.querySelector('span[aria-hidden="true"]')).toHaveClass(
+      '-translate-x-1/2',
+      'rotate-45',
+    )
+
+    // 닫힐 때는 조건부 렌더로 바로 언마운트되고, 다시 열면 새 요소가 마운트되어 @starting-style 이 다시 동작한다.
+    await user.click(trigger)
+    expect(
+      screen.queryByRole('region', { name: '다음 레벨 안내' }),
+    ).not.toBeInTheDocument()
+
+    await user.click(trigger)
+    const reopenedPopover = screen.getByRole('region', {
+      name: '다음 레벨 안내',
+    })
+    expect(reopenedPopover).not.toBe(firstPopover)
+    expect(reopenedPopover).toHaveClass(...expectedClasses)
+  })
 })
