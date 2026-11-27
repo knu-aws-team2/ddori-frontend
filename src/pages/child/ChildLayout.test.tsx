@@ -245,6 +245,24 @@ describe('ChildLayout: 새 재난 알림이 오면 홈으로', () => {
     expect(count).toBeLessThanOrEqual(4)
   })
 
+  it('대피소에서 시작해 5초 뒤 학습 탭으로 옮겨도 30초 동안 알림 목록 요청은 4번 이하다', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    startQuiet()
+    let count = 0
+    server.use(
+      http.get(LIST, () => {
+        count += 1
+      }),
+    )
+    const { router } = renderWithProviders(routes, {
+      initialEntries: ['/child/shelter'],
+    })
+    await advance(5_000)
+    await act(() => router.navigate('/child/learn'))
+    await advance(30_000)
+    expect(count).toBeLessThanOrEqual(4)
+  })
+
   describe('상세가 오프라인으로 멈춰 있을 때', () => {
     // 목록은 받았지만 그 직후 연결이 끊겨 상세를 못 불러오는 상태를 만든다.
     function goOfflineAfterList() {
@@ -272,13 +290,20 @@ describe('ChildLayout: 새 재난 알림이 오면 홈으로', () => {
       )
     })
 
-    it('다른 화면에서는 안전 쪽으로 홈으로 보낸다', async () => {
+    it('다른 화면에서는 연결을 기다렸다가, 연결되면 홈으로 보낸다', async () => {
+      // 홈도 연결 전에는 알림을 그리지 못하므로, 보내면서 기록하면 아이가 알림 화면을 한 번도 못 볼 수 있다.
       vi.useFakeTimers({ shouldAdvanceTime: true })
       goOfflineAfterList()
       const { router } = renderWithProviders(routes, {
         initialEntries: ['/child/shelter'],
       })
+      await advance(2_000)
+      expect(pathOf(router)).toBe('/child/shelter')
+      expect(localStorage.getItem(REDIRECTED_ALERT_STORAGE_KEY)).toBeNull()
+
+      act(() => onlineManager.setOnline(true))
       await waitFor(() => expect(pathOf(router)).toBe('/child'))
+      expect(localStorage.getItem(REDIRECTED_ALERT_STORAGE_KEY)).toBe('5')
     })
   })
 })

@@ -22,11 +22,11 @@ describe('decideAlertRedirect', () => {
     expect(decideAlertRedirect({ ...base, detail: 'replied' })).toBe('none')
   })
 
-  it('상세가 멈춰 있으면(paused) 홈에서는 기다리고, 다른 화면에서는 홈으로 보낸다', () => {
+  it('상세가 멈춰 있으면(paused) 어느 화면에서든 연결을 기다린다', () => {
     expect(
       decideAlertRedirect({ ...base, pathname: '/child', detail: 'paused' }),
     ).toBe('none')
-    expect(decideAlertRedirect({ ...base, detail: 'paused' })).toBe('redirect')
+    expect(decideAlertRedirect({ ...base, detail: 'paused' })).toBe('none')
   })
 
   it('이미 홈으로 보낸(또는 홈에서 본) 알림이면 보내지 않는다', () => {

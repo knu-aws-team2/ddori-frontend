@@ -1,6 +1,6 @@
 import { paths } from '@/shared/lib/paths'
 
-/** 가장 최근 알림 상세를 보는 상태. paused 는 데이터도 오류도 없이 오프라인으로 멈춘 것이다. open 은 응답 전이거나(myReply 없음) 응답 여부를 몰라 안전 쪽으로 보는 경우(오류, 오프라인)다. */
+/** 가장 최근 알림 상세를 보는 상태. paused 는 데이터도 오류도 없이 오프라인으로 멈춘 것이다. open 은 응답 전이거나(myReply 없음) 응답 여부를 몰라 안전 쪽으로 보는 경우(오류)다. */
 export type RedirectDetail =
   'loading' | 'notFound' | 'replied' | 'open' | 'paused'
 
@@ -23,12 +23,16 @@ export function decideAlertRedirect(input: {
 }): AlertRedirectAction {
   const { pathname, latestId, detail, redirectedId } = input
   if (latestId === null) return 'none'
-  if (detail === 'loading' || detail === 'notFound' || detail === 'replied') {
+  // paused: 오프라인으로 상세가 멈춰 있다. 홈도 아직 알림을 그리지 못하니 보내거나 본 것으로 치지 않고 연결을 기다린다.
+  if (
+    detail === 'loading' ||
+    detail === 'paused' ||
+    detail === 'notFound' ||
+    detail === 'replied'
+  ) {
     return 'none'
   }
   if (redirectedId === latestId) return 'none'
-  // 오프라인으로 상세가 멈춰 있다. 홈은 아직 알림을 그리지 못했으니 본 것으로 치지 않고 기다린다.
-  if (detail === 'paused' && isHome(pathname)) return 'none'
   if (isHome(pathname)) return 'mark'
   return 'redirect'
 }
