@@ -242,6 +242,39 @@ describe('아이 메인의 재난 알림 흐름', () => {
     ).toBeInTheDocument()
   })
 
+  it('도와줘요를 보낸 순간에만 119 버튼과 위치 카드가 차례로 올라오고, 다시 열면 움직이지 않는다', async () => {
+    allowLocation()
+    const user = userEvent.setup()
+    const first = renderHome()
+    await user.click(
+      await screen.findByRole('button', { name: '도와줘요!' }, FIRST_SCREEN),
+    )
+    await screen.findByText('보호자에게 알렸어요! 조금만 기다려요!')
+    const call = screen.getByRole('link', { name: '119 전화하기' })
+    const card = screen
+      .getByText('보호자에게 알렸어요! 조금만 기다려요!')
+      .closest('section')
+    expect(call).toHaveClass('animate-help-in', 'motion-reduce:animate-none')
+    expect(call.style.animationDelay).toBe('')
+    expect(card).toHaveClass('animate-help-in', 'motion-reduce:animate-none')
+    expect(card?.style.animationDelay).toBe('60ms')
+    first.unmount()
+
+    // 저장된 도와줘요로 다시 열면 바로 K-03 이라 움직이지 않는다.
+    renderHome()
+    const reopened = await screen.findByRole(
+      'link',
+      { name: '119 전화하기' },
+      FIRST_SCREEN,
+    )
+    expect(reopened).not.toHaveClass('animate-help-in')
+    expect(
+      screen
+        .getByText('보호자에게 알렸어요! 조금만 기다려요!')
+        .closest('section'),
+    ).not.toHaveClass('animate-help-in')
+  })
+
   it('위치를 못 찾으면 도와줘요는 저장하고 위치 다시 보내기를 준다', async () => {
     // jsdom 에는 navigator.geolocation 이 없다.
     const user = userEvent.setup()
