@@ -105,4 +105,24 @@ describe('Header', () => {
       'page',
     )
   })
+
+  it('badge에 요소를 넘기면 그대로 그리고, 생략하면 배지를 그리지 않는다', () => {
+    const { rerender } = renderAt(
+      <Header
+        role="child"
+        name="김민우"
+        badge={<button type="button">LV.2 꼬마 대원</button>}
+      />,
+    )
+    expect(
+      screen.getByRole('button', { name: 'LV.2 꼬마 대원' }),
+    ).toBeInTheDocument()
+
+    rerender(
+      <MemoryRouter>
+        <Header role="child" name="김민우" />
+      </MemoryRouter>,
+    )
+    expect(screen.queryByText('LV.2 꼬마 대원')).not.toBeInTheDocument()
+  })
 })

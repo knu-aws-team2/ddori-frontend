@@ -187,6 +187,9 @@ describe('아이 메인의 재난 알림 흐름', () => {
     await user.click(screen.getByRole('button', { name: '괜찮아요!' }))
     await screen.findByRole('heading', { level: 2, name: SAFE_TITLE })
     expect(screen.queryByText(/^LV\.\d+/)).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: /다음 레벨까지/ }),
+    ).not.toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: '다 봤어요' }))
     expect(
@@ -196,6 +199,9 @@ describe('아이 메인의 재난 알림 흐름', () => {
     ).toBeInTheDocument()
     expect(screen.getByRole('region', { name: '내 배지' })).toBeInTheDocument()
     expect(screen.getByText(/^LV\.\d+/)).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: /다음 레벨까지/ }),
+    ).toBeInTheDocument()
     expect(screen.getByRole('main')).toHaveFocus()
   })
 
@@ -510,6 +516,43 @@ describe('아이 메인 평상시 (K-01)', () => {
     expect(
       screen.queryByRole('region', { name: '재난 알림 받기' }),
     ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: /다음 레벨까지/ }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('평상시 헤더 레벨 배지 버블을 누르면 다음 레벨까지 남은 포인트를 보여 준다', async () => {
+    server.use(
+      http.get('/api/children/me', () =>
+        HttpResponse.json({
+          id: 10,
+          name: '김민우',
+          regionName: '대구광역시 북구',
+          totalPoints: 42,
+          level: 2,
+          levelTitle: '꼬마 대원',
+        }),
+      ),
+    )
+    const user = userEvent.setup()
+    renderHome()
+
+    const banner = await screen.findByRole('banner', {}, FIRST_SCREEN)
+    const trigger = await within(banner).findByRole(
+      'button',
+      {
+        name: 'LV.2 꼬마 대원, 다음 레벨까지 18포인트 남음 (12/30)',
+      },
+      FIRST_SCREEN,
+    )
+    await user.click(trigger)
+
+    const popover = within(banner).getByRole('region', {
+      name: '다음 레벨 안내',
+    })
+    expect(popover).toHaveTextContent('다음 레벨까지 18P 남았어요')
+    expect(popover).toHaveTextContent('12/30P')
+    expect(popover).toHaveTextContent('다음 칭호 LV.3 용감한 대원')
   })
 })
 

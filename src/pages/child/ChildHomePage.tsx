@@ -8,6 +8,7 @@ import {
 } from '@/features/child-alerts/use-current-child-alert'
 import { PushOptInCard } from '@/features/push/ui/PushOptInCard'
 import { ChildBadges } from '@/pages/child/ChildBadges'
+import { LevelProgressBubble } from '@/pages/child/LevelProgressBubble'
 import { hasGreetedHome, markHomeGreeted } from '@/pages/child/home-greeting'
 import { childHomeMessages } from '@/pages/child/home-messages'
 import { getAccessToken } from '@/shared/api/access-token'
@@ -79,6 +80,23 @@ export function ChildHomePage() {
     mainRef.current?.scrollIntoView?.({ block: 'start' })
   }
 
+  const headerBadge =
+    current.mode === 'idle' ? (
+      me?.level !== undefined &&
+      me?.levelTitle &&
+      me?.totalPoints !== undefined ? (
+        <LevelProgressBubble
+          label={badge}
+          totalPoints={me.totalPoints}
+          level={me.level}
+        />
+      ) : (
+        badge
+      )
+    ) : current.mode === 'loading' ? (
+      BLANK
+    ) : undefined
+
   return (
     <main
       ref={mainRef}
@@ -87,17 +105,7 @@ export function ChildHomePage() {
     >
       {/* 재난 알림 화면(K-02~K-04)에서는 할 일에 집중하게 등급 배지를 빼고 이름만 둔다(#88).
           알림을 불러오는 동안은 배지 글자 없이 자리만 두어, 재난 중에 배지가 잠깐 보이지 않게 한다. */}
-      <Header
-        role="child"
-        name={name}
-        badge={
-          current.mode === 'idle'
-            ? badge
-            : current.mode === 'loading'
-              ? BLANK
-              : undefined
-        }
-      />
+      <Header role="child" name={name} badge={headerBadge} />
       <h1 className="sr-only">아이 화면</h1>
 
       {current.mode === 'loading' && (
