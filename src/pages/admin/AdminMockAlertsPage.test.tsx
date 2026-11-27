@@ -1,5 +1,6 @@
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
 import { routes } from '@/app/routes'
 import { server } from '@/mocks/node'
@@ -47,13 +48,66 @@ describe('AdminMockAlertsPage (/admin/mock-alerts)', () => {
 
     expect(screen.getByText('행동 카드 4장')).toBeInTheDocument()
 
-    await user.click(
-      screen.getByRole('button', { name: '미세먼지 (카드 없음)' }),
-    )
+    await user.click(screen.getByRole('button', { name: '미세먼지' }))
 
     expect(screen.getByLabelText('수신 지역')).toHaveValue('대구광역시 전체')
     expect(screen.getByLabelText('재난 종류')).toHaveValue('미세먼지')
     expect(screen.getByText('행동 카드 없음')).toBeInTheDocument()
+  })
+
+  it('단어 풀이는 원문 보기를 펼쳤을 때 함께 표시된다', async () => {
+    const user = userEvent.setup()
+    renderMockAlertsPage()
+
+    await screen.findByRole('list', { name: '최근 모의 재난문자 목록' })
+
+    expect(screen.queryByText('호우경보')).not.toBeInTheDocument()
+
+    const toggleButtons = screen.getAllByRole('button', { name: '원문 보기' })
+    await user.click(toggleButtons[1])
+
+    expect(screen.getByText('호우경보')).toBeInTheDocument()
+    expect(screen.getByText('하천변')).toBeInTheDocument()
+  })
+
+  it('최근 발송 내역이 5건을 넘으면 처음에는 5건만 보여 주고 더보기로 펼칠 수 있다', async () => {
+    const user = userEvent.setup()
+    server.use(
+      http.get('/api/mock/disaster-messages', () =>
+        HttpResponse.json(
+          Array.from({ length: 7 }, (_, index) => ({
+            alertId: 20 - index,
+            serialNumber: `MOCK-item-${index + 1}`,
+            regionName: '대구광역시 북구',
+            disasterType: '지진',
+            emergencyStep: '긴급재난',
+            issuedAt: '2026-11-27T05:00:00Z',
+            originalMessage: `[시연] 테스트 원문 ${index + 1}`,
+            easyMessage: `쉬운 말 안내 ${index + 1}`,
+            conversionStatus: 'DONE',
+            terms: [],
+          })),
+        ),
+      ),
+    )
+
+    renderMockAlertsPage()
+
+    const historyList = await screen.findByRole('list', {
+      name: '최근 모의 재난문자 목록',
+    })
+    expect(within(historyList).getAllByRole('listitem')).toHaveLength(5)
+    expect(
+      within(historyList).queryByText('MOCK-item-6'),
+    ).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: '더보기 (2건 더)' }))
+
+    expect(within(historyList).getAllByRole('listitem')).toHaveLength(7)
+    expect(within(historyList).getByText('MOCK-item-7')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: '접기' }))
+    expect(within(historyList).getAllByRole('listitem')).toHaveLength(5)
   })
 
   it('지역 드롭다운에서 시도와 시군구를 골라 수신 지역에 적용하고 추가할 수 있다', async () => {

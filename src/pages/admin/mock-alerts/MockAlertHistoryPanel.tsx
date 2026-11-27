@@ -8,6 +8,8 @@ import {
 } from '@/pages/admin/mock-alerts/disaster-meta'
 import { Icon } from '@/shared/ui/Icon'
 
+const INITIAL_VISIBLE_COUNT = 5
+
 type ConversionMeta = {
   label: string
   className: string
@@ -50,20 +52,20 @@ function formatIssuedAt(iso?: string): string {
 
 function HistorySkeleton() {
   return (
-    <div aria-hidden className="flex flex-col gap-3">
-      {[0, 1, 2].map((index) => (
-        <div key={index} className={`${panel} animate-pulse p-5`}>
+    <div aria-hidden className="flex flex-col gap-2.5">
+      {[0, 1, 2, 3].map((index) => (
+        <div key={index} className={`${panel} animate-pulse p-4`}>
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2.5">
-              <div className="size-9 rounded-[10px] bg-surface-sunken" />
+              <div className="size-10 rounded-[12px] bg-surface-sunken" />
               <div className="space-y-1.5">
                 <div className="h-4 w-32 rounded bg-surface-sunken" />
-                <div className="h-3 w-40 rounded bg-surface-sunken" />
+                <div className="h-3 w-44 rounded bg-surface-sunken" />
               </div>
             </div>
             <div className="h-3.5 w-20 rounded bg-surface-sunken" />
           </div>
-          <div className="mt-3.5 h-10 rounded-sm bg-surface-muted" />
+          <div className="mt-3 h-10 rounded-[10px] bg-surface-muted" />
         </div>
       ))}
     </div>
@@ -78,7 +80,7 @@ function HistoryCard({
   onPrefillDuplicate: (item: MockDisasterMessageItem) => void
 }) {
   const [showOriginal, setShowOriginal] = useState(false)
-  const originalId = useId()
+  const detailId = useId()
   const visual = disasterVisual(item.disasterType)
   const conversion = CONVERSION_BADGE[item.conversionStatus ?? 'PENDING'] ?? {
     label: '변환 중',
@@ -89,16 +91,19 @@ function HistoryCard({
   const terms = item.terms ?? []
 
   return (
-    <li className={`${panel} flex flex-col gap-3.5 p-5`}>
+    <li
+      className={`${panel} flex flex-col gap-3 p-4 transition-colors hover:border-ink-subtle`}
+    >
       <div className="flex items-start justify-between gap-3">
-        <div className="flex min-w-0 items-start gap-3">
+        <div className="flex min-w-0 flex-1 items-start gap-3">
           <span
             aria-hidden
-            className={`flex size-9 shrink-0 items-center justify-center rounded-[10px] ${visual.tone}`}
+            className={`flex size-10 shrink-0 items-center justify-center rounded-[12px] ${visual.tone}`}
           >
-            <Icon name={visual.icon} size={18} />
+            <Icon name={visual.icon} size={20} />
           </span>
-          <div className="min-w-0">
+
+          <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="text-body-sm font-bold text-ink">
                 {item.disasterType}
@@ -114,15 +119,22 @@ function HistoryCard({
               </span>
             </div>
 
-            <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-caption text-ink-muted">
-              <span className="inline-flex items-center gap-1">
-                <Icon name="pin" size={12} />
-                {item.regionName}
+            <div className="mt-1.5 flex min-w-0 items-center gap-2 text-caption text-ink-muted">
+              <span className="inline-flex min-w-0 items-center gap-1 font-medium">
+                <Icon name="pin" size={12} className="shrink-0" />
+                <span className="truncate">{item.regionName}</span>
               </span>
               {item.serialNumber ? (
-                <span className="font-mono break-all">{item.serialNumber}</span>
+                <span
+                  title={item.serialNumber}
+                  className="max-w-34 shrink-0 truncate rounded-[6px] bg-surface-sunken px-1.5 py-0.5 font-mono text-[11px] text-ink-muted"
+                >
+                  {item.serialNumber}
+                </span>
               ) : item.alertId !== undefined ? (
-                <span className="font-mono tabular-nums">#{item.alertId}</span>
+                <span className="shrink-0 rounded-[6px] bg-surface-sunken px-1.5 py-0.5 font-mono text-[11px] text-ink-muted tabular-nums">
+                  #{item.alertId}
+                </span>
               ) : null}
             </div>
           </div>
@@ -130,41 +142,26 @@ function HistoryCard({
 
         <time
           dateTime={item.issuedAt}
-          className="shrink-0 text-caption text-ink-muted tabular-nums"
+          className="shrink-0 pt-0.5 text-caption text-ink-muted tabular-nums"
         >
           {formatIssuedAt(item.issuedAt)}
         </time>
       </div>
 
       {item.easyMessage ? (
-        <div className="flex flex-col gap-2">
-          <p className="text-body-sm leading-relaxed text-ink">
-            {item.easyMessage}
-          </p>
-          {terms.length > 0 ? (
-            <ul aria-label="단어 풀이" className="flex flex-wrap gap-1.5">
-              {terms.map((term) => (
-                <li
-                  key={term.word}
-                  className="rounded-full border border-accent/60 bg-accent-soft px-2.5 py-0.5 text-caption font-medium text-ink"
-                  title={term.meaning}
-                >
-                  {term.word}
-                </li>
-              ))}
-            </ul>
-          ) : null}
-        </div>
+        <p className="rounded-[10px] bg-surface-muted px-3.5 py-2.5 text-body-sm leading-relaxed text-ink">
+          {item.easyMessage}
+        </p>
       ) : null}
 
-      <div className="flex flex-col gap-2.5 border-t border-surface-sunken pt-2.5">
+      <div className="flex flex-col gap-2.5 border-t border-surface-sunken pt-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <button
             type="button"
             aria-expanded={showOriginal}
-            aria-controls={originalId}
+            aria-controls={detailId}
             onClick={() => setShowOriginal((open) => !open)}
-            className={`inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-sm text-caption font-medium text-ink-muted transition-colors hover:text-ink ${focusRing}`}
+            className={`inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-sm px-1 text-caption font-medium text-ink-muted transition-colors hover:text-ink ${focusRing}`}
           >
             <Icon name="message" size={14} />
             {showOriginal ? '원문 숨기기' : '원문 보기'}
@@ -173,7 +170,7 @@ function HistoryCard({
           <button
             type="button"
             onClick={() => onPrefillDuplicate(item)}
-            className={`inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-sm border border-border bg-surface px-3 text-caption font-medium text-ink transition-colors hover:bg-surface-muted ${focusRing}`}
+            className={`inline-flex min-h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-sm border border-border bg-surface px-3 text-caption font-medium text-ink transition-colors hover:bg-surface-muted ${focusRing}`}
           >
             <Icon name="edit" size={13} />
             같은 번호 채우기
@@ -181,12 +178,44 @@ function HistoryCard({
         </div>
 
         {showOriginal ? (
-          <p
-            id={originalId}
-            className="rounded-sm bg-surface-muted px-3.5 py-2.5 text-caption leading-relaxed text-ink"
+          <div
+            id={detailId}
+            className="flex flex-col gap-2.5 rounded-[10px] border border-surface-sunken bg-surface-muted px-3.5 py-3"
           >
-            {item.originalMessage}
-          </p>
+            <p className="text-caption leading-relaxed text-ink">
+              {item.originalMessage}
+            </p>
+
+            {terms.length > 0 ? (
+              <ul
+                aria-label="단어 풀이"
+                className="flex flex-col gap-1.5 border-t border-border/60 pt-2.5"
+              >
+                {terms.map((term) => (
+                  <li
+                    key={term.word}
+                    className="flex items-start gap-2 text-caption"
+                  >
+                    <span className="inline-flex shrink-0 rounded-full border border-accent/60 bg-accent-soft px-2 py-0.5 text-[11px] font-bold text-ink">
+                      {term.word}
+                    </span>
+                    <span className="pt-0.5 leading-snug text-ink-muted">
+                      {term.meaning}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+
+            {item.serialNumber ? (
+              <div className="flex items-baseline gap-2 border-t border-border/60 pt-2 text-[11px] text-ink-muted">
+                <span className="shrink-0 font-medium">일련번호</span>
+                <span className="font-mono break-all text-ink">
+                  {item.serialNumber}
+                </span>
+              </div>
+            ) : null}
+          </div>
         ) : null}
       </div>
     </li>
@@ -214,10 +243,15 @@ export function MockAlertHistoryPanel({
   onRefetch,
   onPrefillDuplicate,
 }: MockAlertHistoryPanelProps) {
+  const [expanded, setExpanded] = useState(false)
+  const hasMore = items.length > INITIAL_VISIBLE_COUNT
+  const visibleItems = expanded ? items : items.slice(0, INITIAL_VISIBLE_COUNT)
+  const hiddenCount = items.length - visibleItems.length
+
   return (
     <section
       aria-labelledby="mock-alerts-history-heading"
-      className="flex min-w-0 flex-col gap-3.5"
+      className="flex min-w-0 flex-col gap-3"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2
@@ -279,18 +313,31 @@ export function MockAlertHistoryPanel({
             </p>
           </div>
         ) : (
-          <ol
-            aria-label="최근 모의 재난문자 목록"
-            className="flex flex-col gap-3"
-          >
-            {items.map((item) => (
-              <HistoryCard
-                key={item.alertId ?? item.serialNumber}
-                item={item}
-                onPrefillDuplicate={onPrefillDuplicate}
-              />
-            ))}
-          </ol>
+          <>
+            <ol
+              aria-label="최근 모의 재난문자 목록"
+              className="flex flex-col gap-2.5"
+            >
+              {visibleItems.map((item) => (
+                <HistoryCard
+                  key={item.alertId ?? item.serialNumber}
+                  item={item}
+                  onPrefillDuplicate={onPrefillDuplicate}
+                />
+              ))}
+            </ol>
+
+            {hasMore ? (
+              <button
+                type="button"
+                aria-expanded={expanded}
+                onClick={() => setExpanded((open) => !open)}
+                className={`flex min-h-11 w-full cursor-pointer items-center justify-center rounded-md border border-border bg-surface px-4 text-meta font-bold text-ink transition-colors hover:bg-surface-muted ${focusRing}`}
+              >
+                {expanded ? '접기' : `더보기 (${hiddenCount}건 더)`}
+              </button>
+            ) : null}
+          </>
         ))}
     </section>
   )

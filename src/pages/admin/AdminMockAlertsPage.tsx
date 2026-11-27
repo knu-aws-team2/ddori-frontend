@@ -274,10 +274,10 @@ export function AdminMockAlertsPage() {
         ) : null}
       </div>
 
-      <div className="mt-7 grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)]">
+      <div className="mt-7 grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)]">
         <section
           aria-labelledby="mock-alert-form-heading"
-          className={`${panel} p-6 lg:sticky lg:top-24`}
+          className={`${panel} p-6`}
         >
           <div className="flex items-center justify-between gap-2">
             <h2
@@ -291,7 +291,7 @@ export function AdminMockAlertsPage() {
           <div
             role="group"
             aria-label="빠른 시나리오 선택"
-            className="mt-3.5 flex flex-wrap gap-2"
+            className="mt-3.5 flex flex-wrap items-center gap-2"
           >
             {MOCK_ALERT_PRESETS.map((preset) => {
               const active = activePresetId === preset.id
@@ -303,7 +303,7 @@ export function AdminMockAlertsPage() {
                   aria-pressed={active}
                   onClick={() => applyPreset(preset.id)}
                   className={[
-                    'inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full border px-3.5 text-caption transition-colors',
+                    'inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-full border px-3.5 text-caption whitespace-nowrap transition-colors',
                     focusRing,
                     active
                       ? 'border-ink bg-ink font-bold text-surface'
