@@ -438,7 +438,7 @@ describe('K-08 대피소 탭 실제 지도', () => {
     const { map } = await renderReadyMap()
 
     await user.click(screen.getByRole('button', { name: '내 위치로 찾기' }))
-    await screen.findByText(/^걸어서 \d+분, \d+ m$/)
+    await screen.findByText(/^걸어서 \d+분, [\d.]+k?m$/)
 
     const layers = Object.fromEntries(map.layers.map((l) => [l.id, l]))
     expect(layers['shelter-route-line']).toMatchObject({

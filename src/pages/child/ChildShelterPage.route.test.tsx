@@ -95,7 +95,7 @@ describe('K-08 대피소 탭 가는 길', () => {
     await findMyLocation(user)
 
     expect(
-      screen.getByText(/^남서쪽으로 약 \d+0 m, 걸어서 약 \d+분$/),
+      screen.getByText(/^남서쪽으로 약 [\d.]+k?m, 걸어서 약 \d+분$/),
     ).toBeInTheDocument()
     expect(screen.getByText('실제 길은 다를 수 있어요')).toBeInTheDocument()
     expect(seen).toHaveLength(0)
@@ -127,8 +127,15 @@ describe('K-08 대피소 탭 가는 길', () => {
       '길을 찾고 있어요',
     )
     release()
-    const guide = await screen.findByText(/^걸어서 \d+분, \d+ m$/)
+    const guide = await screen.findByText(/^걸어서 \d+분, [\d.]+k?m$/)
     expect(guide).toHaveClass('text-section')
+    // 고른 카드도 안내 글과 같은 실제 걷는 거리와 시간을 보여 준다.
+    const [, minutes, distance] =
+      /^걸어서 (\d+)분, ([\d.]+k?m)$/.exec(guide.textContent ?? '') ?? []
+    const list = screen.getByRole('list', { name: '대피소 목록' })
+    expect(
+      within(list).getByRole('button', { name: /^산격초등학교/ }),
+    ).toHaveTextContent(`${distance}, 도보 ${minutes}분`)
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
     expect(
       screen.queryByText('실제 길은 다를 수 있어요'),
@@ -165,7 +172,7 @@ describe('K-08 대피소 탭 가는 길', () => {
     await findMyLocation(user)
 
     expect(
-      await screen.findByText(/^남서쪽으로 약 \d+0 m, 걸어서 약 \d+분$/),
+      await screen.findByText(/^남서쪽으로 약 [\d.]+k?m, 걸어서 약 \d+분$/),
     ).toBeInTheDocument()
     expect(screen.getByText('실제 길은 다를 수 있어요')).toBeInTheDocument()
     expect(seen).toHaveLength(2)
@@ -178,7 +185,7 @@ describe('K-08 대피소 탭 가는 길', () => {
     renderWithProviders(routes, { initialEntries: ['/child/shelter'] })
 
     await findMyLocation(user)
-    await screen.findByText(/^걸어서 \d+분, \d+ m$/)
+    await screen.findByText(/^걸어서 \d+분, [\d.]+k?m$/)
     expect(seen).toHaveLength(1)
 
     const list = screen.getByRole('list', { name: '대피소 목록' })
@@ -190,6 +197,8 @@ describe('K-08 대피소 탭 가는 길', () => {
       endY: '35.90251',
       endName: encodeURIComponent('산격중학교'),
     })
-    expect(await screen.findByText(/^걸어서 \d+분, \d+ m$/)).toBeInTheDocument()
+    expect(
+      await screen.findByText(/^걸어서 \d+분, [\d.]+k?m$/),
+    ).toBeInTheDocument()
   })
 })

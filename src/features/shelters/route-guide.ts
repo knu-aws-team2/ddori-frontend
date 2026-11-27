@@ -1,5 +1,10 @@
 import type { Shelter } from '@/entities/shelter/api'
-import { type Coords, distanceMeters } from '@/features/shelters/distance'
+import {
+  type Coords,
+  distanceMeters,
+  formatDistanceWalk,
+  formatMeters,
+} from '@/features/shelters/distance'
 import {
   type LngLat,
   useWalkingRoute,
@@ -43,18 +48,27 @@ export function compassDirection(from: Coords, to: Coords): string {
   return DIRECTIONS[Math.round(degrees / 45) % DIRECTIONS.length]
 }
 
-/** 경로 안내 글. 예: "걸어서 7분, 480 m" */
-export function formatRouteGuide(route: WalkingRoute): string {
-  const minutes = Math.max(1, Math.round(route.durationSeconds / 60))
-  return `걸어서 ${minutes}분, ${Math.round(route.distanceMeters)} m`
+/** TMAP 이 알려 준 걷는 시간(분). 최소 1분이다. */
+export function routeMinutes(route: WalkingRoute): number {
+  return Math.max(1, Math.round(route.durationSeconds / 60))
 }
 
-/** 직선 대체 안내 글. 예: "북동쪽으로 약 350 m, 걸어서 약 5분" */
+/** 경로 안내 글. 예: "걸어서 7분, 480m", "걸어서 20분, 1.5km" */
+export function formatRouteGuide(route: WalkingRoute): string {
+  return `걸어서 ${routeMinutes(route)}분, ${formatMeters(route.distanceMeters)}`
+}
+
+/** 길을 받은 대피소 카드 글. 카드와 안내 글이 같은 숫자를 보여 주게 한다. 예: "1.5km, 도보 20분" */
+export function formatRouteDetail(route: WalkingRoute): string {
+  return formatDistanceWalk(route.distanceMeters, routeMinutes(route))
+}
+
+/** 직선 대체 안내 글. 예: "북동쪽으로 약 350m, 걸어서 약 5분" */
 export function formatStraightGuide(meters: number, direction: string): string {
   const rounded =
     Math.round(meters / STRAIGHT_ROUND_METERS) * STRAIGHT_ROUND_METERS
   const minutes = Math.max(1, Math.round(meters / STRAIGHT_METERS_PER_MINUTE))
-  return `${direction}쪽으로 약 ${rounded} m, 걸어서 약 ${minutes}분`
+  return `${direction}쪽으로 약 ${formatMeters(rounded)}, 걸어서 약 ${minutes}분`
 }
 
 function shelterCoords(shelter: Shelter | null): Coords | null {

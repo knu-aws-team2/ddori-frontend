@@ -8,6 +8,7 @@ import {
   sortSheltersByDistance,
 } from '@/features/shelters/distance'
 import {
+  formatRouteDetail,
   formatRouteGuide,
   formatStraightGuide,
   type RouteGuide,
@@ -279,11 +280,16 @@ export function ChildShelterPage() {
           <ul aria-label="대피소 목록" className="flex flex-col gap-3">
             {visibleItems.map(({ shelter, distanceMeters }) => {
               const isSelected = shelter.id === selectedShelter?.id
+              // 고른 대피소는 길을 받았으면 안내 글과 같은 실제 걷는 거리와 시간을 보여 준다. 나머지는 직선 어림이다.
+              const detail =
+                isSelected && route.guide.kind === 'route'
+                  ? formatRouteDetail(route.guide.route)
+                  : formatShelterDetail(shelter, distanceMeters)
               return (
                 <li key={shelter.id ?? shelter.name}>
                   <ShelterCard
                     name={shelter.name ?? '대피소'}
-                    detail={formatShelterDetail(shelter, distanceMeters)}
+                    detail={detail}
                     // 위치를 찾았으면 걸리는 시간을 크게, 아니면 주소를 한 줄로 줄여 보여 준다.
                     detailVariant={
                       distanceMeters !== null ? 'distance' : 'address'

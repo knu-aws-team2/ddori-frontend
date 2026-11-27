@@ -52,18 +52,21 @@ export function walkingMinutes(meters: number): number {
   return Math.max(1, Math.round(meters / WALKING_METERS_PER_MINUTE))
 }
 
+/** 거리 글. 1000m 아래는 "747m", 그 위는 "1.5km" 다. 카드와 가는 길 안내가 같은 모양을 쓴다. */
+export function formatMeters(meters: number): string {
+  const rounded = Math.max(0, Math.round(meters))
+  if (rounded < 1000) return `${rounded}m`
+  return `${(rounded / 1000).toFixed(1)}km`
+}
+
 /**
  * 거리와 도보 시간을 아이가 읽기 쉬운 문구로 바꾼다.
  * 중간점(·)을 쓰지 않는 팀 규칙에 따라 쉼표로 구분한다.
+ * 시간을 넘기지 않으면 직선 거리로 어림한다.
  */
-export function formatDistanceWalk(meters: number): string {
-  const rounded = Math.max(0, Math.round(meters))
-  const minutes = walkingMinutes(rounded)
-  if (rounded < 1000) {
-    return `${rounded}m, 도보 ${minutes}분`
-  }
-  const km = (rounded / 1000).toFixed(1)
-  return `${km}km, 도보 ${minutes}분`
+export function formatDistanceWalk(meters: number, minutes?: number): string {
+  const walk = minutes ?? walkingMinutes(Math.max(0, Math.round(meters)))
+  return `${formatMeters(meters)}, 도보 ${walk}분`
 }
 
 /**

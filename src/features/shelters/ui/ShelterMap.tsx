@@ -44,7 +44,8 @@ export type ShelterMapProps = {
 }
 
 // 핀 끝이 위로 솟는 만큼 위쪽 여백을 더 둔다. 오른쪽 아래에는 출처 표시가 있다.
-const FIT_PADDING = { top: 52, bottom: 28, left: 36, right: 36 }
+// 핀은 좌표 위로 솟아 있어(고른 핀은 약 51px) 위쪽 여백을 더 준다. 모자라면 핀 머리가 지도 밖으로 잘린다.
+const FIT_PADDING = { top: 68, bottom: 28, left: 36, right: 36 }
 const FIT_MAX_ZOOM = 16
 const EASE_DURATION_MS = 600
 
