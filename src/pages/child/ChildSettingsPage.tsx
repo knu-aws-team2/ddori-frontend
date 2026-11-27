@@ -45,7 +45,7 @@ export function ChildSettingsPage() {
       : undefined
 
   return (
-    <main className="flex flex-col gap-3 pt-7.5 pb-4">
+    <main className="flex flex-col gap-3 pt-3 pb-4">
       <Header role="child" name={me.data?.name ?? BLANK} badge={headerBadge} />
       <h1 className="sr-only">{m.pageTitle}</h1>
 

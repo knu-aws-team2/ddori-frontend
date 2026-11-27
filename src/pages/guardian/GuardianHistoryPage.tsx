@@ -18,7 +18,7 @@ export function GuardianHistoryPage() {
   const status = useGuardianStatus()
 
   return (
-    <main className="flex flex-col gap-3 pt-7.5">
+    <main className="flex flex-col gap-3 pt-3">
       <GuardianPageHeader
         childName={status.children[0]?.childName}
         childPending={status.mode === 'loading'}

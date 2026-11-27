@@ -101,7 +101,7 @@ export function ChildHomePage() {
     <main
       ref={mainRef}
       tabIndex={-1}
-      className="flex flex-col gap-3 pt-7.5 pb-4 focus:outline-none"
+      className="flex flex-col gap-3 pt-3 pb-4 focus:outline-none"
     >
       {/* 재난 알림 화면(K-02~K-04)에서는 할 일에 집중하게 등급 배지를 빼고 이름만 둔다(#88).
           알림을 불러오는 동안은 배지 글자 없이 자리만 두어, 재난 중에 배지가 잠깐 보이지 않게 한다. */}

@@ -115,7 +115,7 @@ export function ChildLearnPage() {
       : BLANK
 
   return (
-    <main className="pt-7.5 pb-4">
+    <main className="pt-3 pb-4">
       {/* 잠금을 확인하는 동안은 글자 없이 자리만 둔다. 재난 중이면 홈으로 보낸다. */}
       <Header
         role="child"
