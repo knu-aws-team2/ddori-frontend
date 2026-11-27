@@ -70,6 +70,16 @@ export function PushOptInCard({ role, placement }: Props) {
       break
   }
 
+  // 아이 카드에서 알림이 오지 않는 상태면 어른이 할 일을 한 줄 더 보여 준다.
+  let adultHint: string | null = null
+  if (child) {
+    const adult = pushMessages.child.adult
+    if (state === 'denied')
+      adultHint = installed ? adult.deniedApp : adult.deniedBrowser
+    else if (state === 'ios-browser') adultHint = adult.iosBrowser
+    else if (state === 'unsupported') adultHint = adult.unsupported
+  }
+
   const press =
     (handler: () => void) => (event: MouseEvent<HTMLButtonElement>) => {
       buttonFocused.current = document.activeElement === event.currentTarget
@@ -130,6 +140,9 @@ export function PushOptInCard({ role, placement }: Props) {
         >
           {live ? text : null}
         </p>
+        {adultHint && (
+          <p className="mt-1 text-meta break-keep text-ink">{adultHint}</p>
+        )}
       </CardHeading>
       {action}
     </section>

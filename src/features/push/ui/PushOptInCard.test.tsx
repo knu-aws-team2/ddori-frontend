@@ -243,6 +243,40 @@ describe('PushOptInCard', () => {
     ).toHaveClass('text-meta')
   })
 
+  it.each([
+    [
+      '브라우저 탭에서 거절',
+      { permission: 'denied' as const },
+      '어른께: 브라우저 주소창 옆 사이트 설정에서 알림을 허용해 주세요.',
+    ],
+    [
+      '홈 화면 앱에서 거절',
+      { permission: 'denied' as const, displayMode: 'standalone' as const },
+      '어른께: 휴대폰 설정에서 또리 알림을 켜 주세요.',
+    ],
+    [
+      'iOS 브라우저',
+      { support: 'ios-browser' as const },
+      '어른께: 공유 버튼(네모에 위쪽 화살표 모양)을 누르고 홈 화면에 추가를 골라 주세요.',
+    ],
+    [
+      '알림 미지원',
+      { support: 'unsupported' as const },
+      '어른께: 크롬이나 사파리로 열어 주세요.',
+    ],
+  ])(
+    '아이 카드는 %s 일 때 어른이 할 일을 한 줄 더 알려 준다',
+    (_, options, hint) => {
+      renderCard('CHILD', 'settings', options)
+      expect(region()).toHaveTextContent(hint)
+    },
+  )
+
+  it('보호자 카드에는 어른께 안내를 따로 두지 않는다', () => {
+    renderCard('GUARDIAN', 'settings', { permission: 'denied' })
+    expect(region()).not.toHaveTextContent('어른께')
+  })
+
   it('설정은 이미 켠 상태를 알림을 받고 있어요 로 보여 준다', () => {
     renderCard('GUARDIAN', 'settings', { permission: 'granted' })
     expect(region()).toHaveTextContent('알림을 받고 있어요.')
