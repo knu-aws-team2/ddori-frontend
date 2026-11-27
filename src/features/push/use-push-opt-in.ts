@@ -27,7 +27,7 @@ function initialState(env: PushEnvironment): PushOptInState {
 
 /**
  * 재난 알림 켜기 흐름. 권한 창은 사용자가 누른 동작 안에서만 띄운다.
- * 공개키를 미리 받아 두므로 보통은 네트워크를 기다리지 않고 구독(권한 창)으로 간다.
+ * 권한은 클릭한 즉시 요청하고, 공개키는 미리 받아 두므로 보통은 기다리지 않는다.
  */
 export function usePushOptIn(): {
   state: PushOptInState
@@ -53,15 +53,14 @@ export function usePushOptIn(): {
 
   async function run(): Promise<void> {
     try {
-      let publicKey = queryClient.getQueryData(pushPublicKeyQuery().queryKey)
-      if (!publicKey) {
-        // 키를 아직 못 받았어도 권한 창은 이 클릭 안에서 먼저 띄운다.
-        if ((await env.requestPermission()) === 'denied') {
-          setOverride('denied')
-          return
-        }
-        publicKey = await queryClient.fetchQuery(pushPublicKeyQuery())
+      // 사용자 동작이 끝나기 전에, 어떤 await 보다 먼저 권한 창을 띄운다.
+      if ((await env.requestPermission()) === 'denied') {
+        setOverride('denied')
+        return
       }
+      const publicKey =
+        queryClient.getQueryData(pushPublicKeyQuery().queryKey) ??
+        (await queryClient.fetchQuery(pushPublicKeyQuery()))
       const registration = await env.getRegistration()
       if (!registration) {
         setOverride('error')

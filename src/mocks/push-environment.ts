@@ -35,6 +35,8 @@ export function createFakePushEnvironment(
     requestResult?: NotificationPermission
     subscribed?: boolean
     registration?: boolean
+    // 서비스 워커가 이만큼 늦게 준비되는 상황을 흉내 낸다.
+    registrationDelayMs?: number
   } = {},
 ): FakePushEnvironment {
   const {
@@ -42,6 +44,7 @@ export function createFakePushEnvironment(
     requestResult = 'granted',
     subscribed = false,
     registration = true,
+    registrationDelayMs = 0,
   } = options
   let permission = options.permission ?? 'default'
   let subscription: PushSubscriptionLike | null = null
@@ -91,10 +94,13 @@ export function createFakePushEnvironment(
     support: () => support,
     permission: () => permission,
     async requestPermission() {
-      permission = requestResult
+      // 실제 브라우저는 이미 정해진 권한을 바꾸지 않는다.
+      if (permission === 'default') permission = requestResult
       return permission
     },
     async getRegistration() {
+      if (registrationDelayMs > 0)
+        await new Promise((r) => setTimeout(r, registrationDelayMs))
       return registration ? pushRegistration : null
     },
     onMessage(listener) {

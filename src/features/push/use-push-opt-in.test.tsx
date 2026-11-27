@@ -44,14 +44,14 @@ describe('usePushOptIn', () => {
     expect(result.current.state).toBe(expected)
   })
 
-  it('공개키가 있으면 권한을 따로 묻지 않고 구독으로 바로 묻고 저장한 뒤 done 이 된다', async () => {
+  it('공개키가 있어도 클릭 안에서 권한부터 한 번 묻고 저장한 뒤 done 이 된다', async () => {
     const { env, queryClient, result } = setup()
     const ask = vi.spyOn(env, 'requestPermission')
     await keyLoaded(queryClient)
     act(() => result.current.enable())
     expect(result.current.state).toBe('subscribing')
     await waitFor(() => expect(result.current.state).toBe('done'))
-    expect(ask).not.toHaveBeenCalled()
+    expect(ask).toHaveBeenCalledTimes(1)
     expect(env.subscribeCalls).toBe(1)
     expect(mockPushSubscriptions().size).toBe(1)
   })
@@ -78,6 +78,19 @@ describe('usePushOptIn', () => {
     act(() => result.current.enable())
     await waitFor(() => expect(result.current.state).toBe('denied'))
     expect(mockPushSubscriptions().size).toBe(0)
+  })
+
+  it('권한 요청은 클릭과 같은 호출 안에서 다른 대기보다 먼저 나간다', () => {
+    const { env, result } = setup()
+    const ask = vi.spyOn(env, 'requestPermission')
+    act(() => result.current.enable())
+    expect(ask).toHaveBeenCalledTimes(1)
+  })
+
+  it('서비스 워커가 조금 늦게 준비돼도 done 에 닿는다', async () => {
+    const { result } = setup({ registrationDelayMs: 50 })
+    act(() => result.current.enable())
+    await waitFor(() => expect(result.current.state).toBe('done'))
   })
 
   it('등록된 서비스 워커가 없으면 error 가 된다', async () => {

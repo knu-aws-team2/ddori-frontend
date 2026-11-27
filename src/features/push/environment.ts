@@ -50,6 +50,8 @@ export function detectSupport(input: {
   return 'supported'
 }
 
+const READY_TIMEOUT_MS = 10_000
+
 const browserEnvironment: PushEnvironment = {
   support() {
     const standalone =
@@ -75,9 +77,24 @@ const browserEnvironment: PushEnvironment = {
   async getRegistration() {
     if (!('serviceWorker' in navigator)) return null
     const registration = await navigator.serviceWorker.getRegistration('/')
+    if (!registration) return null
     // 개발 서버의 MSW 워커를 푸시 워커로 착각하지 않는다.
-    if (!registration?.active?.scriptURL.endsWith('/sw.js')) return null
-    return registration
+    const isPushWorker = (worker: ServiceWorker | null | undefined) =>
+      worker?.scriptURL.endsWith('/sw.js') === true
+    if (registration.active)
+      return isPushWorker(registration.active) ? registration : null
+    if (!isPushWorker(registration.installing ?? registration.waiting))
+      return null
+    // 설치 직후에 눌렀으면 워커가 활성화될 때까지 잠깐 기다린다.
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const ready = await Promise.race([
+      navigator.serviceWorker.ready,
+      new Promise<null>((resolve) => {
+        timer = setTimeout(() => resolve(null), READY_TIMEOUT_MS)
+      }),
+    ])
+    clearTimeout(timer)
+    return isPushWorker(ready?.active) ? ready : null
   },
   onMessage(listener) {
     if (!('serviceWorker' in navigator)) return () => {}
