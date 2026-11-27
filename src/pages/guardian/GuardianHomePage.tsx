@@ -87,7 +87,7 @@ function isCardStatus(status: Status): status is CardStatus {
  * 시안과 다른 점(보호자 API 에 없는 값이라 두지 않는다):
  * - 정보 줄의 "행동 카드 1/3 완료": 보호자 아이 상태 API 에 아이의 행동 카드 진행이 없다.
  * - "위치: 하늘로 12": 주소 없이 위경도만 와서 위치 요약(오차)과 받은 시각으로 쓴다.
- *   위경도 숫자는 보호자가 읽어도 쓸 데가 없어서 화면에 두지 않는다.
+ *   실제 위치가 필요하면 좌표를 펼쳐 볼 수 있다.
  * - "119 안내됨", "괜찮아요 배지 지급" 기록: API 에 없어 훅의 records 만 쓴다.
  */
 export function GuardianHomePage() {
@@ -248,6 +248,14 @@ function StatusBody({
                 <p className="text-body-sm font-bold">{text.summary}</p>
                 {text.receivedAt ? (
                   <p className="text-meta text-ink-muted">{text.receivedAt}</p>
+                ) : null}
+                {text.coordinates ? (
+                  <details className="text-body-sm text-ink">
+                    <summary className="cursor-pointer py-2">
+                      {m.locationCoordinates}
+                    </summary>
+                    <p>{text.coordinates}</p>
+                  </details>
                 ) : null}
                 {help.location ? <MapPlaceholder /> : null}
               </section>

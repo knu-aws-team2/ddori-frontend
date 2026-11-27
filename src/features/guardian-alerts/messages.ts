@@ -29,6 +29,7 @@ export const guardianAlertMessages = {
   unknownTime: '받은 시각을 몰라요',
 
   locationHeading: (name: string) => `${name} 위치`,
+  locationCoordinates: '위치 좌표',
   locationReceived: '위치를 받았어요',
   locationReceivedWithAccuracy: (meters: number) =>
     `위치를 받았어요(오차 약 ${meters}m)`,

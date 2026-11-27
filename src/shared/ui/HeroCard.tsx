@@ -125,7 +125,8 @@ export function HeroCard({
     <section
       data-tone={tone}
       className={[
-        'relative flex w-full flex-col items-center overflow-hidden rounded-hero px-9.5 py-6 text-center text-ink',
+        'relative flex w-full flex-col items-center overflow-hidden rounded-hero px-9.5 text-center text-ink',
+        compact ? 'py-2' : 'py-6',
         t.card,
         toneTransition,
         motion === 'alert' && 'animate-result-in motion-reduce:animate-none',

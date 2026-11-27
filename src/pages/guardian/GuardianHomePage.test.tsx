@@ -230,7 +230,7 @@ describe('GuardianHomePage', () => {
   })
 
   it('도와줘요면 긴급(P-04)이고 위치 요약, 받은 시각, 지도 자리를 보여 준다 (scenario=default)', async () => {
-    renderGuardianHome()
+    const { user } = renderGuardianHome()
     expect(await heroTitle('김아이 도와줘요!')).toBeVisible()
     // 긴급 카드는 진한 빨강이고, 위치 요약은 위치 카드에만 한 번 쓴다
     expect(document.querySelector('section[data-tone]')).toHaveAttribute(
@@ -244,8 +244,10 @@ describe('GuardianHomePage', () => {
       within(location).getByText('위치를 받았어요(오차 약 25m)'),
     ).toBeVisible()
     expect(within(location).getByText(/에 받았어요$/)).toBeVisible()
-    // 위경도 숫자는 화면에 두지 않는다
-    expect(screen.queryByText(/북위/)).toBeNull()
+    const coordinates = within(location).getByText('북위 35.8858, 동경 128.5828')
+    expect(coordinates).not.toBeVisible()
+    await user.click(within(location).getByText('위치 좌표'))
+    expect(coordinates).toBeVisible()
     expect(location.querySelector('[data-map-placeholder]')).toBeInTheDocument()
     // 지도 밖으로 나가는 링크는 두지 않는다.
     expect(screen.queryByRole('link', { name: /지도/ })).toBeNull()
@@ -272,6 +274,7 @@ describe('GuardianHomePage', () => {
     expect(await heroTitle('이아이 도와줘요!')).toBeVisible()
     const location = screen.getByRole('region', { name: '이아이 위치' })
     expect(within(location).getByText(/위치를 못 받았어요/)).toBeVisible()
+    expect(within(location).queryByText('위치 좌표')).toBeNull()
     expect(screen.queryByText(/북위/)).toBeNull()
     expect(document.querySelector('[data-map-placeholder]')).toBeNull()
     const rows = within(screen.getByRole('list', { name: '아이별 상태' }))
