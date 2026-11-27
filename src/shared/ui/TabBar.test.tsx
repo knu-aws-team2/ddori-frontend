@@ -130,16 +130,17 @@ describe('TabBar', () => {
     )
   })
 
-  it('글자와 아이콘은 두 역할 모두 진한 ink 색을 쓴다', () => {
+  it('글자와 아이콘은 두 역할 모두 흰색(surface)을 쓴다', () => {
     const { unmount } = renderTabBar('child', '/child')
     for (const link of screen.getAllByRole('link')) {
-      expect(link).toHaveClass('text-ink')
-      expect(link).not.toHaveClass('text-surface')
+      expect(link).toHaveClass('text-surface')
+      expect(link).not.toHaveClass('text-ink')
     }
     unmount()
     renderTabBar('guardian', '/guardian')
     for (const link of screen.getAllByRole('link')) {
-      expect(link).toHaveClass('text-ink')
+      expect(link).toHaveClass('text-surface')
+      expect(link).not.toHaveClass('text-ink')
     }
   })
 
