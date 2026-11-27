@@ -6,7 +6,7 @@ export type VoiceEnvironment = {
   speechSupported(): boolean
   /** object URL 을 만들어 재생한다. 끝나거나 실패하거나 stop 되면 revoke 한다. */
   playBlob(blob: Blob, handlers: VoicePlaybackHandlers): void
-  /** 이전 발화를 cancel() 한 뒤 ko-KR 로 읽는다. */
+  /** 읽던 발화가 있으면 cancel() 하고 한 틱 뒤에, 없으면 바로 ko-KR 로 읽는다. */
   speak(text: string, handlers: VoicePlaybackHandlers): void
   /** 재생 중인 소리와 발화를 멈추고 남은 URL 을 revoke 한다. 이때 handlers 는 부르지 않는다. */
   stop(): void
@@ -24,10 +24,14 @@ function hasSpeech(): boolean {
   )
 }
 
-function stopPlayback(): void {
+function releasePlayback(): void {
   generation += 1
   releaseAudio?.()
   releaseAudio = null
+}
+
+function stopPlayback(): void {
+  releasePlayback()
   if (hasSpeech()) window.speechSynthesis.cancel()
 }
 
@@ -58,7 +62,7 @@ const browserEnvironment: VoiceEnvironment = {
     audio.play().catch(() => finish(handlers.onError))
   },
   speak(text, handlers) {
-    stopPlayback()
+    releasePlayback()
     const mine = generation
     const utterance = new SpeechSynthesisUtterance(text)
     utterance.lang = 'ko-KR'
@@ -76,7 +80,17 @@ const browserEnvironment: VoiceEnvironment = {
       if (event.error === 'interrupted' || event.error === 'canceled') return
       handlers.onError()
     })
-    window.speechSynthesis.speak(utterance)
+    const synth = window.speechSynthesis
+    if (synth.speaking || synth.pending) {
+      // Chrome 은 cancel() 과 같은 틱에 부른 speak() 를 조용히 버릴 수 있어 한 틱 미룬다.
+      synth.cancel()
+      setTimeout(() => {
+        if (mine === generation) synth.speak(utterance)
+      }, 0)
+    } else {
+      // 처음 누른 경우는 사용자 동작 안에서 바로 읽어야 한다(iOS).
+      synth.speak(utterance)
+    }
   },
   stop: stopPlayback,
 }

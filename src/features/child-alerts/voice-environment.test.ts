@@ -44,6 +44,8 @@ let synth: {
   speak: ReturnType<typeof vi.fn>
   cancel: ReturnType<typeof vi.fn>
   getVoices: ReturnType<typeof vi.fn>
+  speaking: boolean
+  pending: boolean
 }
 let utterances: FakeUtterance[]
 
@@ -73,6 +75,8 @@ beforeEach(() => {
     }),
     cancel: vi.fn(),
     getVoices: vi.fn(() => []),
+    speaking: false,
+    pending: false,
   }
   vi.stubGlobal('speechSynthesis', synth)
   vi.stubGlobal('SpeechSynthesisUtterance', FakeUtterance)
@@ -85,17 +89,77 @@ afterEach(() => {
 })
 
 describe('브라우저 음성 어댑터', () => {
-  it('speak 는 이전 발화를 취소한 뒤 ko-KR 0.9 속도로 읽는다', () => {
+  it('아무것도 읽고 있지 않으면 취소하지 않고 바로 ko-KR 0.9 속도로 읽는다', () => {
     getVoiceEnvironment().speak('안녕', handlers())
 
-    expect(synth.cancel).toHaveBeenCalled()
-    expect(synth.cancel.mock.invocationCallOrder[0]).toBeLessThan(
-      synth.speak.mock.invocationCallOrder[0],
-    )
+    expect(synth.cancel).not.toHaveBeenCalled()
     expect(utterances).toHaveLength(1)
     expect(utterances[0].text).toBe('안녕')
     expect(utterances[0].lang).toBe('ko-KR')
     expect(utterances[0].rate).toBe(0.9)
+  })
+
+  it('읽는 중이면 취소하고 다음 틱에 읽는다', () => {
+    vi.useFakeTimers()
+    try {
+      synth.speaking = true
+      getVoiceEnvironment().speak('안녕', handlers())
+
+      expect(synth.cancel).toHaveBeenCalledTimes(1)
+      expect(synth.speak).not.toHaveBeenCalled()
+
+      vi.advanceTimersByTime(0)
+
+      expect(synth.speak).toHaveBeenCalledTimes(1)
+      expect(utterances[0].text).toBe('안녕')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('대기 중인 발화가 있어도 취소하고 다음 틱에 읽는다', () => {
+    vi.useFakeTimers()
+    try {
+      synth.pending = true
+      getVoiceEnvironment().speak('안녕', handlers())
+
+      expect(synth.cancel).toHaveBeenCalledTimes(1)
+      expect(synth.speak).not.toHaveBeenCalled()
+      vi.advanceTimersByTime(0)
+      expect(synth.speak).toHaveBeenCalledTimes(1)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('미룬 사이에 stop 하면 읽지 않는다', () => {
+    vi.useFakeTimers()
+    try {
+      synth.speaking = true
+      const env = getVoiceEnvironment()
+      env.speak('안녕', handlers())
+      env.stop()
+      vi.advanceTimersByTime(0)
+
+      expect(synth.speak).not.toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('미룬 사이에 새로 재생하면 앞의 발화는 읽지 않는다', () => {
+    vi.useFakeTimers()
+    try {
+      synth.speaking = true
+      const env = getVoiceEnvironment()
+      env.speak('하나', handlers())
+      env.speak('둘', handlers())
+      vi.advanceTimersByTime(0)
+
+      expect(utterances.map((u) => u.text)).toEqual(['둘'])
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('한국어 목소리가 있으면 그 목소리를 쓴다', () => {
