@@ -398,8 +398,7 @@ describe('아이 메인 평상시 (K-01)', () => {
       '튼튼 거북이, 받음',
       '우산 지킴이, 아직 못 받음',
       '불조심 소방관, 아직 못 받음',
-      // 그림이 없는 배지는 보이는 이름(aria-hidden)과 읽는 글이 함께 있다.
-      '더위 지킴이더위 지킴이, 아직 못 받음',
+      '더위 지킴이, 아직 못 받음',
     ])
     expect(items[0].querySelector('img')).not.toHaveClass('opacity-50')
     expect(items[2].querySelector('img')).toHaveClass('opacity-50')

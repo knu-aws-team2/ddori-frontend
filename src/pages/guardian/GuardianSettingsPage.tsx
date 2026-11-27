@@ -281,7 +281,7 @@ function BadgeItem({ badge }: { badge: ChildBadge }) {
           className={`size-12 object-contain ${earned ? '' : 'opacity-40 grayscale'}`}
         />
       ) : (
-        // 그림이 없는 배지(더위 지킴이)는 학습 탭처럼 점선 원과 배지 아이콘으로 둔다.
+        // 그림이 없는 배지(새로 추가된 배지)는 학습 탭처럼 점선 원과 배지 아이콘으로 둔다.
         <span
           aria-hidden
           className={`flex size-12 items-center justify-center rounded-full border-2 border-dashed ${
