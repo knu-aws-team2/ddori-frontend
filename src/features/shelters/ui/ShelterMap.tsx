@@ -17,6 +17,7 @@ import {
   routeLayers,
 } from '@/features/shelters/map-style'
 import type { RouteLine } from '@/features/shelters/route-guide'
+import { MAP_LOCALE } from '@/shared/lib/map-style'
 
 // maplibre-gl 은 자기 파일 옆에서 워커 파일을 찾는다. 번들하면 그 자리가 바뀌므로 Vite 가 내보낸 주소를 알려 준다.
 setWorkerUrl(workerUrl)
@@ -56,16 +57,6 @@ const PIN_CLASS = {
     'size-7 rotate-45 rounded-full rounded-br-none border-2 border-surface bg-primary-strong shadow-raised',
   selected:
     'size-9 rotate-45 rounded-full rounded-br-none border-3 border-surface bg-danger shadow-raised',
-}
-
-// 지도 라이브러리가 화면에 쓰는 글(영어 기본값)을 아이가 읽을 수 있는 말로 바꾼다.
-const LOCALE = {
-  'Map.Title': '지도, 화살표 키로 움직여요',
-  'CooperativeGesturesHandler.WindowsHelpText':
-    'Ctrl 키를 누르고 스크롤하면 지도가 커져요',
-  'CooperativeGesturesHandler.MacHelpText':
-    '⌘ 키를 누르고 스크롤하면 지도가 커져요',
-  'CooperativeGesturesHandler.MobileHelpText': '두 손가락으로 지도를 움직여요',
 }
 
 type MarkerEntry = {
@@ -203,7 +194,7 @@ export function ShelterMap({
         dragRotate: false,
         pitchWithRotate: false,
         touchPitch: false,
-        locale: LOCALE,
+        locale: MAP_LOCALE,
       })
     } catch {
       callbacksRef.current.onFail()

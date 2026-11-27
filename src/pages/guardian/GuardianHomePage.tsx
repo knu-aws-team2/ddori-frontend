@@ -8,6 +8,7 @@ import {
   helpLocationText,
 } from '@/features/guardian-alerts/status-text'
 import { useGuardianStatus } from '@/features/guardian-alerts/use-guardian-status'
+import { HelpLocationMapView } from '@/features/guardian-alerts/ui/HelpLocationMapView'
 import { PushOptInCard } from '@/features/push/ui/PushOptInCard'
 import { GuardianPageHeader } from '@/pages/guardian/GuardianPageHeader'
 import {
@@ -257,7 +258,13 @@ function StatusBody({
                     <p>{text.coordinates}</p>
                   </details>
                 ) : null}
-                {help.location ? <MapPlaceholder /> : null}
+                {help.location ? (
+                  <HelpLocationMapView
+                    childName={help.childName}
+                    location={help.location}
+                    fallback={<MapPlaceholder />}
+                  />
+                ) : null}
               </section>
             )
           })
