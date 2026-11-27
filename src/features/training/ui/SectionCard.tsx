@@ -40,8 +40,9 @@ export function SectionCard({ section, progress }: SectionCardProps) {
   const group = section.disasterGroup ?? section.title ?? ''
 
   return (
+    // isolate 로 카드 안에 쌓임 맥락을 가둬, 내부 버튼의 z-10 이 탭바 등 페이지 레이어로 새지 않게 한다.
     <li
-      className={`relative flex h-58 flex-col items-center rounded-card px-2.5 py-4 text-center ${
+      className={`relative isolate flex h-58 flex-col items-center rounded-card px-2.5 py-4 text-center ${
         highlighted
           ? 'bg-accent-soft ring-3 ring-accent ring-inset'
           : 'bg-surface-muted'

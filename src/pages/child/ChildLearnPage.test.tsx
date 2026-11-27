@@ -116,6 +116,15 @@ describe('학습 탭 (배지 모으기판)', () => {
     ).toHaveAttribute('href', '/child/learn/lessons/4')
   })
 
+  it('배지 카드는 쌓임 맥락을 격리해 내부 버튼의 z-index 가 카드 밖으로 새지 않는다', async () => {
+    renderWithProviders(routes, { initialEntries: ['/child/learn'] })
+
+    const board = await screen.findByRole('list', { name: '재난별 훈련' })
+    for (const card of within(board).getAllByRole('listitem')) {
+      expect(card).toHaveClass('isolate')
+    }
+  })
+
   it('새 레슨이 생기면 새 레슨 도착, 할 레슨이 없으면 준비 중이라고 알려 준다', async () => {
     mockNewLessonState()
     renderWithProviders(routes, { initialEntries: ['/child/learn'] })

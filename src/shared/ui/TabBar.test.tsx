@@ -134,4 +134,10 @@ describe('TabBar', () => {
       'max-w-app',
     )
   })
+
+  it('학습 카드 버튼(z-10)보다 앞에 그려진다', () => {
+    renderTabBar('child', '/child')
+    const wrapper = screen.getByRole('navigation').parentElement
+    expect(wrapper).toHaveClass('z-30')
+  })
 })
