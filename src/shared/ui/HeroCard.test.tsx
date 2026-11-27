@@ -155,8 +155,37 @@ describe('HeroCard', () => {
       ['200ms', '1100ms'],
     )
     for (const ripple of ripples) {
-      expect(ripple).toHaveClass('animate-hero-ripple', 'bg-danger-muted')
+      expect(ripple).toHaveClass(
+        'animate-hero-ripple',
+        'bg-danger-muted',
+        'motion-reduce:animate-none',
+      )
+      expect(ripple).toHaveAttribute('aria-hidden')
     }
+  })
+
+  it('motion 이 바뀌면 replayKey 가 같아도 원을 새로 그린다', () => {
+    const { container, rerender } = render(
+      <HeroCard
+        character="toto-evacuate"
+        tone="red"
+        title="제목"
+        motion="alert"
+      />,
+    )
+    const before = [...container.querySelectorAll('[data-hero-ripple]')]
+    rerender(
+      <HeroCard
+        character="toto-evacuate"
+        tone="red"
+        title="제목"
+        motion="urgent"
+      />,
+    )
+    const after = [...container.querySelectorAll('[data-hero-ripple]')]
+    expect(after).toHaveLength(2)
+    expect(after[0]).not.toBe(before[0])
+    expect(after[1]).not.toBe(before[1])
   })
 
   it('tone 이 바뀌면 카드와 원 색이 넘어가도록 배경색 전환을 둔다', () => {

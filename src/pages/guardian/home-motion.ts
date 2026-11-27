@@ -37,6 +37,8 @@ export function useStatusSignal(mode: GuardianStatusMode): StatusSignal | null {
     if (isCardMode(previous) && isCardMode(mode)) {
       const motion = SIGNALS[mode]
       setSignal(motion ? { motion, key: (signal?.key ?? 0) + 1 } : null)
+    } else {
+      setSignal(null)
     }
   }
   return signal
@@ -58,5 +60,6 @@ export function useFreshRecords(
 ): (record: AlertRecord) => boolean {
   const [known, setKnown] = useState<ReadonlySet<string> | null>(null)
   if (ready && known === null) setKnown(new Set(records.map(recordKey)))
+  else if (!ready && known !== null) setKnown(null)
   return (record) => known !== null && !known.has(recordKey(record))
 }

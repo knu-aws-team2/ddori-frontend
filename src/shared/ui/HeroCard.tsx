@@ -115,7 +115,7 @@ export function HeroCard({
       <div className="relative h-69.25 w-66.5 shrink-0">
         {ripple?.delays.map((delay, index) => (
           <span
-            key={`${replayKey}-${index}`}
+            key={`${motion}-${replayKey}-${index}`}
             aria-hidden
             data-hero-ripple
             style={delay ? { animationDelay: delay } : undefined}

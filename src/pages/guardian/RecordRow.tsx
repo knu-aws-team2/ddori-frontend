@@ -32,9 +32,12 @@ export function RecordRow({
   return (
     <li
       data-fresh={fresh || undefined}
-      className={`flex items-start gap-2.5 rounded-md bg-guardian-soft px-4 py-2.5 text-body-sm ${
-        fresh ? 'animate-record-in motion-reduce:animate-none' : ''
-      }`}
+      className={[
+        'flex items-start gap-2.5 rounded-md bg-guardian-soft px-4 py-2.5 text-body-sm',
+        fresh && 'animate-record-in motion-reduce:animate-none',
+      ]
+        .filter(Boolean)
+        .join(' ')}
     >
       <span className="shrink-0 text-meta font-bold text-guardian-strong">
         {text.time}

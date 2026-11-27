@@ -448,12 +448,23 @@ describe('GuardianHomePage', () => {
       for (const ripple of urgent) {
         expect(ripple).toHaveClass('animate-hero-ripple', 'bg-danger-muted')
       }
-      // 처음 열 때 있던 줄은 끝까지 올라오지 않는다.
-      expect(
-        within(screen.getByRole('list', { name: '최근 기록' }))
-          .getByText('지진 재난문자를 아이가 받았어요')
-          .closest('li'),
-      ).not.toHaveAttribute('data-fresh')
+      // 처음 열 때 있던 줄은 끝까지 올라오지 않고, 새로 온 줄은 등장 움직임과 움직임 줄이기 클래스를 가진다.
+      const items = within(
+        screen.getByRole('list', { name: '최근 기록' }),
+      ).getAllByRole('listitem')
+      const initialRow = items.find((li) =>
+        li.textContent?.includes('지진 재난문자를 아이가 받았어요'),
+      )
+      const freshRow = items.find((li) =>
+        li.textContent?.includes('김아이에게서 도와줘요 응답이 왔어요.'),
+      )
+      expect(initialRow).not.toHaveAttribute('data-fresh')
+      expect(initialRow).not.toHaveClass('animate-record-in')
+      expect(freshRow).toHaveAttribute('data-fresh')
+      expect(freshRow).toHaveClass(
+        'animate-record-in',
+        'motion-reduce:animate-none',
+      )
     })
 
     it('대기에서 새 재난 알림이 오면 원이 한 번 퍼지고, 확인했어요로 대기에 돌아갈 때는 퍼지지 않는다', async () => {
