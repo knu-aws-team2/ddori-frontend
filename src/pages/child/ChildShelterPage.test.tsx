@@ -299,7 +299,7 @@ describe('K-08 대피소 탭 (/child/shelter)', () => {
     const list = await screen.findByRole('list', { name: '대피소 목록' })
     expect(within(list).getAllByRole('listitem')).toHaveLength(5)
     expect(
-      screen.queryByRole('button', { name: /대피소 더 보기/ }),
+      screen.queryByRole('button', { name: /더 보기/ }),
     ).not.toBeInTheDocument()
   })
 

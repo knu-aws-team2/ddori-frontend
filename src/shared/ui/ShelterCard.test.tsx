@@ -85,4 +85,15 @@ describe('ShelterCard', () => {
     expect(button).toHaveAttribute('aria-pressed', 'false')
     expect(button).not.toHaveClass('ring-2')
   })
+
+  it('tone 이 guardian 이면 보호자 분홍 카드와 아이콘 상자로 그린다', () => {
+    const { container } = render(
+      <ShelterCard name="행복주민센터" tone="guardian" />,
+    )
+    expect(container.firstChild).toHaveClass('bg-guardian-soft')
+    expect(container.firstChild).not.toHaveClass('bg-primary-soft')
+    expect(
+      container.querySelector('[data-icon="pin"]')?.parentElement,
+    ).toHaveClass('bg-guardian-muted', 'text-guardian-strong')
+  })
 })

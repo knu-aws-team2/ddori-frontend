@@ -16,7 +16,20 @@ type ShelterCardProps = {
   onClick?: () => void
   /** 누를 수 있는 카드에서 고른 카드를 테두리로 강조하고 aria-pressed 로 알려 준다. 넘기지 않으면 aria-pressed 를 달지 않는다 */
   selected?: boolean
+  /** 색. 아이 화면은 초록(child), 보호자 화면은 분홍(guardian)이다. 기본은 child */
+  tone?: ShelterCardTone
   className?: string
+}
+
+export type ShelterCardTone = 'child' | 'guardian'
+
+// 보호자 색은 P-06 설정 카드(연분홍 카드, 분홍 아이콘 상자)를 따른다.
+const toneClass: Record<ShelterCardTone, { card: string; iconBox: string }> = {
+  child: { card: 'bg-primary-soft', iconBox: 'bg-primary text-surface' },
+  guardian: {
+    card: 'bg-guardian-soft',
+    iconBox: 'bg-guardian-muted text-guardian-strong',
+  },
 }
 
 export type ShelterCardDetailVariant = 'meta' | 'distance' | 'address'
@@ -29,7 +42,7 @@ const detailClass: Record<ShelterCardDetailVariant, string> = {
 
 /**
  * Figma Card/대피소(48:138).
- * 왼쪽에 초록 핀 아이콘 상자, 오른쪽에 대피소 이름과 거리/주소.
+ * 왼쪽에 핀 아이콘 상자(아이는 초록, 보호자는 분홍), 오른쪽에 대피소 이름과 거리/주소.
  * 폭은 부모 폭 전체(콘텐츠 폭 342px)다.
  */
 export function ShelterCard({
@@ -39,10 +52,13 @@ export function ShelterCard({
   subDetail,
   onClick,
   selected,
+  tone = 'child',
   className,
 }: ShelterCardProps) {
+  const colors = toneClass[tone]
   const baseClass = [
-    'flex w-full items-center gap-3 rounded-card bg-primary-soft p-3.5 text-left',
+    'flex w-full items-center gap-3 rounded-card p-3.5 text-left',
+    colors.card,
     onClick
       ? 'cursor-pointer transition-transform active:translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink'
       : '',
@@ -57,7 +73,7 @@ export function ShelterCard({
     <>
       <span
         aria-hidden
-        className="flex size-11.5 shrink-0 items-center justify-center rounded-sm bg-primary text-surface"
+        className={`flex size-11.5 shrink-0 items-center justify-center rounded-sm ${colors.iconBox}`}
       >
         <Icon name="pin" size={24} />
       </span>
