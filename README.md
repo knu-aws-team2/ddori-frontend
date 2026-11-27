@@ -112,7 +112,7 @@ TypeScript는 typescript-eslint가 7을 아직 지원하지 않아 6.x에 맞춘
 | `admin-generate-failed` | 관리자 문제 후보 만들기(`POST /api/admin/training/question-candidates`)가 `502`(`QUESTION_GENERATION_FAILED`)다. 나머지는 `default`와 같다. |
 | `admin-save-rejected`   | 관리자 레슨 저장(`POST /api/admin/training/lessons`)이 `422`(`INVALID_QUESTION`)다. 두 번째 문제의 근거 원문을 찾지 못했다고 답한다. |
 | `push-granted` | `default`와 같고, 브라우저는 알림 권한을 이미 허락했고 구독도 되어 있다. 카드가 켜진 상태로 열린다. |
-| `push-denied` | `default`와 같고, 브라우저가 알림 권한을 막은 상태다. 카드가 브라우저 설정에서 허락해 달라고 안내한다. |
+| `push-denied` | `default`와 같고, 브라우저가 알림 권한을 막은 상태다. 아이 카드는 "어른에게 설정에서 켜 달라고" 하라고, 보호자 카드는 "휴대폰 설정에서 또리 알림을 켜 주세요"라고 안내한다. |
 | `push-ios-browser` | `default`와 같고, iOS Safari 탭처럼 푸시를 받을 수 없는 환경이다. 카드가 홈 화면에 추가하라고 안내한다. |
 | `push-unsupported` | `default`와 같고, 푸시를 지원하지 않는 브라우저다. |
 | `push-unavailable` | 푸시 공개키 조회(`GET /api/push/public-key`)가 `503`(`PUSH_UNAVAILABLE`)이다. 나머지는 `default`와 같다. |
