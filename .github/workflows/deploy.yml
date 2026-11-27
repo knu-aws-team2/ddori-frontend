@@ -70,6 +70,17 @@ jobs:
       - name: assets 올리기 (1년 캐시)
         run: >-
           aws s3 sync dist/assets "s3://$BUCKET/assets"
+          --exclude "*.mjs"
+          --cache-control "public, max-age=31536000, immutable"
+          --only-show-errors
+
+      # 지도 워커(maplibre-gl-worker-*.mjs)는 모듈 워커라 Content-Type 이 JavaScript 여야 브라우저가 실행한다.
+      # 확장자로 짐작하게 두지 않고 직접 정한다(#86).
+      - name: 지도 워커 올리기 (1년 캐시, text/javascript)
+        run: >-
+          aws s3 sync dist/assets "s3://$BUCKET/assets"
+          --exclude "*" --include "*.mjs"
+          --content-type "text/javascript"
           --cache-control "public, max-age=31536000, immutable"
           --only-show-errors
 
