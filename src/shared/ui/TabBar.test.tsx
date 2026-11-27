@@ -1,7 +1,7 @@
-import { render, screen, within } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { TabBar, type TabBarRole } from '@/shared/ui/TabBar'
 
 function LocationProbe() {
@@ -81,11 +81,16 @@ describe('TabBar', () => {
     },
   )
 
-  it('잠긴 탭은 자물쇠를 붙이고 까닭을 이름 뒤에 읽어 주며, 누르면 그대로 그 경로로 간다', async () => {
+  it('잠긴 탭은 자물쇠를 붙이고 까닭을 이름 뒤에 읽어 주며, 누르면 옮겨 가지 않고 말풍선을 띄운다', async () => {
     const user = userEvent.setup()
     render(
       <MemoryRouter initialEntries={['/child']}>
-        <TabBar role="child" locked={{ '/child/learn': '잠겨 있어요' }} />
+        <TabBar
+          role="child"
+          locked={{
+            '/child/learn': { label: '잠겨 있어요', message: '나중에 열려요' },
+          }}
+        />
         <Routes>
           <Route path="*" element={<LocationProbe />} />
         </Routes>
@@ -97,8 +102,52 @@ describe('TabBar', () => {
     expect(screen.getByRole('link', { name: '홈' })).not.toHaveAttribute(
       'data-locked',
     )
+    expect(document.querySelector('[data-lock-status]')).toHaveTextContent('')
+
     await user.click(learn)
-    expect(screen.getByTestId('location')).toHaveTextContent('/child/learn')
+    expect(screen.getByTestId('location')).toHaveTextContent('/child')
+    expect(screen.getByTestId('location')).not.toHaveTextContent('/learn')
+    expect(document.querySelector('[data-lock-status]')).toHaveTextContent(
+      '나중에 열려요',
+    )
+    expect(document.querySelector('[data-lock-notice]')).toHaveTextContent(
+      '나중에 열려요',
+    )
+
+    // 잠기지 않은 탭은 그대로 옮겨 간다.
+    await user.click(screen.getByRole('link', { name: '대피소' }))
+    expect(screen.getByTestId('location')).toHaveTextContent('/child/shelter')
+  })
+
+  it('잠긴 탭의 말풍선은 잠시 뒤 사라진다', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+      render(
+        <MemoryRouter initialEntries={['/child']}>
+          <TabBar
+            role="child"
+            locked={{
+              '/child/learn': {
+                label: '잠겨 있어요',
+                message: '나중에 열려요',
+              },
+            }}
+          />
+        </MemoryRouter>,
+      )
+      await user.click(screen.getByRole('link', { name: '학습, 잠겨 있어요' }))
+      expect(document.querySelector('[data-lock-notice]')).toBeInTheDocument()
+      act(() => {
+        vi.advanceTimersByTime(2500)
+      })
+      expect(
+        document.querySelector('[data-lock-notice]'),
+      ).not.toBeInTheDocument()
+      expect(document.querySelector('[data-lock-status]')).toHaveTextContent('')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('하위 경로(/child/learn)에서는 홈 탭이 켜지지 않는다', () => {

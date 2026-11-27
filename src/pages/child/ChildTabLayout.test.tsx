@@ -39,7 +39,7 @@ describe('아이 탭바의 학습 잠금 표시', () => {
     )
   })
 
-  it('잠긴 학습 탭을 누르면 홈(알림 화면)으로 간다', async () => {
+  it('잠긴 학습 탭을 누르면 옮겨 가지 않고 말풍선으로 까닭을 알려 준다', async () => {
     const user = userEvent.setup()
     const { router } = renderWithProviders(routes, {
       initialEntries: ['/child/shelter'],
@@ -51,8 +51,29 @@ describe('아이 탭바의 학습 잠금 표시', () => {
         FIRST_SCREEN,
       ),
     )
-    await screen.findByRole('heading', { level: 1, name: '아이 화면' })
-    expect(router.state.location.pathname).toBe('/child')
+    expect(router.state.location.pathname).toBe('/child/shelter')
+    expect(document.querySelector('[data-lock-notice]')).toHaveTextContent(
+      '재난이 끝나면 다시 배울 수 있어요',
+    )
+  })
+
+  it('알림 화면에서 잠긴 학습 탭을 눌러도 따라 해요 체크가 남는다', async () => {
+    const user = userEvent.setup()
+    renderWithProviders(routes, { initialEntries: ['/child'] })
+    const follow = await screen.findByRole(
+      'region',
+      { name: '따라 해요' },
+      FIRST_SCREEN,
+    )
+    const first = within(follow).getAllByRole('button')[0]!
+    await user.click(first)
+    expect(first).toHaveAttribute('aria-pressed', 'true')
+    await user.click(
+      menu().getByRole('link', { name: '학습, 재난 중이라 잠겨 있어요' }),
+    )
+    // 홈을 새로 그리지 않아 같은 버튼이 체크된 채로 남는다.
+    expect(within(follow).getAllByRole('button')[0]).toBe(first)
+    expect(first).toHaveAttribute('aria-pressed', 'true')
   })
 
   it('알림 목록을 다시 받아 비어 있으면 학습 탭의 잠금을 푼다', async () => {
