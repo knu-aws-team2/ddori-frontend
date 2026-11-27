@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { RouterProvider } from 'react-router'
 import { Providers } from '@/app/providers'
 import { router } from '@/app/routes'
+import { registerServiceWorker } from '@/app/register-service-worker'
 import '@/app/styles.css'
 
 // 개발 서버에서 ?scenario=<이름> 으로 열 때만 MSW 를 켠다. 없으면 실제 backend 로 프록시된다.
@@ -32,4 +33,5 @@ void enableMocking()
         </Providers>
       </StrictMode>,
     )
+    registerServiceWorker()
   })
