@@ -117,6 +117,63 @@ describe('K-08 대피소 탭 (/child/shelter)', () => {
     expect(posAfter).not.toBe(posBefore)
   })
 
+  it('고른 대피소로 가는 길 보기 링크를 새 창으로 열고, 다른 카드를 고르면 링크가 바뀐다', async () => {
+    const user = userEvent.setup()
+    renderWithProviders(routes, { initialEntries: ['/child/shelter'] })
+
+    const list = await screen.findByRole('list', { name: '대피소 목록' })
+    const link = screen.getByRole('link', {
+      name: '경진초등학교까지 가는 길 보기 (지도 앱이 열려요)',
+    })
+    expect(link).toHaveAttribute(
+      'href',
+      `https://map.kakao.com/link/to/${encodeURIComponent('경진초등학교')},35.89190519,128.6178959`,
+    )
+    expect(link).toHaveAttribute('target', '_blank')
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer')
+    expect(link).toHaveTextContent('가는 길 보기')
+
+    await user.click(
+      within(list).getByRole('button', { name: /^산격초등학교/ }),
+    )
+
+    expect(
+      screen.getByRole('link', {
+        name: '산격초등학교까지 가는 길 보기 (지도 앱이 열려요)',
+      }),
+    ).toHaveAttribute(
+      'href',
+      `https://map.kakao.com/link/to/${encodeURIComponent('산격초등학교')},35.89441673,128.606952`,
+    )
+    expect(
+      screen.queryByRole('link', { name: /^경진초등학교까지/ }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('내 위치를 찾아도 가는 길 링크에는 아이의 현재 위치를 넣지 않는다', async () => {
+    const user = userEvent.setup()
+    mockGeolocation((success) => {
+      success({
+        coords: { latitude: 35.8951, longitude: 128.6083 },
+      } as GeolocationPosition)
+    })
+
+    renderWithProviders(routes, { initialEntries: ['/child/shelter'] })
+
+    await user.click(
+      await screen.findByRole('button', { name: '내 위치로 찾기' }),
+    )
+    await screen.findByRole('button', { name: '가까운 순' })
+
+    const href =
+      screen
+        .getByRole('link', { name: /까지 가는 길 보기/ })
+        .getAttribute('href') ?? ''
+    expect(href).toMatch(/^https:\/\/map\.kakao\.com\/link\/to\//)
+    expect(href).not.toContain('35.8951')
+    expect(href).not.toContain('128.6083')
+  })
+
   it('내 위치로 찾기를 누르면 기기 안에서 거리를 계산해 가까운 순으로 정렬하고 도보 시간을 보여 준다', async () => {
     const user = userEvent.setup()
     // 산격초등학교(35.8944, 128.6070) 바로 옆 좌표
@@ -186,6 +243,28 @@ describe('K-08 대피소 탭 (/child/shelter)', () => {
     expect(
       screen.getByRole('list', { name: '대피소 목록' }),
     ).toBeInTheDocument()
+    // 위치 권한이 없어도 길 안내는 대피소 좌표만으로 쓸 수 있다.
+    expect(
+      screen.getByRole('link', { name: /까지 가는 길 보기/ }),
+    ).toBeInTheDocument()
+  })
+
+  it('고른 대피소에 좌표가 없으면 가는 길 보기 링크를 두지 않는다', async () => {
+    server.use(
+      http.get(SHELTERS_PATH, () =>
+        HttpResponse.json([
+          { id: 1, name: '좌표 없는 대피소', address: '대구광역시 북구 1' },
+        ]),
+      ),
+    )
+    renderWithProviders(routes, { initialEntries: ['/child/shelter'] })
+
+    expect(
+      await screen.findByRole('list', { name: '대피소 목록' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole('link', { name: /가는 길 보기/ }),
+    ).not.toBeInTheDocument()
   })
 
   it('대피소가 많아도 5곳만 보여 주고 더 보기 버튼은 없다', async () => {
@@ -279,8 +358,11 @@ describe('K-08 대피소 탭 (/child/shelter)', () => {
     expect(
       screen.getByRole('button', { name: '다시 찾기' }),
     ).toBeInTheDocument()
-    // 찾을 대피소가 없으면 위치 안내도 띄우지 않는다.
+    // 찾을 대피소가 없으면 위치 안내도, 가는 길 보기 링크도 두지 않는다.
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('link', { name: /가는 길 보기/ }),
+    ).not.toBeInTheDocument()
     unmount()
 
     server.use(

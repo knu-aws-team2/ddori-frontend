@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useChildMe } from '@/entities/child/api'
 import { useChildShelters } from '@/entities/shelter/api'
+import { kakaoDirectionsUrl } from '@/features/shelters/directions'
 import {
   formatShelterDetail,
   shelterPinPosition,
@@ -107,6 +108,9 @@ export function ChildShelterPage() {
     visibleItems[0] ??
     null
   const selectedShelter = selectedItem?.shelter ?? null
+  const directionsUrl = selectedShelter
+    ? kakaoDirectionsUrl(selectedShelter)
+    : null
   const hasShelters = !isPending && !isError && sorted.length > 0
   const notice = locationNotice(location.status, hasShelters)
 
@@ -184,6 +188,8 @@ export function ChildShelterPage() {
             aria-label="대피소 지도"
             className="rounded-card bg-primary-subtle p-2"
           >
+            {/* 실제 지도(MapLibre + Amazon Location)는 AWS 리소스와 키가 필요해 다음 작업에서 붙인다(#86).
+                그때까지는 지도 자리만 두고, 길 안내는 아래 버튼으로 지도 앱을 연다. */}
             <MapPlaceholder
               label={
                 selectedShelter?.name
@@ -196,6 +202,20 @@ export function ChildShelterPage() {
               )}
             />
           </section>
+
+          {/* 길 안내는 휴대폰 지도 앱(카카오맵)의 길찾기 화면을 여는 링크다(#86 A안).
+              링크에는 대피소 이름과 좌표만 넣고 아이의 현재 위치는 넣지 않는다. 출발지는 지도 앱이 정한다. */}
+          {directionsUrl && selectedShelter ? (
+            <Button
+              to={directionsUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              icon="pin"
+              aria-label={`${selectedShelter.name ?? '대피소'}까지 가는 길 보기 (지도 앱이 열려요)`}
+            >
+              가는 길 보기
+            </Button>
+          ) : null}
 
           <ul aria-label="대피소 목록" className="flex flex-col gap-3">
             {visibleItems.map(({ shelter, distanceMeters }) => {
