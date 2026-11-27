@@ -24,6 +24,13 @@ import {
 } from '@/features/admin-mock-alerts/presets'
 import { regionLabel, toSidoOptions } from '@/features/child-link/regions'
 import { MockAlertHistoryPanel } from '@/pages/admin/mock-alerts/MockAlertHistoryPanel'
+import {
+  disasterVisual,
+  field,
+  focusRing,
+  panel,
+  pill,
+} from '@/pages/admin/mock-alerts/disaster-meta'
 import { isApiError } from '@/shared/api/api-error'
 import { useOnlineStatus } from '@/shared/lib/use-online-status'
 import { Icon } from '@/shared/ui/Icon'
@@ -59,7 +66,6 @@ export function AdminMockAlertsPage() {
     useState<MockDisasterMessageResponse | null>(null)
   const [showAdvanced, setShowAdvanced] = useState(false)
 
-  // 지역 선택 드롭다운 상태
   const [selectedSido, setSelectedSido] = useState('')
   const [selectedRegion, setSelectedRegion] = useState('')
 
@@ -118,15 +124,15 @@ export function AdminMockAlertsPage() {
   )
 
   function updateField<K extends MockAlertField>(
-    field: K,
+    fieldKey: K,
     value: MockAlertFormValues[K],
   ) {
-    setForm((prev) => ({ ...prev, [field]: value }))
+    setForm((prev) => ({ ...prev, [fieldKey]: value }))
     setActivePresetId(null)
     setFieldErrors((prev) => {
-      if (!prev[field]) return prev
+      if (!prev[fieldKey]) return prev
       const next = { ...prev }
-      delete next[field]
+      delete next[fieldKey]
       return next
     })
   }
@@ -178,12 +184,12 @@ export function AdminMockAlertsPage() {
   }
 
   function focusFirstError(errors: MockAlertFieldErrors) {
-    for (const field of FORM_FIELD_ORDER) {
-      if (!errors[field]) continue
-      if (field === 'regionName') regionInputRef.current?.focus()
-      if (field === 'disasterType') disasterTypeRef.current?.focus()
-      if (field === 'message') messageRef.current?.focus()
-      if (field === 'serialNumber') {
+    for (const fieldKey of FORM_FIELD_ORDER) {
+      if (!errors[fieldKey]) continue
+      if (fieldKey === 'regionName') regionInputRef.current?.focus()
+      if (fieldKey === 'disasterType') disasterTypeRef.current?.focus()
+      if (fieldKey === 'message') messageRef.current?.focus()
+      if (fieldKey === 'serialNumber') {
         setShowAdvanced(true)
         serialRef.current?.focus()
       }
@@ -211,9 +217,9 @@ export function AdminMockAlertsPage() {
       if (isApiError(error)) {
         if (error.code === 'INVALID_INPUT') {
           const nextErrors: MockAlertFieldErrors = {}
-          for (const field of FORM_FIELD_ORDER) {
-            const message = error.fieldErrors[field]
-            if (message) nextErrors[field] = message
+          for (const fieldKey of FORM_FIELD_ORDER) {
+            const message = error.fieldErrors[fieldKey]
+            if (message) nextErrors[fieldKey] = message
           }
           setFieldErrors(nextErrors)
           focusFirstError(nextErrors)
@@ -238,30 +244,29 @@ export function AdminMockAlertsPage() {
   }
 
   const cardsAttached = hasActionCards(form.disasterType)
+  const outlineButton = `flex h-11 shrink-0 cursor-pointer items-center justify-center rounded-sm border border-border bg-surface px-3.5 text-meta font-medium text-ink transition-colors enabled:hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-50 ${focusRing}`
 
   return (
     <div>
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-hero font-bold tracking-tight text-ink">
-            모의 재난문자 발송
-          </h1>
-          <p className="mt-1.5 text-body-sm text-ink-muted">
-            실제 재난문자 수신 흐름으로 아이와 보호자 화면에 알림을 바로 보낼 수
-            있어요.
-          </p>
-        </div>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <h1 className="text-hero font-bold tracking-tight text-ink">
+          모의 재난문자 발송
+        </h1>
 
         {showHistory ? (
           <div className="flex items-center gap-2.5 rounded-sm border border-border bg-surface px-3.5 py-2 text-meta tabular-nums">
             <span className="font-bold text-ink">
-              최근 모의 알림 {historyItems.length}건
+              최근 발송 {historyItems.length}건
             </span>
             {hasPendingConversion ? (
               <>
                 <span aria-hidden className="h-3 w-px bg-border" />
-                <span className="font-medium text-ink-muted">
-                  쉬운 말 변환 중
+                <span className="inline-flex items-center gap-1.5 font-medium text-ink-muted">
+                  <span
+                    aria-hidden
+                    className="size-2 rounded-full bg-accent motion-safe:animate-pulse"
+                  />
+                  변환 중
                 </span>
               </>
             ) : null}
@@ -269,21 +274,18 @@ export function AdminMockAlertsPage() {
         ) : null}
       </div>
 
-      <div className="mt-7 grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
+      <div className="mt-7 grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)]">
         <section
           aria-labelledby="mock-alert-form-heading"
-          className="rounded-card border border-border bg-surface p-6"
+          className={`${panel} p-6 lg:sticky lg:top-24`}
         >
-          <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center justify-between gap-2">
             <h2
               id="mock-alert-form-heading"
               className="text-card-title font-bold text-ink"
             >
-              발송 내용 작성
+              발송 내용
             </h2>
-            <span className="text-caption text-ink-muted">
-              시나리오를 고르면 아래 칸이 자동으로 채워져요
-            </span>
           </div>
 
           <div
@@ -293,6 +295,7 @@ export function AdminMockAlertsPage() {
           >
             {MOCK_ALERT_PRESETS.map((preset) => {
               const active = activePresetId === preset.id
+              const visual = disasterVisual(preset.values.disasterType)
               return (
                 <button
                   key={preset.id}
@@ -300,13 +303,14 @@ export function AdminMockAlertsPage() {
                   aria-pressed={active}
                   onClick={() => applyPreset(preset.id)}
                   className={[
-                    'flex min-h-11 cursor-pointer items-center rounded-full px-3.5 text-meta font-bold transition-colors',
-                    'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink',
+                    'inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full border px-3.5 text-caption transition-colors',
+                    focusRing,
                     active
-                      ? 'bg-ink text-surface'
-                      : 'bg-surface-muted text-ink hover:bg-surface-sunken',
+                      ? 'border-ink bg-ink font-bold text-surface'
+                      : 'border-border bg-surface-sunken font-medium text-ink hover:bg-surface-idle',
                   ].join(' ')}
                 >
+                  <Icon name={visual.icon} size={14} />
                   {preset.label}
                 </button>
               )
@@ -332,101 +336,12 @@ export function AdminMockAlertsPage() {
                   <button
                     type="button"
                     onClick={() => void regionsQuery.refetch()}
-                    className="cursor-pointer text-caption font-medium text-info underline underline-offset-4"
+                    className={`cursor-pointer rounded-sm text-caption font-medium text-info underline underline-offset-4 ${focusRing}`}
                   >
                     지역 목록 다시 불러오기
                   </button>
                 ) : null}
               </div>
-
-              {sidoOptions.length > 0 ? (
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                  <div className="relative flex items-center">
-                    <select
-                      id={sidoId}
-                      aria-label="시도 선택"
-                      value={selectedSido}
-                      onChange={(event) => handleSidoChange(event.target.value)}
-                      className="h-11 w-full cursor-pointer appearance-none rounded-sm border border-border bg-surface-muted py-0 pr-9 pl-3.5 text-body-sm leading-[42px] text-ink transition-colors focus:border-ink focus:bg-surface focus:outline-none"
-                    >
-                      <option value="">시도에서 고르기</option>
-                      {sidoOptions.map((option) => (
-                        <option key={option.sido} value={option.sido}>
-                          {option.sido}
-                        </option>
-                      ))}
-                    </select>
-                    <svg
-                      aria-hidden="true"
-                      viewBox="0 0 16 16"
-                      fill="none"
-                      className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-ink-muted"
-                    >
-                      <path
-                        d="M4 6l4 4 4-4"
-                        stroke="currentColor"
-                        strokeWidth="1.75"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      />
-                    </svg>
-                  </div>
-
-                  <div className="relative flex items-center">
-                    <select
-                      id={sigunguId}
-                      aria-label="시군구 선택"
-                      value={selectedRegion}
-                      disabled={!activeSidoOption}
-                      onChange={(event) =>
-                        setSelectedRegion(event.target.value)
-                      }
-                      className="h-11 w-full cursor-pointer appearance-none rounded-sm border border-border bg-surface-muted py-0 pr-9 pl-3.5 text-body-sm leading-[42px] text-ink transition-colors focus:border-ink focus:bg-surface focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
-                    >
-                      <option value="">시군구 선택</option>
-                      {regionDropdownOptions.map((opt) => (
-                        <option key={opt.value} value={opt.value}>
-                          {opt.label}
-                        </option>
-                      ))}
-                    </select>
-                    <svg
-                      aria-hidden="true"
-                      viewBox="0 0 16 16"
-                      fill="none"
-                      className={[
-                        'pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-ink-muted',
-                        !activeSidoOption ? 'opacity-50' : '',
-                      ].join(' ')}
-                    >
-                      <path
-                        d="M4 6l4 4 4-4"
-                        stroke="currentColor"
-                        strokeWidth="1.75"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      />
-                    </svg>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => updateField('regionName', selectedRegion)}
-                    disabled={!selectedRegion}
-                    className="flex h-11 shrink-0 cursor-pointer items-center justify-center rounded-sm border border-border bg-surface px-3.5 text-meta font-bold text-ink transition-colors hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    선택한 지역으로 변경
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleAppendSelectedRegion}
-                    disabled={!selectedRegion}
-                    className="flex h-11 shrink-0 cursor-pointer items-center justify-center rounded-sm border border-border bg-surface px-3.5 text-meta font-bold text-ink transition-colors hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    쉼표로 추가
-                  </button>
-                </div>
-              ) : null}
 
               <input
                 ref={regionInputRef}
@@ -439,40 +354,77 @@ export function AdminMockAlertsPage() {
                 }
                 aria-invalid={fieldErrors.regionName ? true : undefined}
                 aria-describedby={
-                  fieldErrors.regionName
-                    ? `${regionInputId}-error`
-                    : `${regionInputId}-hint`
+                  fieldErrors.regionName ? `${regionInputId}-error` : undefined
                 }
-                placeholder="예: 대구광역시 북구"
-                className={[
-                  'h-12 w-full rounded-sm border bg-surface-muted px-4 text-body text-ink transition-colors',
-                  'placeholder:text-ink-subtle focus:bg-surface focus:outline-none',
-                  fieldErrors.regionName
-                    ? 'border-danger focus:border-danger'
-                    : 'border-border focus:border-ink',
-                ].join(' ')}
+                placeholder="예: 대구광역시 북구, 대구광역시 중구"
+                className={`${field.base} h-11 ${fieldErrors.regionName ? field.invalid : field.ok}`}
               />
+
+              {sidoOptions.length > 0 ? (
+                <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
+                  <select
+                    id={sidoId}
+                    aria-label="시도 선택"
+                    value={selectedSido}
+                    onChange={(event) => handleSidoChange(event.target.value)}
+                    className="min-w-0 flex-1 cursor-pointer rounded-sm border border-border bg-surface-muted px-3 py-2.75 text-meta leading-5 text-ink transition-colors focus:border-ink focus:bg-surface focus:outline-none"
+                  >
+                    <option value="">시도 선택</option>
+                    {sidoOptions.map((option) => (
+                      <option key={option.sido} value={option.sido}>
+                        {option.sido}
+                      </option>
+                    ))}
+                  </select>
+
+                  <select
+                    id={sigunguId}
+                    aria-label="시군구 선택"
+                    value={selectedRegion}
+                    disabled={!activeSidoOption}
+                    onChange={(event) => setSelectedRegion(event.target.value)}
+                    className="min-w-0 flex-1 cursor-pointer rounded-sm border border-border bg-surface-muted px-3 py-2.75 text-meta leading-5 text-ink transition-colors focus:border-ink focus:bg-surface focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <option value="">시군구 선택</option>
+                    {regionDropdownOptions.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+
+                  <button
+                    type="button"
+                    onClick={() => updateField('regionName', selectedRegion)}
+                    disabled={!selectedRegion}
+                    className={outlineButton}
+                  >
+                    적용
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleAppendSelectedRegion}
+                    disabled={!selectedRegion}
+                    className={outlineButton}
+                  >
+                    추가
+                  </button>
+                </div>
+              ) : null}
+
               {fieldErrors.regionName ? (
                 <p
                   id={`${regionInputId}-error`}
-                  className="text-meta text-danger-strong"
+                  className="text-caption font-medium text-danger-strong"
                 >
                   {fieldErrors.regionName}
                 </p>
-              ) : (
-                <p
-                  id={`${regionInputId}-hint`}
-                  className="text-caption text-ink-muted"
-                >
-                  쉼표로 여러 지역을 적을 수 있어요. 시도 전체는 대구광역시
-                  전체처럼 시도를 붙여 주세요.
-                </p>
-              )}
+              ) : null}
             </div>
 
-            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-              <fieldset className="flex flex-col gap-2">
-                <legend className="text-meta font-bold text-ink">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <fieldset className="flex flex-col">
+                <legend className="mb-2 flex min-h-6 items-center text-meta font-bold text-ink">
                   긴급단계
                 </legend>
                 <div className="grid grid-cols-3 gap-1 rounded-sm bg-surface-sunken p-1">
@@ -482,11 +434,11 @@ export function AdminMockAlertsPage() {
                       <label
                         key={step.value}
                         className={[
-                          'flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-sm px-2 text-meta font-bold transition-colors',
+                          'flex min-h-9 cursor-pointer items-center justify-center gap-1.5 rounded-[10px] px-2 text-caption transition-colors',
                           'has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink',
                           checked
-                            ? 'bg-surface text-ink shadow-thumb'
-                            : 'text-ink-muted hover:text-ink',
+                            ? 'bg-surface font-bold text-ink shadow-thumb'
+                            : 'font-medium text-ink-muted hover:text-ink',
                         ].join(' ')}
                       >
                         <input
@@ -501,29 +453,40 @@ export function AdminMockAlertsPage() {
                         />
                         <span
                           aria-hidden
-                          className={`size-2 rounded-full ${stepIndicatorColor(step.value)}`}
+                          className={`size-2 shrink-0 rounded-full ${stepIndicatorColor(step.value)}`}
                         />
                         {step.label}
                       </label>
                     )
                   })}
                 </div>
-                <p className="text-caption text-ink-muted">
-                  {
-                    EMERGENCY_STEPS.find(
-                      (item) => item.value === form.emergencyStep,
-                    )?.description
-                  }
-                </p>
               </fieldset>
 
               <div className="flex flex-col gap-2">
-                <label
-                  htmlFor={disasterTypeId}
-                  className="text-meta font-bold text-ink"
-                >
-                  재난 종류
-                </label>
+                <div className="flex min-h-6 items-center justify-between gap-2">
+                  <label
+                    htmlFor={disasterTypeId}
+                    className="text-meta font-bold text-ink"
+                  >
+                    재난 종류
+                  </label>
+                  <span
+                    className={
+                      cardsAttached
+                        ? `${pill} bg-primary-soft text-ink`
+                        : `${pill} bg-surface-sunken font-medium text-ink-muted`
+                    }
+                  >
+                    {cardsAttached ? (
+                      <>
+                        <Icon name="check" size={12} className="text-success" />
+                        행동 카드 4장
+                      </>
+                    ) : (
+                      '행동 카드 없음'
+                    )}
+                  </span>
+                </div>
                 <input
                   ref={disasterTypeRef}
                   id={disasterTypeId}
@@ -539,16 +502,10 @@ export function AdminMockAlertsPage() {
                   aria-describedby={
                     fieldErrors.disasterType
                       ? `${disasterTypeId}-error`
-                      : `${disasterTypeId}-hint`
+                      : undefined
                   }
                   placeholder="예: 지진, 호우, 화재"
-                  className={[
-                    'h-12 w-full rounded-sm border bg-surface-muted px-4 text-body text-ink transition-colors',
-                    'placeholder:text-ink-subtle focus:bg-surface focus:outline-none',
-                    fieldErrors.disasterType
-                      ? 'border-danger focus:border-danger'
-                      : 'border-border focus:border-ink',
-                  ].join(' ')}
+                  className={`${field.base} h-11 ${fieldErrors.disasterType ? field.invalid : field.ok}`}
                 />
                 <datalist id="mock-disaster-type-options">
                   {COMMON_DISASTER_TYPES.map((type) => (
@@ -558,20 +515,11 @@ export function AdminMockAlertsPage() {
                 {fieldErrors.disasterType ? (
                   <p
                     id={`${disasterTypeId}-error`}
-                    className="text-meta text-danger-strong"
+                    className="text-caption font-medium text-danger-strong"
                   >
                     {fieldErrors.disasterType}
                   </p>
-                ) : (
-                  <p
-                    id={`${disasterTypeId}-hint`}
-                    className="text-caption text-ink-muted"
-                  >
-                    {cardsAttached
-                      ? '아이 화면에 따라 하기 행동 카드 4장이 함께 보여요.'
-                      : '행동 카드 묶음이 없어 쉬운 말 안내만 보여요.'}
-                  </p>
-                )}
+                ) : null}
               </div>
             </div>
 
@@ -598,44 +546,46 @@ export function AdminMockAlertsPage() {
                 aria-describedby={
                   fieldErrors.message ? `${messageId}-error` : undefined
                 }
-                placeholder="[시연] 재난문자 원문을 입력해 주세요"
-                className={[
-                  'w-full resize-y rounded-sm border bg-surface-muted px-4 py-3 text-body text-ink transition-colors',
-                  'placeholder:text-ink-subtle focus:bg-surface focus:outline-none',
-                  fieldErrors.message
-                    ? 'border-danger focus:border-danger'
-                    : 'border-border focus:border-ink',
-                ].join(' ')}
+                placeholder="[시연] 재난문자 원문 입력"
+                className={`${field.base} resize-y py-3 leading-relaxed ${fieldErrors.message ? field.invalid : field.ok}`}
               />
               {fieldErrors.message ? (
                 <p
                   id={`${messageId}-error`}
-                  className="text-meta text-danger-strong"
+                  className="text-caption font-medium text-danger-strong"
                 >
                   {fieldErrors.message}
                 </p>
               ) : null}
             </div>
 
-            <div className="rounded-sm bg-surface-muted px-4 py-3">
+            <div className="border-t border-surface-sunken pt-3">
               <button
                 type="button"
                 aria-expanded={showAdvanced}
                 onClick={() => setShowAdvanced((open) => !open)}
-                className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 text-left text-meta font-bold text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                className={`flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-sm text-left text-meta font-bold text-ink ${focusRing}`}
               >
-                <span>일련번호 지정 (중복 제거 확인용)</span>
+                <span className="flex items-center gap-2">
+                  일련번호
+                  <span
+                    className={[
+                      'text-caption font-medium text-ink-muted',
+                      form.serialNumber ? 'font-mono' : '',
+                    ]
+                      .filter(Boolean)
+                      .join(' ')}
+                  >
+                    {form.serialNumber || '자동 발급'}
+                  </span>
+                </span>
                 <span className="text-caption font-medium text-ink-muted">
-                  {showAdvanced
-                    ? '접기'
-                    : form.serialNumber
-                      ? form.serialNumber
-                      : '자동 발급'}
+                  {showAdvanced ? '접기' : '직접 지정'}
                 </span>
               </button>
 
               {showAdvanced ? (
-                <div className="mt-3 flex flex-col gap-2">
+                <div className="mt-2.5 flex flex-col gap-2">
                   <div className="flex flex-wrap items-center gap-2">
                     <label htmlFor={serialId} className="sr-only">
                       일련번호
@@ -654,50 +604,37 @@ export function AdminMockAlertsPage() {
                       aria-describedby={
                         fieldErrors.serialNumber
                           ? `${serialId}-error`
-                          : `${serialId}-hint`
+                          : undefined
                       }
                       placeholder="MOCK-demo-1"
-                      className={[
-                        'h-11 min-w-0 flex-1 rounded-sm border bg-surface px-3.5 font-mono text-body-sm text-ink transition-colors',
-                        'placeholder:text-ink-subtle focus:outline-none',
-                        fieldErrors.serialNumber
-                          ? 'border-danger focus:border-danger'
-                          : 'border-border focus:border-ink',
-                      ].join(' ')}
+                      className={`${field.base} h-11 min-w-0 flex-1 font-mono ${fieldErrors.serialNumber ? field.invalid : field.ok}`}
                     />
                     <button
                       type="button"
                       onClick={() => updateField('serialNumber', 'MOCK-demo-1')}
-                      className="flex h-11 shrink-0 cursor-pointer items-center rounded-sm border border-border bg-surface px-3 text-caption font-bold text-ink hover:bg-surface-sunken focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                      className={outlineButton}
                     >
-                      예시 넣기
+                      예시
                     </button>
                     {form.serialNumber ? (
                       <button
                         type="button"
                         onClick={() => updateField('serialNumber', '')}
-                        className="flex h-11 shrink-0 cursor-pointer items-center rounded-sm px-2.5 text-caption font-medium text-ink-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                        aria-label="일련번호 비우기"
+                        className={`flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-sm text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink ${focusRing}`}
                       >
-                        비우기
+                        <Icon name="close" size={16} />
                       </button>
                     ) : null}
                   </div>
                   {fieldErrors.serialNumber ? (
                     <p
                       id={`${serialId}-error`}
-                      className="text-meta text-danger-strong"
+                      className="text-caption font-medium text-danger-strong"
                     >
                       {fieldErrors.serialNumber}
                     </p>
-                  ) : (
-                    <p
-                      id={`${serialId}-hint`}
-                      className="text-caption text-ink-muted"
-                    >
-                      비워 두면 매번 새 알림으로 생성돼요. 같은 MOCK- 번호로
-                      다시 보내면 중복 생성되지 않아요.
-                    </p>
-                  )}
+                  ) : null}
                 </div>
               ) : null}
             </div>
@@ -705,8 +642,9 @@ export function AdminMockAlertsPage() {
             {formError ? (
               <p
                 role="alert"
-                className="rounded-sm bg-danger-subtle px-4 py-3 text-meta font-medium text-danger-strong"
+                className="flex items-center gap-2 rounded-sm border border-danger-soft bg-danger-subtle px-3.5 py-2.5 text-meta font-medium text-danger-strong"
               >
+                <Icon name="warning" size={16} />
                 {formError}
               </p>
             ) : null}
@@ -715,29 +653,34 @@ export function AdminMockAlertsPage() {
               <div
                 role="status"
                 className={[
-                  'rounded-sm px-4 py-3 text-meta',
+                  'flex flex-wrap items-center justify-between gap-2 rounded-sm border px-3.5 py-2.5 text-meta',
                   lastResult.created
-                    ? 'bg-primary-soft text-ink'
-                    : 'bg-warning-soft text-ink',
+                    ? 'border-primary bg-primary-soft text-ink'
+                    : 'border-accent bg-warning-soft text-ink',
                 ].join(' ')}
               >
-                <p className="font-bold">
+                <span className="flex items-center gap-2 font-bold">
+                  <Icon
+                    name={lastResult.created ? 'check' : 'info'}
+                    size={16}
+                    className={lastResult.created ? 'text-success' : 'text-ink'}
+                  />
                   {lastResult.created
-                    ? '새 모의 재난문자를 보냈어요.'
-                    : '같은 일련번호의 알림이 이미 있어 새로 만들지 않았어요.'}
-                </p>
-                <p className="mt-1 font-mono text-caption text-ink-muted tabular-nums">
-                  알림 #{lastResult.alertId} ({lastResult.serialNumber})
-                </p>
+                    ? '모의 재난문자를 보냈어요.'
+                    : '같은 일련번호의 알림이 이미 있어요.'}
+                </span>
+                <span className="font-mono text-caption text-ink-muted tabular-nums">
+                  #{lastResult.alertId} ({lastResult.serialNumber})
+                </span>
               </div>
             ) : null}
 
             <button
               type="submit"
               disabled={sendMutation.isPending}
-              className="flex h-12.5 w-full cursor-pointer items-center justify-center gap-2 rounded-sm bg-ink text-body font-bold text-surface transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-50"
+              className={`flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-sm bg-ink text-body-sm font-bold text-surface transition-[opacity,transform] active:translate-y-px enabled:hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50 disabled:active:translate-y-0 ${focusRing}`}
             >
-              <Icon name="send" size={18} />
+              <Icon name="send" size={16} />
               {sendMutation.isPending ? '보내는 중...' : '모의 재난문자 보내기'}
             </button>
           </form>
@@ -750,7 +693,6 @@ export function AdminMockAlertsPage() {
           isFetching={historyQuery.isFetching}
           isError={historyQuery.isError || historyQuery.isPaused}
           offline={historyOffline}
-          hasPendingConversion={hasPendingConversion}
           onRefetch={() => void historyQuery.refetch()}
           onPrefillDuplicate={handlePrefillDuplicate}
         />

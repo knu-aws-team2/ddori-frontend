@@ -129,7 +129,6 @@
 
   /* 새 배지 축하 창. 배지는 섹션마다 한 번만 받아서 이 화면만 화려하게 둔다 */
   --animate-fade-in: fade-in 300ms var(--ease-snappy) both; /* 창 뒤 어두운 배경 */
-  --animate-dialog-in: dialog-in 450ms var(--ease-pop) both; /* 창 */
   --animate-badge-in: badge-in 750ms var(--ease-snappy) 200ms both; /* 배지가 돌며 커졌다 앉는다 */
   /* 배지 뒤 빛줄기: 퍼지며 나타난 뒤 천천히 돈다 */
   --animate-rays:
@@ -237,13 +236,6 @@
 
   @keyframes fade-in {
     from {
-      opacity: 0;
-    }
-  }
-
-  @keyframes dialog-in {
-    from {
-      transform: translateY(16px) scale(0.9);
       opacity: 0;
     }
   }

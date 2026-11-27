@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react'
+import { NavLink } from 'react-router'
 import profileChild from '@/shared/assets/characters/profile-child.png'
 import profileGuardian from '@/shared/assets/characters/profile-guardian.png'
+import { paths } from '@/shared/lib/paths'
 import { Icon } from '@/shared/ui/Icon'
 
 export type HeaderRole = 'child' | 'guardian'
@@ -10,12 +12,13 @@ type HeaderProps = {
   role: HeaderRole
   /** 이름. 예: 김민우 */
   name: string
-  /** 이름 아래 배지 글자. 아이는 레벨(LV3 대원), 보호자는 관계(김민우 보호자) */
-  badge: string
+  /**
+   * 이름 아래 배지 글자. 아이는 레벨(LV3 대원), 보호자는 관계(김민우 보호자).
+   * 넘기지 않으면 배지를 그리지 않는다(대피소 탭, 재난 알림 화면).
+   */
+  badge?: string
   /** 가운데 칸(Figma Frame 10). Figma에서는 빈 칸이다 */
   children?: ReactNode
-  /** 알림(종) 버튼을 눌렀을 때. 동작은 나중에 붙인다 */
-  onBellClick?: () => void
   className?: string
 }
 
@@ -25,25 +28,34 @@ const profile = {
     image: profileChild,
     // Figma 63:2031: 70×77, 원 기준 왼쪽 -5px
     imageClass: 'top-0 -left-1.25 h-19.25 w-17.5',
+    settings: {
+      to: paths.childSettings,
+      className: 'bg-primary-soft text-primary-strong',
+    },
   },
   guardian: {
     circle: 'bg-guardian',
     image: profileGuardian,
     // Figma 63:2043: 74×74, 원 기준 왼쪽 -7px, 위 -3px
     imageClass: '-top-0.75 -left-1.75 size-18.5',
+    settings: {
+      to: paths.guardianSettings,
+      className: 'bg-guardian-soft text-guardian-strong',
+    },
   },
 } as const
 
 /**
  * Figma Header/아이(67:500), Header/보호자(67:501).
  * 높이 80px, 폭은 부모 폭 전체(콘텐츠 폭 342px).
+ * Figma의 오른쪽 종 버튼은 동작이 없어서 빼고, 그 자리에 역할의 설정 화면 링크를 늘 둔다(#91).
+ * 설정 화면에 있을 때는 NavLink 가 aria-current="page" 를 붙인다.
  */
 export function Header({
   role,
   name,
   badge,
   children,
-  onBellClick,
   className,
 }: HeaderProps) {
   const p = profile[role]
@@ -66,21 +78,23 @@ export function Header({
 
       <div className="flex shrink-0 flex-col items-start py-px">
         <p className="font-display text-heading text-ink">{name}</p>
-        <p className="rounded-full bg-info-soft px-2.5 text-caption leading-relaxed font-bold text-info">
-          {badge}
-        </p>
+        {badge !== undefined ? (
+          <p className="rounded-full bg-info-soft px-2.5 text-caption leading-relaxed font-bold text-info">
+            {badge}
+          </p>
+        ) : null}
       </div>
 
       <div className="h-13 min-w-0 flex-1">{children}</div>
 
-      <button
-        type="button"
-        aria-label="알림"
-        onClick={onBellClick}
-        className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-accent transition-transform focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink active:translate-y-px"
+      <NavLink
+        to={p.settings.to}
+        end
+        aria-label="설정"
+        className={`flex size-11 shrink-0 items-center justify-center rounded-full transition-transform focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink active:translate-y-px ${p.settings.className}`}
       >
-        <Icon name="bell" className="text-surface" />
-      </button>
+        <Icon name="settings" />
+      </NavLink>
     </header>
   )
 }

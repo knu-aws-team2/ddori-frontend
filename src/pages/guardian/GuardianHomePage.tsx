@@ -1,4 +1,4 @@
-import { Link } from 'react-router'
+import { useRef } from 'react'
 import { disasterTypeOf } from '@/entities/alert/disaster-type'
 import type { ChildStatus } from '@/features/guardian-alerts/child-state'
 import { guardianAlertMessages as m } from '@/features/guardian-alerts/messages'
@@ -8,11 +8,12 @@ import {
   helpLocationText,
 } from '@/features/guardian-alerts/status-text'
 import { useGuardianStatus } from '@/features/guardian-alerts/use-guardian-status'
+import { PushOptInCard } from '@/features/push/ui/PushOptInCard'
 import { GuardianPageHeader } from '@/pages/guardian/GuardianPageHeader'
 import { MapPlaceholder } from '@/pages/guardian/MapPlaceholder'
 import { ProblemBox } from '@/pages/guardian/ProblemBox'
 import { RecordRow } from '@/pages/guardian/RecordRow'
-import { paths } from '@/shared/lib/paths'
+import { Button } from '@/shared/ui/Button'
 import { HeroCard, type HeroTone } from '@/shared/ui/HeroCard'
 import { Icon } from '@/shared/ui/Icon'
 
@@ -83,27 +84,27 @@ function isCardStatus(status: Status): status is CardStatus {
  * - "119 안내됨", "괜찮아요 배지 지급" 기록: API 에 없어 훅의 records 만 쓴다.
  */
 export function GuardianHomePage() {
+  const mainRef = useRef<HTMLElement>(null)
   const status = useGuardianStatus()
   const firstChild = status.children[0]
   const announcement = status.announcement
   const announced = announcement ? announcementText(announcement) : ''
   const urgent = announcement?.kind === 'help'
+  const handleDismiss = () => {
+    status.dismiss()
+    mainRef.current?.focus()
+    mainRef.current?.scrollIntoView?.({ block: 'start' })
+  }
 
   return (
-    <main className="flex flex-col gap-3 pt-7.5">
+    <main
+      ref={mainRef}
+      tabIndex={-1}
+      className="flex flex-col gap-3 pt-7.5 pb-4 focus:outline-none"
+    >
       <h1 className="sr-only">보호자 화면</h1>
-      <GuardianPageHeader childName={firstChild?.childName}>
-        {/* TabBar 에 설정이 없어 Header 의 가운데 칸(종 버튼 왼쪽)에 설정 링크를 둔다. */}
-        <div className="flex h-full items-center justify-end">
-          <Link
-            to={paths.guardianSettings}
-            aria-label="설정"
-            className="flex size-11 items-center justify-center rounded-full bg-guardian-soft text-guardian-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
-          >
-            <Icon name="settings" />
-          </Link>
-        </div>
-      </GuardianPageHeader>
+      {/* 설정 링크는 Header 오른쪽에 늘 있다. */}
+      <GuardianPageHeader childName={firstChild?.childName} />
 
       {/* 스트림으로 바뀐 상태를 알린다. 도와줘요는 바로 끼어들어 읽히도록 alert 로 둔다. */}
       <p role="status" className="sr-only">
@@ -120,12 +121,18 @@ export function GuardianHomePage() {
         </p>
       ) : null}
 
-      <StatusBody status={status} />
+      <StatusBody status={status} onDismiss={handleDismiss} />
     </main>
   )
 }
 
-function StatusBody({ status }: { status: Status }) {
+function StatusBody({
+  status,
+  onDismiss,
+}: {
+  status: Status
+  onDismiss: () => void
+}) {
   if (status.mode === 'loading') {
     return (
       <p aria-busy className="py-10 text-center text-body text-ink-muted">
@@ -161,6 +168,10 @@ function StatusBody({ status }: { status: Status }) {
         title={hero.title}
         description={hero.description}
       />
+
+      {status.mode === 'idle' ? (
+        <PushOptInCard role="GUARDIAN" placement="home" />
+      ) : null}
 
       {alert && status.mode !== 'idle' ? (
         <p className="flex items-center gap-3 rounded-card bg-guardian-soft p-4 font-display text-card-title text-ink">
@@ -242,6 +253,12 @@ function StatusBody({ status }: { status: Status }) {
             })}
           </ol>
         </section>
+      ) : null}
+
+      {status.mode === 'safe' ? (
+        <Button color="pink" size="S" className="mt-2" onClick={onDismiss}>
+          {m.confirmSafe}
+        </Button>
       ) : null}
     </>
   )

@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { LessonCompletion } from '@/entities/training/api'
@@ -52,6 +53,8 @@ describe('LessonResult 연출', () => {
   it('연출이 끝나야 버튼이 나온다', () => {
     renderResult()
     expect(screen.getByRole('heading', { name: '레슨 완료!' })).toBeVisible()
+    const skip = screen.getByRole('button', { name: '연출 건너뛰기' })
+    skip.focus()
     expect(
       screen.queryByRole('link', { name: '다음 레슨 하기' }),
     ).not.toBeInTheDocument()
@@ -59,9 +62,8 @@ describe('LessonResult 연출', () => {
     act(() => {
       vi.advanceTimersByTime(5000)
     })
-    expect(
-      screen.getByRole('link', { name: '다음 레슨 하기' }),
-    ).toBeInTheDocument()
+    expect(skip).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '다음 레슨 하기' })).toHaveFocus()
   })
 
   it('화면을 누르면 바로 끝 상태로 건너뛴다', () => {
@@ -74,6 +76,19 @@ describe('LessonResult 연출', () => {
     expect(
       screen.getByRole('link', { name: '다음 레슨 하기' }),
     ).toBeInTheDocument()
+  })
+
+  it('키보드로 연출을 건너뛰면 다음 레슨 링크로 포커스를 옮긴다', async () => {
+    vi.useRealTimers()
+    const user = userEvent.setup()
+    renderResult()
+
+    await user.tab()
+    expect(screen.getByRole('button', { name: '연출 건너뛰기' })).toHaveFocus()
+    await user.keyboard('{Enter}')
+
+    expect(screen.getByText('+15P')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '다음 레슨 하기' })).toHaveFocus()
   })
 
   it('새 배지가 있으면 연출 뒤 축하 창을 띄우고, 닫으면 버튼이 나온다', () => {
@@ -91,7 +106,9 @@ describe('LessonResult 연출', () => {
       screen.queryByRole('link', { name: '다음 레슨 하기' }),
     ).not.toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: '좋아요' }))
+    const close = screen.getByRole('button', { name: '좋아요' })
+    expect(close).toHaveFocus()
+    fireEvent.click(close)
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: '다음 레슨 하기' })).toHaveFocus()

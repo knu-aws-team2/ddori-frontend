@@ -3,9 +3,11 @@ import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
 import { routes } from '@/app/routes'
+import { setPushEnvironment } from '@/features/push/environment'
 import { problem } from '@/mocks/auth'
 import { mockHelpLocation } from '@/mocks/guardian-alerts'
 import { server } from '@/mocks/node'
+import { createFakePushEnvironment } from '@/mocks/push-environment'
 import { scenarios } from '@/mocks/scenarios'
 import { sseResponse, type SseSink } from '@/mocks/sse'
 import { guardianToken } from '@/mocks/token'
@@ -91,14 +93,16 @@ function controlledStream() {
 }
 
 describe('GuardianHomePage', () => {
-  it('접근성용 h1 과 보호자 머리글(이름, 아이 보호자 배지, 알림 버튼)을 보여 준다', async () => {
+  it('접근성용 h1 과 보호자 머리글(이름, 아이 보호자 배지, 설정 링크)을 보여 준다', async () => {
     renderGuardianHome()
     expect(
       screen.getByRole('heading', { level: 1, name: '보호자 화면' }),
     ).toBeInTheDocument()
     expect(await screen.findByText('김보호')).toBeVisible()
     expect(await screen.findByText('김아이 보호자')).toBeVisible()
-    expect(screen.getByRole('button', { name: '알림' })).toBeVisible()
+    expect(
+      screen.queryByRole('button', { name: '알림' }),
+    ).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: '설정' })).toHaveAttribute(
       'href',
       '/guardian/settings',
@@ -116,11 +120,27 @@ describe('GuardianHomePage', () => {
     expect(screen.queryByText(/재난문자를 아이가 받았어요/)).toBeNull()
   })
 
+  it('대기 화면에만 재난 알림 받기 카드를 둔다', async () => {
+    setPushEnvironment(createFakePushEnvironment())
+    server.use(...scenarios.empty)
+    const idle = renderGuardianHome()
+    await heroTitle('안녕! 나는 안전친구 리리야')
+    expect(screen.getByRole('region', { name: '재난 알림 받기' })).toBeVisible()
+    idle.unmount()
+
+    server.resetHandlers()
+    renderGuardianHome()
+    await heroTitle('김아이 도와줘요!')
+    expect(
+      screen.queryByRole('region', { name: '재난 알림 받기' }),
+    ).not.toBeInTheDocument()
+  })
+
   it('응답 전이면 응답대기(P-02), 재알림 횟수를 쉼표로 보여 준다', async () => {
     alertsResponse([
       child(10, '김아이', {
         remindCount: 1,
-        noResponseSince: new Date().toISOString(),
+        noResponseSince: later(1_000),
       }),
     ])
     renderGuardianHome()
@@ -156,6 +176,57 @@ describe('GuardianHomePage', () => {
       '김아이괜찮아요',
       '김둘째괜찮아요',
     ])
+    expect(screen.getByRole('button', { name: '확인했어요' })).toBeVisible()
+  })
+
+  it('안전(P-03)에서 확인했어요를 누르면 평상시(P-01)로 돌아가고, 도와줘요로 바뀌면 긴급(P-04)이 다시 뜬다', async () => {
+    alertsResponse([child(10, '김아이', { reply: reply('SAFE') })])
+    const sinkOf = controlledStream()
+    const { user } = renderGuardianHome()
+    const sink = await sinkOf()
+    sink.send('connected', {})
+    expect(await heroTitle('김아이 안전해요!')).toBeVisible()
+
+    await user.click(screen.getByRole('button', { name: '확인했어요' }))
+    expect(await heroTitle('안녕! 나는 안전친구 리리야')).toBeVisible()
+    expect(screen.getByRole('main')).toHaveFocus()
+    expect(
+      screen.queryByRole('button', { name: '확인했어요' }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('heading', { name: '최근 기록' }),
+    ).not.toBeInTheDocument()
+    expect(screen.getByText('김아이 보호자')).toBeVisible()
+
+    sink.send('reply-changed', {
+      alertId: 5,
+      childId: 10,
+      status: 'HELP',
+      location: mockHelpLocation,
+      respondedAt: later(1_000),
+      statusChanged: true,
+    })
+    expect(await heroTitle('김아이 도와줘요!')).toBeVisible()
+    expect(
+      screen.queryByRole('button', { name: '확인했어요' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('응답대기(P-02)와 긴급(P-04)에서는 확인했어요 버튼을 두지 않는다', async () => {
+    alertsResponse([child(10, '김아이')])
+    const first = renderGuardianHome()
+    expect(await heroTitle('재난문자를 받았어요')).toBeVisible()
+    expect(
+      screen.queryByRole('button', { name: '확인했어요' }),
+    ).not.toBeInTheDocument()
+    first.unmount()
+
+    server.resetHandlers()
+    renderGuardianHome()
+    expect(await heroTitle('김아이 도와줘요!')).toBeVisible()
+    expect(
+      screen.queryByRole('button', { name: '확인했어요' }),
+    ).not.toBeInTheDocument()
   })
 
   it('도와줘요면 긴급(P-04)이고 위치 요약, 받은 시각, 지도 자리를 보여 준다 (scenario=default)', async () => {

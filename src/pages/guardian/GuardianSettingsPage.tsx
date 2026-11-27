@@ -11,6 +11,7 @@ import { useLogout } from '@/features/auth/use-logout'
 import { formatRemaining } from '@/features/child-link/link-code'
 import { messages as linkMessages } from '@/features/child-link/messages'
 import { useLinkCode } from '@/features/child-link/use-link-code'
+import { PushOptInCard } from '@/features/push/ui/PushOptInCard'
 import { GuardianPageHeader } from '@/pages/guardian/GuardianPageHeader'
 import { ProblemBox } from '@/pages/guardian/ProblemBox'
 import { settingsMessages as m } from '@/pages/guardian/settings-messages'
@@ -22,7 +23,7 @@ import { Icon, type IconName } from '@/shared/ui/Icon'
 
 /**
  * P-06 설정(/guardian/settings). Figma 54:856.
- * TabBar 에 설정 탭이 없어 보호자 홈 Header 의 설정 링크로 들어온다.
+ * TabBar 에 설정 탭이 없어 모든 보호자 화면 Header 오른쪽의 설정 링크로 들어온다.
  *
  * 시안과 다른 점:
  * - 연결된 아이: "(초3), 동의 완료"는 아이 목록 API(GET /api/guardians/me/children)에 없어 이름과 지역을 쓴다.
@@ -45,6 +46,7 @@ export function GuardianSettingsPage() {
       <ChildrenCard query={children} />
       <BadgesCard query={children} />
       <AccountCard />
+      <PushOptInCard role="GUARDIAN" placement="settings" />
 
       <p className="text-meta text-ink-muted">{m.under14}</p>
 

@@ -1,0 +1,166 @@
+import { screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { http, HttpResponse } from 'msw'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { routes } from '@/app/routes'
+import { server } from '@/mocks/node'
+import { childToken } from '@/mocks/token'
+import {
+  clearAccessToken,
+  getAccessToken,
+  setAccessToken,
+} from '@/shared/api/access-token'
+import { renderWithProviders } from '@/shared/test/render-with-providers'
+
+// /child 아래는 아이만 들어올 수 있어서 테스트마다 아이 토큰을 넣는다.
+// 기본 목데이터의 아이는 김아이(LV.1 새싹 대원, 대구광역시 북구)다.
+beforeEach(() => setAccessToken(childToken()))
+afterEach(() => clearAccessToken())
+
+const ME = '/api/children/me'
+const FIRST_SCREEN = { timeout: 5000 }
+
+function renderSettings() {
+  return renderWithProviders(routes, { initialEntries: ['/child/settings'] })
+}
+
+describe('아이 설정 (#90)', () => {
+  it('내 정보와 배지 현황, 로그아웃을 보여 준다', async () => {
+    renderSettings()
+
+    expect(
+      screen.getByRole('heading', { level: 1, name: '설정' }),
+    ).toBeInTheDocument()
+    const me = screen.getByRole('region', { name: '내 정보' })
+    expect(
+      await within(me).findByText('김아이', {}, FIRST_SCREEN),
+    ).toBeVisible()
+    expect(within(me).getByText('LV.1 새싹 대원')).toBeInTheDocument()
+    expect(within(me).getByText('대구광역시 북구')).toBeInTheDocument()
+
+    const badges = screen.getByRole('region', { name: '내 배지' })
+    expect(
+      await within(badges).findAllByRole('listitem', {}, FIRST_SCREEN),
+    ).toHaveLength(5)
+
+    expect(screen.getByRole('button', { name: '로그아웃' })).toBeInTheDocument()
+    // 아이 탭바는 그대로 있다.
+    expect(screen.getByRole('link', { name: '홈' })).toBeInTheDocument()
+  })
+
+  it.each(['/child', '/child/learn', '/child/shelter'])(
+    '%s 의 Header 오른쪽 설정 링크로 설정 화면에 간다',
+    async (path) => {
+      const user = userEvent.setup()
+      const { router } = renderWithProviders(routes, {
+        initialEntries: [path],
+      })
+      await user.click(
+        await screen.findByRole('link', { name: '설정' }, FIRST_SCREEN),
+      )
+      expect(
+        await screen.findByRole('heading', { level: 1, name: '설정' }),
+      ).toBeInTheDocument()
+      expect(router.state.location.pathname).toBe('/child/settings')
+      expect(screen.getByRole('link', { name: '설정' })).toHaveAttribute(
+        'aria-current',
+        'page',
+      )
+    },
+  )
+
+  it('동네가 없으면 "아직 없어요"로 보여 준다', async () => {
+    server.use(
+      http.get(ME, () =>
+        HttpResponse.json({
+          id: 10,
+          name: '김아이',
+          regionName: null,
+          totalPoints: 0,
+          level: 1,
+          levelTitle: '새싹 대원',
+        }),
+      ),
+    )
+    renderSettings()
+
+    const me = screen.getByRole('region', { name: '내 정보' })
+    expect(
+      await within(me).findByText('아직 없어요', {}, FIRST_SCREEN),
+    ).toBeInTheDocument()
+  })
+
+  it('로그아웃을 누르면 한 번 더 묻고, 취소하면 그대로 있다', async () => {
+    const user = userEvent.setup()
+    renderSettings()
+
+    await user.click(screen.getByRole('button', { name: '로그아웃' }))
+
+    const question = screen.getByText('정말 나갈까요?')
+    expect(question).toHaveFocus()
+    expect(
+      screen.getByText('다시 들어오려면 보호자에게 새 코드를 받아야 해요.'),
+    ).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: '취소' }))
+
+    expect(screen.queryByText('정말 나갈까요?')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '로그아웃' })).toHaveFocus()
+    expect(getAccessToken()).not.toBeNull()
+  })
+
+  it('나가기를 누르면 로그아웃하고 시작 화면으로 간다', async () => {
+    const user = userEvent.setup()
+    renderSettings()
+
+    await user.click(screen.getByRole('button', { name: '로그아웃' }))
+    await user.click(screen.getByRole('button', { name: '나가기' }))
+
+    expect(getAccessToken()).toBeNull()
+    expect(
+      await screen.findByRole('link', { name: '시작하기' }),
+    ).toBeInTheDocument()
+  })
+
+  it('내 정보를 불러오는 동안 안내를 보여 준다', () => {
+    server.use(http.get(ME, () => new Promise<never>(() => {})))
+    renderSettings()
+
+    const me = screen.getByRole('region', { name: '내 정보' })
+    expect(within(me).getByRole('status')).toHaveTextContent(
+      '내 정보를 불러오고 있어요.',
+    )
+  })
+
+  it('내 정보를 못 불러오면 다시 불러올 수 있다', async () => {
+    const user = userEvent.setup()
+    // 나중에 넣은 핸들러가 먼저 응답한다. 처음 한 번만 실패하고, 다시 부르면 기본 목데이터가 응답한다.
+    server.use(
+      http.get(
+        ME,
+        () => HttpResponse.json({ code: 'INTERNAL_ERROR' }, { status: 500 }),
+        { once: true },
+      ),
+    )
+    renderSettings()
+
+    const me = screen.getByRole('region', { name: '내 정보' })
+    const alert = await within(me).findByRole('alert', {}, FIRST_SCREEN)
+    expect(alert).toHaveTextContent('내 정보를 못 불러왔어요.')
+
+    await user.click(
+      within(alert).getByRole('button', { name: '내 정보 다시 불러오기' }),
+    )
+    expect(await within(me).findByText('김아이')).toBeVisible()
+  })
+
+  it('인터넷이 끊기면 오프라인 안내를 보여 준다', async () => {
+    server.use(http.get(ME, () => HttpResponse.error()))
+    renderSettings()
+
+    const me = screen.getByRole('region', { name: '내 정보' })
+    expect(
+      await within(me).findByRole('alert', {}, FIRST_SCREEN),
+    ).toHaveTextContent('인터넷이 안 돼서 내 정보를 못 불러왔어요.')
+  })
+})

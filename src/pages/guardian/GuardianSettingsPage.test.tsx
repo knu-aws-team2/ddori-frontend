@@ -3,8 +3,10 @@ import userEvent from '@testing-library/user-event'
 import { http } from 'msw'
 import { describe, expect, it } from 'vitest'
 import { routes } from '@/app/routes'
+import { setPushEnvironment } from '@/features/push/environment'
 import { problem } from '@/mocks/auth'
 import { server } from '@/mocks/node'
+import { createFakePushEnvironment } from '@/mocks/push-environment'
 import { scenarios } from '@/mocks/scenarios'
 import { guardianToken } from '@/mocks/token'
 import { getAccessToken, setAccessToken } from '@/shared/api/access-token'
@@ -160,6 +162,24 @@ describe('GuardianSettingsPage', () => {
     expect(router.state.location.pathname).toBe('/')
   })
 
+  // /guardian/shelter 는 아직 Header 가 없는 자리표시 화면이라 뺀다.
+  it.each(['/guardian', '/guardian/history'])(
+    '%s 의 Header 오른쪽 설정 링크로 설정 화면에 간다',
+    async (path) => {
+      const { user, router } = renderSettings(path)
+      await user.click(await screen.findByRole('link', { name: '설정' }))
+      expect(
+        await screen.findByRole('heading', { level: 1, name: '설정' }),
+      ).toBeInTheDocument()
+      expect(router.state.location.pathname).toBe('/guardian/settings')
+      // 설정 화면에서는 설정 링크가 지금 화면으로 표시된다.
+      expect(screen.getByRole('link', { name: '설정' })).toHaveAttribute(
+        'aria-current',
+        'page',
+      )
+    },
+  )
+
   it('보호자 홈의 설정 링크로 설정 화면에 간다', async () => {
     const { user, router } = renderSettings('/guardian')
     await user.click(await screen.findByRole('link', { name: '설정' }))
@@ -167,5 +187,30 @@ describe('GuardianSettingsPage', () => {
       await screen.findByRole('heading', { level: 1, name: '설정' }),
     ).toBeInTheDocument()
     expect(router.state.location.pathname).toBe('/guardian/settings')
+  })
+
+  it('재난 알림 받기 카드가 내 계정 아래에 늘 보이고, 이미 켰으면 알림을 받고 있어요 를 보여 준다', async () => {
+    setPushEnvironment(createFakePushEnvironment({ permission: 'granted' }))
+    renderSettings()
+    const push = screen.getByRole('region', { name: '재난 알림 받기' })
+    expect(push).toHaveTextContent('알림을 받고 있어요.')
+    expect(
+      screen
+        .getByRole('region', { name: '내 계정' })
+        .compareDocumentPosition(push) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    await childrenList()
+  })
+
+  it('아직 안 켰으면 알림 켜기 버튼을 보여 준다', async () => {
+    setPushEnvironment(createFakePushEnvironment())
+    renderSettings()
+    expect(
+      within(screen.getByRole('region', { name: '재난 알림 받기' })).getByRole(
+        'button',
+        { name: '알림 켜기' },
+      ),
+    ).toBeVisible()
+    await childrenList()
   })
 })

@@ -41,6 +41,7 @@ export const alertMessages = {
   helpLocating: '보호자에게 알렸어요!\n내 위치를 보내고 있어요.',
   nowSafe: '이제 괜찮아요',
   safeTitle: '잘했어요!\n보호자에게 전달됐어요',
+  safeDoneConfirm: '다 봤어요',
   sheltersHeading: '가까운 대피소',
   sheltersLoading: '대피소를 찾고 있어요.',
   sheltersEmpty: '우리 동네 대피소를 아직 못 찾았어요.',

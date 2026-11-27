@@ -1,10 +1,13 @@
 import '@testing-library/jest-dom/vitest'
 import { cleanup, configure } from '@testing-library/react'
 import { afterAll, afterEach, beforeAll, vi } from 'vitest'
+import { clearDismissedAlerts } from '@/entities/alert/dismissed'
+import { setPushEnvironment } from '@/features/push/environment'
 import { resetMockAdmin } from '@/mocks/admin'
 import { resetMockAdminTraining } from '@/mocks/admin-training'
 import { resetMockDb } from '@/mocks/db'
 import { server } from '@/mocks/node'
+import { resetMockPush } from '@/mocks/push'
 import { resetTrainingMock } from '@/mocks/training'
 import { clearTestQueryClients } from '@/shared/test/render-with-providers'
 
@@ -23,7 +26,11 @@ afterEach(() => {
   resetTrainingMock()
   resetMockAdmin()
   resetMockAdminTraining()
+  resetMockPush()
+  clearDismissedAlerts()
   localStorage.clear()
+  setPushEnvironment(null)
+  vi.unstubAllGlobals()
   vi.restoreAllMocks()
 })
 afterAll(() => server.close())

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useChildMe } from '@/entities/child/api'
 import { alertMessages } from '@/features/child-alerts/messages'
 import { AlertView } from '@/features/child-alerts/ui/AlertView'
@@ -6,6 +6,7 @@ import {
   useCurrentChildAlert,
   type CurrentAlertProblem,
 } from '@/features/child-alerts/use-current-child-alert'
+import { PushOptInCard } from '@/features/push/ui/PushOptInCard'
 import { ChildBadges } from '@/pages/child/ChildBadges'
 import { childHomeMessages } from '@/pages/child/home-messages'
 import { Button } from '@/shared/ui/Button'
@@ -65,6 +66,7 @@ export function ChildHomePage() {
   useEffect(() => {
     greeted = true
   }, [])
+  const mainRef = useRef<HTMLElement>(null)
   const current = useCurrentChildAlert()
   const { data: me } = useChildMe()
   const name = me?.name ?? BLANK
@@ -72,10 +74,31 @@ export function ChildHomePage() {
     me?.level !== undefined && me?.levelTitle
       ? `LV.${me.level} ${me.levelTitle}`
       : BLANK
+  const handleDismiss = () => {
+    current.dismiss()
+    mainRef.current?.focus()
+    mainRef.current?.scrollIntoView?.({ block: 'start' })
+  }
 
   return (
-    <main className="flex flex-col gap-3 pt-7.5 pb-4">
-      <Header role="child" name={name} badge={badge} />
+    <main
+      ref={mainRef}
+      tabIndex={-1}
+      className="flex flex-col gap-3 pt-7.5 pb-4 focus:outline-none"
+    >
+      {/* 재난 알림 화면(K-02~K-04)에서는 할 일에 집중하게 등급 배지를 빼고 이름만 둔다(#88).
+          알림을 불러오는 동안은 배지 글자 없이 자리만 두어, 재난 중에 배지가 잠깐 보이지 않게 한다. */}
+      <Header
+        role="child"
+        name={name}
+        badge={
+          current.mode === 'idle'
+            ? badge
+            : current.mode === 'loading'
+              ? BLANK
+              : undefined
+        }
+      />
       <h1 className="sr-only">아이 화면</h1>
 
       {current.mode === 'loading' && (
@@ -101,6 +124,7 @@ export function ChildHomePage() {
             title={childHomeMessages.heroTitle}
             description={childHomeMessages.heroDescription}
           />
+          <PushOptInCard role="CHILD" placement="home" />
           <ChildBadges />
         </>
       )}
@@ -113,6 +137,7 @@ export function ChildHomePage() {
             actionCards={current.actionCards}
             conversion={current.conversion}
             reply={current.reply}
+            onDismiss={handleDismiss}
           />
         </>
       )}
