@@ -1,4 +1,4 @@
-import type { ComponentProps } from 'react'
+import { type ComponentProps, useState } from 'react'
 import checkImage from '@/shared/assets/response/check.png'
 import sirenImage from '@/shared/assets/response/siren.png'
 import { Icon } from '@/shared/ui/Icon'
@@ -50,12 +50,21 @@ const theme = {
 
 const baseClass = [
   'flex w-full items-center gap-3.5 rounded-response py-2.5 pr-3.5 pl-2.5 text-left',
-  'cursor-pointer transition-transform active:translate-y-px',
+  // 퀴즈 보기(QuestionCard)와 같은 눌림. 움직임 줄이기면 작아지지 않고 색만 넘어간다
+  'cursor-pointer transition-[scale,background-color] duration-150 ease-snappy',
+  'active:scale-[0.97] motion-reduce:active:scale-100',
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink',
 ].join(' ')
 
 function Content({ kind, pressed }: { kind: ResponseKind; pressed: boolean }) {
   const t = theme[kind]
+  // 보는 동안 눌림으로 바뀌었을 때만 체크가 톡 튀어나온다(StepCard 와 같다). 처음부터 눌림이면 움직이지 않는다.
+  const [prevPressed, setPrevPressed] = useState(pressed)
+  const [popCheck, setPopCheck] = useState(false)
+  if (pressed !== prevPressed) {
+    setPrevPressed(pressed)
+    setPopCheck(pressed)
+  }
   return (
     <>
       <span
@@ -72,7 +81,11 @@ function Content({ kind, pressed }: { kind: ResponseKind; pressed: boolean }) {
         <Icon
           name={pressed ? 'check' : 'arrow-right'}
           size={20}
-          className={t.arrow}
+          className={
+            pressed && popCheck
+              ? `${t.arrow} animate-icon-pop [animation-delay:0ms] motion-reduce:animate-none`
+              : t.arrow
+          }
         />
       </span>
     </>
@@ -111,7 +124,7 @@ export function ResponseButton(props: ResponseButtonProps) {
       className={[
         baseClass,
         pressed ? t.pressedBg : t.bg,
-        'disabled:cursor-not-allowed disabled:opacity-50 disabled:active:translate-y-0',
+        'disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100',
         className,
       ]
         .filter(Boolean)
