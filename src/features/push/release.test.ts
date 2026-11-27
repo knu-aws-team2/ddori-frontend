@@ -7,7 +7,7 @@ import { toSubscriptionBody } from '@/features/push/subscription'
 import { server } from '@/mocks/node'
 import { mockPushSubscriptions } from '@/mocks/push'
 import { createFakePushEnvironment } from '@/mocks/push-environment'
-import { childToken } from '@/mocks/token'
+import { adminToken, childToken } from '@/mocks/token'
 import { clearAccessToken, setAccessToken } from '@/shared/api/access-token'
 
 async function setup(options: Parameters<typeof createFakePushEnvironment>[0]) {
@@ -117,6 +117,19 @@ describe('releasePushSubscription', () => {
     )
     const { env, token } = await setup({ subscribed: true })
     await releasePushSubscription(token)
+    expect(env.unsubscribeCalls).toBe(0)
+  })
+
+  it('관리자 토큰이면 DELETE 를 보내지 않고 브라우저 구독도 건드리지 않는다', async () => {
+    const requests: string[] = []
+    const onStart = ({ request }: { request: Request }) => {
+      if (request.method === 'DELETE') requests.push(request.url)
+    }
+    server.events.on('request:start', onStart)
+    const { env } = await setup({ subscribed: true })
+    await releasePushSubscription(adminToken(1))
+    server.events.removeListener('request:start', onStart)
+    expect(requests).toHaveLength(0)
     expect(env.unsubscribeCalls).toBe(0)
   })
 })

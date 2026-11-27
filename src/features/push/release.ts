@@ -1,4 +1,5 @@
 import { deletePushSubscription } from '@/entities/push/api'
+import { decodeAccessToken } from '@/entities/session'
 import { getAccessToken } from '@/shared/api/access-token'
 import { getPushEnvironment } from './environment'
 
@@ -10,6 +11,9 @@ export async function releasePushSubscription(
   token: string | null,
 ): Promise<void> {
   if (!token) return
+  // 관리자는 구독을 등록하지 않으므로 지울 것도 없다.
+  const role = decodeAccessToken(token)?.role
+  if (role !== 'CHILD' && role !== 'GUARDIAN') return
   try {
     const env = getPushEnvironment()
     if (env.support() !== 'supported') return
