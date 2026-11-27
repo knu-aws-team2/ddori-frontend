@@ -46,7 +46,7 @@ export function AlertView({
   const progress = useActionCards(alertId, actionCards)
   const { view } = reply
   const screen = alert ? alertScreenOf(view, savedReplyOf(alert)) : null
-  const helpEntered = useHelpEntered(screen, view)
+  const helpEntered = useHelpEntered(alertId, screen, view)
   if (!alert) return null
 
   if (screen === 'safe') {

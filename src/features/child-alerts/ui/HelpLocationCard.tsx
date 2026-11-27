@@ -31,7 +31,12 @@ export function HelpLocationCard({
   return (
     <section
       style={style}
-      className={`flex flex-col gap-3 rounded-card bg-guardian-soft p-4 ${className ?? ''}`}
+      className={[
+        'flex flex-col gap-3 rounded-card bg-guardian-soft p-4',
+        className,
+      ]
+        .filter(Boolean)
+        .join(' ')}
     >
       <div className="flex items-center gap-3">
         <span className="flex shrink-0 items-center justify-center rounded-sm bg-guardian-muted p-2.5 text-ink">
