@@ -216,15 +216,33 @@ export function ShelterMap({
     map.on('load', () => setStyleLoaded(true))
 
     let ready = false
+    let tileLoaded = false
+    let tileFailed = false
+    map.on('data', (event) => {
+      if (event.dataType === 'source' && 'tile' in event && event.tile) {
+        tileLoaded = true
+      }
+    })
     map.on('idle', () => {
       if (ready) return
+      // 타일을 한 장도 못 받았으면(타일 서버가 막힘) 빈 지도 대신 지도 자리 그림을 둔다.
+      if (tileFailed && !tileLoaded) {
+        callbacksRef.current.onFail()
+        return
+      }
       ready = true
       callbacksRef.current.onReady()
     })
     // 오류는 콘솔에 남기지 않는다. 타일 주소(z/x/y)로 보던 동네를 짐작할 수 있기 때문이다.
-    // 첫 화면을 그린 뒤 타일 하나가 늦게 실패하는 것은 지도가 다시 받아 오므로 그대로 둔다.
-    map.on('error', () => {
-      if (!ready) callbacksRef.current.onFail()
+    // 타일 몇 장의 실패(예: 타일 서버 429)는 지도 전체를 버리지 않는다. 첫 화면 전 스타일이나 코드 오류만 실패로 본다.
+    // 첫 화면을 그린 뒤 늦게 오는 오류는 지도가 다시 받아 오므로 그대로 둔다.
+    map.on('error', (event) => {
+      if (ready) return
+      if ('tile' in event && event.tile) {
+        tileFailed = true
+        return
+      }
+      callbacksRef.current.onFail()
     })
     map.on('webglcontextlost', () => callbacksRef.current.onFail())
 

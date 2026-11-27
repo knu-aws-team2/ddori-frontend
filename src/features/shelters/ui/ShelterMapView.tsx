@@ -3,9 +3,11 @@ import type { Shelter } from '@/entities/shelter/api'
 import type { Coords } from '@/features/shelters/distance'
 import type { RouteLine } from '@/features/shelters/route-guide'
 import type { MapShelter } from '@/features/shelters/ui/ShelterMap'
+import { retryableImport } from '@/shared/lib/retryable-import'
 
 // maplibre-gl 과 그 CSS 는 대피소 탭에서만 쓰므로 따로 나눠 늦게 불러온다.
-const ShelterMap = lazy(() =>
+// 오프라인에서 한 번 못 받아도 탭을 다시 열면 다시 받는다(lazy 는 마운트마다 새로 만든다).
+const loadShelterMap = retryableImport(() =>
   import('@/features/shelters/ui/ShelterMap').then((m) => ({
     default: m.ShelterMap,
   })),
@@ -88,6 +90,7 @@ export function ShelterMapView({
   fallback,
 }: ShelterMapViewProps) {
   const [supported] = useState(supportsWebGL2)
+  const [ShelterMap] = useState(() => lazy(loadShelterMap))
   const [failed, setFailed] = useState(false)
   const [ready, setReady] = useState(false)
 

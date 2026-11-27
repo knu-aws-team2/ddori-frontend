@@ -374,6 +374,52 @@ describe('K-08 대피소 탭 실제 지도', () => {
     ).toBeInTheDocument()
   })
 
+  it('첫 화면 전에 타일 몇 장만 실패하면 지도를 그대로 보여 준다', async () => {
+    stubWebGL2()
+    renderWithProviders(routes, { initialEntries: ['/child/shelter'] })
+    await screen.findByRole('list', { name: '대피소 목록' })
+    await waitFor(() => expect(fake.maps).toHaveLength(1))
+    const map = fake.maps[0]
+
+    act(() => {
+      map.fire('load')
+      map.fire('error', { error: new Error('429'), sourceId: 'osm', tile: {} })
+      map.fire('data', { dataType: 'source', sourceId: 'osm', tile: {} })
+      map.fire('idle')
+    })
+
+    expect(
+      screen.getByRole('region', { name: '가까운 대피소 지도' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole('img', { name: '경진초등학교 위치 지도' }),
+    ).not.toBeInTheDocument()
+    expect(map.remove).not.toHaveBeenCalled()
+  })
+
+  it('첫 화면 전에 타일을 한 장도 못 받으면 지도 자리 그림으로 돌아간다', async () => {
+    stubWebGL2()
+    renderWithProviders(routes, { initialEntries: ['/child/shelter'] })
+    await screen.findByRole('list', { name: '대피소 목록' })
+    await waitFor(() => expect(fake.maps).toHaveLength(1))
+    const map = fake.maps[0]
+
+    act(() => {
+      map.fire('load')
+      map.fire('error', {
+        error: new Error('blocked'),
+        sourceId: 'osm',
+        tile: {},
+      })
+      map.fire('idle')
+    })
+
+    expect(
+      screen.getByRole('img', { name: '경진초등학교 위치 지도' }),
+    ).toBeInTheDocument()
+    expect(map.remove).toHaveBeenCalled()
+  })
+
   it('WebGL 이 끊기면 지도 자리 그림으로 돌아간다', async () => {
     stubWebGL2()
     const { map } = await renderReadyMap()
