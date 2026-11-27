@@ -153,10 +153,12 @@ export function LessonIntro({
       aria-label={`${label} ${title}, 누르면 바로 시작해요`}
       className="fixed inset-0 z-30 mx-auto flex w-full max-w-app cursor-pointer flex-col items-center justify-center px-gutter pb-24 text-center focus-visible:outline-3 focus-visible:-outline-offset-8 focus-visible:outline-ink"
     >
+      {/* 바탕은 첫 화면부터 불투명하게 깐다. 투명에서 서서히 나타나게 하면 그동안 뒤의 진행 막대와 이름표가
+          비쳐, 문제 화면이 잠깐 보였다가 인트로가 덮는 것처럼 보인다. 기기가 바빠 첫 프레임 뒤가 늦으면 더 오래 보인다 */}
       <span
         ref={backdropRef}
         aria-hidden
-        className={`absolute inset-0 ${meta.tint} animate-fade-in motion-reduce:animate-none`}
+        className={`absolute inset-0 ${meta.tint}`}
       />
       <span aria-hidden className="relative grid h-48 w-60 place-items-center">
         <span ref={badgeRef} className="relative">
