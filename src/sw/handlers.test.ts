@@ -40,7 +40,7 @@ describe('handlePush', () => {
       expect.objectContaining({
         body: '눌러서 할 일을 확인해요.',
         icon: '/icons/icon-192.png',
-        badge: '/icons/icon-192.png',
+        badge: '/icons/badge-96.png',
         tag: 'alert-received-12',
         lang: 'ko',
         data: { url: '/child' },
@@ -90,6 +90,8 @@ describe('handlePush', () => {
       FALLBACK_NOTIFICATION.title,
       expect.objectContaining({
         body: FALLBACK_NOTIFICATION.body,
+        icon: '/icons/icon-192.png',
+        badge: '/icons/badge-96.png',
         data: { url: '/' },
       }),
     )

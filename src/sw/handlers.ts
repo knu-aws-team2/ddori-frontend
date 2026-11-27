@@ -32,6 +32,7 @@ export function readPushJson(
 }
 
 const ICON = '/icons/icon-192.png'
+const BADGE = '/icons/badge-96.png'
 
 export async function handlePush(
   raw: unknown,
@@ -48,7 +49,7 @@ export async function handlePush(
     await deps.showNotification(FALLBACK_NOTIFICATION.title, {
       body: FALLBACK_NOTIFICATION.body,
       icon: ICON,
-      badge: ICON,
+      badge: BADGE,
       lang: 'ko',
       data: { url: FALLBACK_NOTIFICATION.url },
     })
@@ -57,7 +58,7 @@ export async function handlePush(
   await deps.showNotification(payload.title, {
     body: payload.body,
     icon: ICON,
-    badge: ICON,
+    badge: BADGE,
     // 보호자 푸시는 아이별로 따로 쌓이도록 childId 를 tag 에 넣는다.
     tag:
       payload.childId === undefined
