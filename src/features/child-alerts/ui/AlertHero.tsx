@@ -31,6 +31,7 @@ export function AlertHero({ alert }: { alert: ChildAlert }) {
       character="toto-evacuate"
       tone="red"
       title={title}
+      motion="alert"
       badge={{ icon: disasterIcon(label), label }}
     />
   )

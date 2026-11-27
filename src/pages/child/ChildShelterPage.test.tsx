@@ -7,6 +7,7 @@ import { routes } from '@/app/routes'
 import { server } from '@/mocks/node'
 import { scenarios } from '@/mocks/scenarios'
 import { childToken } from '@/mocks/token'
+import { markAlertRedirected } from '@/entities/alert/redirected'
 import { clearAccessToken, setAccessToken } from '@/shared/api/access-token'
 import { renderWithProviders } from '@/shared/test/render-with-providers'
 
@@ -27,8 +28,10 @@ function mockGeolocation(
   })
 }
 
+// 이 파일은 알림이 아니라 화면을 확인한다. 기본 목데이터의 응답 전 지진 알림(5번)이 홈으로 보내지 않도록 이미 보낸 기록을 남긴다.
 beforeEach(() => {
   setAccessToken(childToken(10))
+  markAlertRedirected(5)
   // 각자 .env.local 에 키를 넣어 두어도 테스트는 키 없이 시작한다.
   vi.stubEnv('VITE_TMAP_APP_KEY', '')
 })

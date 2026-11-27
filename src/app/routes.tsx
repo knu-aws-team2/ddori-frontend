@@ -20,6 +20,7 @@ import { SignupPage } from '@/pages/auth/SignupPage'
 import { StartPage } from '@/pages/auth/StartPage'
 import { ChildAskPage } from '@/pages/child/ChildAskPage'
 import { ChildHomePage } from '@/pages/child/ChildHomePage'
+import { ChildLayout } from '@/pages/child/ChildLayout'
 import { ChildLearnPage } from '@/pages/child/ChildLearnPage'
 import { ChildLearnSectionPage } from '@/pages/child/ChildLearnSectionPage'
 import { ChildLessonPage } from '@/pages/child/ChildLessonPage'
@@ -94,24 +95,29 @@ export const routes: RouteObject[] = [
                 element: <RequireRole role="CHILD" />,
                 children: [
                   {
-                    element: <TabLayout role="child" />,
+                    element: <ChildLayout />,
                     children: [
-                      { index: true, element: <ChildHomePage /> },
-                      { path: 'learn', element: <ChildLearnPage /> },
-                      { path: 'learn/ask', element: <ChildAskPage /> },
                       {
-                        path: 'learn/sections/:sectionCode',
-                        element: <ChildLearnSectionPage />,
+                        element: <TabLayout role="child" />,
+                        children: [
+                          { index: true, element: <ChildHomePage /> },
+                          { path: 'learn', element: <ChildLearnPage /> },
+                          { path: 'learn/ask', element: <ChildAskPage /> },
+                          {
+                            path: 'learn/sections/:sectionCode',
+                            element: <ChildLearnSectionPage />,
+                          },
+                          { path: 'shelter', element: <ChildShelterPage /> },
+                          { path: 'settings', element: <ChildSettingsPage /> },
+                          { path: '*', element: <NotFoundPage /> },
+                        ],
                       },
-                      { path: 'shelter', element: <ChildShelterPage /> },
-                      { path: 'settings', element: <ChildSettingsPage /> },
-                      { path: '*', element: <NotFoundPage /> },
+                      // 레슨 풀이는 탭바 없이 문제에만 집중한다.
+                      {
+                        path: 'learn/lessons/:lessonId',
+                        element: <ChildLessonPage />,
+                      },
                     ],
-                  },
-                  // 레슨 풀이는 탭바 없이 문제에만 집중한다.
-                  {
-                    path: 'learn/lessons/:lessonId',
-                    element: <ChildLessonPage />,
                   },
                 ],
               },

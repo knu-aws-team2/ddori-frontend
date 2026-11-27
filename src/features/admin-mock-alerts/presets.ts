@@ -66,7 +66,7 @@ export const COMMON_DISASTER_TYPES = [
 export const MOCK_ALERT_PRESETS: readonly MockAlertPreset[] = [
   {
     id: 'earthquake',
-    label: '지진 긴급재난',
+    label: '지진',
     values: {
       regionName: '대구광역시 북구',
       emergencyStep: '긴급재난',
@@ -78,7 +78,7 @@ export const MOCK_ALERT_PRESETS: readonly MockAlertPreset[] = [
   },
   {
     id: 'rain',
-    label: '호우 안전안내',
+    label: '호우',
     values: {
       regionName: '대구광역시 북구',
       emergencyStep: '안전안내',
@@ -90,7 +90,7 @@ export const MOCK_ALERT_PRESETS: readonly MockAlertPreset[] = [
   },
   {
     id: 'fire',
-    label: '화재 긴급재난',
+    label: '화재',
     values: {
       regionName: '대구광역시 북구',
       emergencyStep: '긴급재난',
@@ -102,7 +102,7 @@ export const MOCK_ALERT_PRESETS: readonly MockAlertPreset[] = [
   },
   {
     id: 'heat',
-    label: '폭염 안전안내',
+    label: '폭염',
     values: {
       regionName: '대구광역시 북구',
       emergencyStep: '안전안내',
@@ -114,7 +114,7 @@ export const MOCK_ALERT_PRESETS: readonly MockAlertPreset[] = [
   },
   {
     id: 'dust',
-    label: '미세먼지 (카드 없음)',
+    label: '미세먼지',
     values: {
       regionName: '대구광역시 전체',
       emergencyStep: '안전안내',

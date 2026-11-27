@@ -7,6 +7,7 @@ import { TMAP_PEDESTRIAN_ENDPOINT } from '@/features/shelters/walking-route'
 import { server } from '@/mocks/node'
 import { mockPedestrianRoute } from '@/mocks/tmap'
 import { childToken } from '@/mocks/token'
+import { markAlertRedirected } from '@/entities/alert/redirected'
 import { clearAccessToken, setAccessToken } from '@/shared/api/access-token'
 import { renderWithProviders } from '@/shared/test/render-with-providers'
 
@@ -56,8 +57,10 @@ async function findMyLocation(user: ReturnType<typeof userEvent.setup>) {
   await screen.findByRole('button', { name: '가까운 순' })
 }
 
+// 이 파일은 알림이 아니라 대피소 탭을 확인한다. 기본 목데이터의 응답 전 지진 알림(5번)이 홈으로 보내지 않도록 이미 보낸 기록을 남긴다.
 beforeEach(() => {
   setAccessToken(childToken(10))
+  markAlertRedirected(5)
   vi.stubEnv('VITE_TMAP_APP_KEY', 'test-tmap-key')
 })
 

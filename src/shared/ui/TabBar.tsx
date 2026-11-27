@@ -51,7 +51,8 @@ type TabBarProps = {
 export function TabBar({ role }: TabBarProps) {
   const t = theme[role]
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-0 mx-auto w-full max-w-app px-gutter pb-[calc(30px+env(safe-area-inset-bottom))]">
+    // z-30: 화면 안에서 z-index 를 쓴 요소(학습 카드 버튼 z-10, 레벨 진행도 말풍선·정답 시트 z-20)보다 늘 앞에 둔다(#122).
+    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 mx-auto w-full max-w-app px-gutter pb-[calc(30px+env(safe-area-inset-bottom))]">
       <nav
         aria-label={t.label}
         className={`pointer-events-auto mx-auto flex h-22.5 w-full max-w-83.25 items-center justify-center gap-4 rounded-card shadow-raised ${t.bar}`}

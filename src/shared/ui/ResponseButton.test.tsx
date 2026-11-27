@@ -49,6 +49,62 @@ describe('ResponseButton', () => {
     },
   )
 
+  it.each([
+    ['ok', '괜찮아요!'],
+    ['help', '도와줘요!'],
+    ['call119', '119 전화하기'],
+  ] as const)(
+    '%s 는 퀴즈 보기와 같은 눌림을 받고, 움직임 줄이기면 작아지지 않는다',
+    (kind, name) => {
+      render(<ResponseButton kind={kind} />)
+      const el = screen.getByRole(kind === 'call119' ? 'link' : 'button', {
+        name,
+      })
+      expect(el).toHaveClass(
+        'transition-[scale,background-color]',
+        'duration-150',
+        'ease-snappy',
+        'active:scale-[0.97]',
+        'motion-reduce:active:scale-100',
+      )
+      expect(el).not.toHaveClass('active:translate-y-px')
+    },
+  )
+
+  it('보는 동안 눌림으로 바뀌면 체크가 튀어나오고, 처음부터 눌림이면 움직이지 않는다', () => {
+    const check = (c: HTMLElement) => c.querySelector('[data-icon="check"]')
+    const arrow = (c: HTMLElement) =>
+      c.querySelector('[data-icon="arrow-right"]')
+    const pop = ['animate-icon-pop', '[animation-delay:0ms]']
+
+    const first = render(<ResponseButton kind="ok" pressed />)
+    expect(check(first.container)).not.toHaveClass('animate-icon-pop')
+    // 처음부터 눌림이었어도 풀렸다 다시 눌리면 체크가 튀어나온다
+    first.rerender(<ResponseButton kind="ok" />)
+    expect(arrow(first.container)).not.toHaveClass('animate-icon-pop')
+    first.rerender(<ResponseButton kind="ok" pressed />)
+    expect(check(first.container)).toHaveClass(...pop)
+    first.unmount()
+
+    const { container, rerender } = render(<ResponseButton kind="ok" />)
+    rerender(<ResponseButton kind="ok" pressed />)
+    expect(check(container)).toHaveClass(...pop, 'motion-reduce:animate-none')
+
+    // 눌림이 풀렸다 다시 눌려도 또 튀어나온다
+    rerender(<ResponseButton kind="ok" />)
+    expect(check(container)).toBeNull()
+    expect(arrow(container)).not.toHaveClass('animate-icon-pop')
+    rerender(<ResponseButton kind="ok" pressed />)
+    expect(check(container)).toHaveClass(...pop)
+  })
+
+  it('disabled면 눌러도 작아지지 않는다', () => {
+    render(<ResponseButton kind="ok" disabled />)
+    const button = screen.getByRole('button', { name: '괜찮아요!' })
+    expect(button).toHaveClass('disabled:active:scale-100')
+    expect(button).not.toHaveClass('disabled:active:translate-y-0')
+  })
+
   it('disabled면 눌러도 onClick을 부르지 않는다', async () => {
     const onClick = vi.fn()
     render(<ResponseButton kind="ok" disabled onClick={onClick} />)

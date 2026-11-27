@@ -64,6 +64,28 @@ describe('getPushEnvironment', () => {
   })
 })
 
+describe('displayMode', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('jsdom 의 기본은 browser 다', () => {
+    expect(getPushEnvironment().displayMode()).toBe('browser')
+  })
+
+  it('display-mode: standalone 이면 standalone 이다', () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query === '(display-mode: standalone)',
+    }))
+    expect(getPushEnvironment().displayMode()).toBe('standalone')
+  })
+
+  it('iOS 홈 화면 앱(navigator.standalone)이면 standalone 이다', () => {
+    vi.stubGlobal('navigator', { ...navigator, standalone: true })
+    expect(getPushEnvironment().displayMode()).toBe('standalone')
+  })
+})
+
 describe('브라우저 getRegistration', () => {
   type Worker = { scriptURL: string }
   const worker = (path: string): Worker => ({

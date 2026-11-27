@@ -189,16 +189,29 @@ describe('GuardianSettingsPage', () => {
     expect(router.state.location.pathname).toBe('/guardian/settings')
   })
 
-  it('재난 알림 받기 카드가 내 계정 아래에 늘 보이고, 이미 켰으면 알림을 받고 있어요 를 보여 준다', async () => {
+  it('카드는 연결된 아이, 재난 알림 받기, 배지 현황, 내 계정 순서로 놓인다', async () => {
+    setPushEnvironment(createFakePushEnvironment())
+    renderSettings()
+    await childrenList()
+    await screen.findByRole('region', { name: '배지 현황' })
+    const names = screen
+      .getAllByRole('region')
+      .map((region) => region.getAttribute('aria-labelledby'))
+      .map((id) => document.getElementById(id ?? '')?.textContent)
+    expect(names).toEqual([
+      '연결된 아이',
+      '재난 알림 받기',
+      '배지 현황',
+      '내 계정',
+    ])
+  })
+
+  it('이미 켰으면 재난 알림 받기 카드가 알림을 받고 있어요 를 보여 준다', async () => {
     setPushEnvironment(createFakePushEnvironment({ permission: 'granted' }))
     renderSettings()
-    const push = screen.getByRole('region', { name: '재난 알림 받기' })
-    expect(push).toHaveTextContent('알림을 받고 있어요.')
     expect(
-      screen
-        .getByRole('region', { name: '내 계정' })
-        .compareDocumentPosition(push) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy()
+      screen.getByRole('region', { name: '재난 알림 받기' }),
+    ).toHaveTextContent('알림을 받고 있어요.')
     await childrenList()
   })
 

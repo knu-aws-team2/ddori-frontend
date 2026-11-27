@@ -187,6 +187,9 @@ describe('아이 메인의 재난 알림 흐름', () => {
     await user.click(screen.getByRole('button', { name: '괜찮아요!' }))
     await screen.findByRole('heading', { level: 2, name: SAFE_TITLE })
     expect(screen.queryByText(/^LV\.\d+/)).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: /다음 레벨까지/ }),
+    ).not.toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: '다 봤어요' }))
     expect(
@@ -196,6 +199,9 @@ describe('아이 메인의 재난 알림 흐름', () => {
     ).toBeInTheDocument()
     expect(screen.getByRole('region', { name: '내 배지' })).toBeInTheDocument()
     expect(screen.getByText(/^LV\.\d+/)).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: /다음 레벨까지/ }),
+    ).toBeInTheDocument()
     expect(screen.getByRole('main')).toHaveFocus()
   })
 
@@ -234,6 +240,39 @@ describe('아이 메인의 재난 알림 흐름', () => {
         name: SAFE_TITLE,
       }),
     ).toBeInTheDocument()
+  })
+
+  it('도와줘요를 보낸 순간에만 119 버튼과 위치 카드가 차례로 올라오고, 다시 열면 움직이지 않는다', async () => {
+    allowLocation()
+    const user = userEvent.setup()
+    const first = renderHome()
+    await user.click(
+      await screen.findByRole('button', { name: '도와줘요!' }, FIRST_SCREEN),
+    )
+    await screen.findByText('보호자에게 알렸어요! 조금만 기다려요!')
+    const call = screen.getByRole('link', { name: '119 전화하기' })
+    const card = screen
+      .getByText('보호자에게 알렸어요! 조금만 기다려요!')
+      .closest('section')
+    expect(call).toHaveClass('animate-help-in', 'motion-reduce:animate-none')
+    expect(call.style.animationDelay).toBe('')
+    expect(card).toHaveClass('animate-help-in', 'motion-reduce:animate-none')
+    expect(card?.style.animationDelay).toBe('60ms')
+    first.unmount()
+
+    // 저장된 도와줘요로 다시 열면 바로 K-03 이라 움직이지 않는다.
+    renderHome()
+    const reopened = await screen.findByRole(
+      'link',
+      { name: '119 전화하기' },
+      FIRST_SCREEN,
+    )
+    expect(reopened).not.toHaveClass('animate-help-in')
+    expect(
+      screen
+        .getByText('보호자에게 알렸어요! 조금만 기다려요!')
+        .closest('section'),
+    ).not.toHaveClass('animate-help-in')
   })
 
   it('위치를 못 찾으면 도와줘요는 저장하고 위치 다시 보내기를 준다', async () => {
@@ -510,6 +549,43 @@ describe('아이 메인 평상시 (K-01)', () => {
     expect(
       screen.queryByRole('region', { name: '재난 알림 받기' }),
     ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: /다음 레벨까지/ }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('평상시 헤더 레벨 배지 버블을 누르면 다음 레벨까지 남은 포인트를 보여 준다', async () => {
+    server.use(
+      http.get('/api/children/me', () =>
+        HttpResponse.json({
+          id: 10,
+          name: '김민우',
+          regionName: '대구광역시 북구',
+          totalPoints: 42,
+          level: 2,
+          levelTitle: '꼬마 대원',
+        }),
+      ),
+    )
+    const user = userEvent.setup()
+    renderHome()
+
+    const banner = await screen.findByRole('banner', {}, FIRST_SCREEN)
+    const trigger = await within(banner).findByRole(
+      'button',
+      {
+        name: 'LV.2 꼬마 대원, 다음 레벨까지 18포인트 남음 (12/30)',
+      },
+      FIRST_SCREEN,
+    )
+    await user.click(trigger)
+
+    const popover = within(banner).getByRole('region', {
+      name: '다음 레벨 안내',
+    })
+    expect(popover).toHaveTextContent('다음 레벨까지 18P 남았어요')
+    expect(popover).toHaveTextContent('12/30P')
+    expect(popover).toHaveTextContent('다음 칭호 LV.3 용감한 대원')
   })
 })
 
@@ -661,5 +737,54 @@ describe('K-04 가까운 대피소', () => {
     expect(await within(section).findByRole('alert')).toHaveTextContent(
       '인터넷이 안 돼서 대피소를 못 불러왔어요.',
     )
+  })
+})
+
+describe('평상시 홈 첫 방문 인사 모션', () => {
+  it('평상시(K-01)를 처음 볼 때만 퍼지는 원이 나오고, 다시 돌아오면 나오지 않는다', async () => {
+    server.use(...scenarios.empty)
+    const first = renderHome()
+    expect(
+      await screen.findByRole(
+        'heading',
+        { name: '안녕! 나는 안전친구 또또야' },
+        FIRST_SCREEN,
+      ),
+    ).toBeInTheDocument()
+    expect(first.container.querySelectorAll('[data-hero-ripple]')).toHaveLength(
+      1,
+    )
+    first.unmount()
+
+    const second = renderHome()
+    expect(
+      await screen.findByRole(
+        'heading',
+        { name: '안녕! 나는 안전친구 또또야' },
+        FIRST_SCREEN,
+      ),
+    ).toBeInTheDocument()
+    expect(
+      second.container.querySelectorAll('[data-hero-ripple]'),
+    ).toHaveLength(0)
+  })
+
+  it('재난 알림으로 먼저 들어왔다 나간 뒤 처음 평상시(K-01)를 보면 인사가 나온다', async () => {
+    const alertVisit = renderHome()
+    await screen.findByRole('button', { name: '괜찮아요!' }, FIRST_SCREEN)
+    alertVisit.unmount()
+
+    server.use(...scenarios.empty)
+    const firstIdle = renderHome()
+    expect(
+      await screen.findByRole(
+        'heading',
+        { name: '안녕! 나는 안전친구 또또야' },
+        FIRST_SCREEN,
+      ),
+    ).toBeInTheDocument()
+    expect(
+      firstIdle.container.querySelectorAll('[data-hero-ripple]'),
+    ).toHaveLength(1)
   })
 })

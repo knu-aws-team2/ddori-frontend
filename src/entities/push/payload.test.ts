@@ -33,6 +33,26 @@ describe('parsePushPayload', () => {
   })
 })
 
+describe('parsePushPayload childId', () => {
+  it('정수 childId 는 결과에 넣는다', () => {
+    expect(parsePushPayload({ ...valid, childId: 7 })?.childId).toBe(7)
+  })
+
+  it('childId 가 없으면 키 자체가 없다', () => {
+    expect(parsePushPayload(valid)).not.toHaveProperty('childId')
+  })
+
+  it.each([
+    ['소수', 7.5],
+    ['문자열', '7'],
+    ['null', null],
+  ])('%s childId 는 키 없이 본문만 통과시킨다', (_name, childId) => {
+    const result = parsePushPayload({ ...valid, childId })
+    expect(result).toEqual(valid)
+    expect(result).not.toHaveProperty('childId')
+  })
+})
+
 describe('safePushUrl', () => {
   it.each([
     ['https://evil.example/child', '/'],

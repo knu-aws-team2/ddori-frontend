@@ -11,6 +11,8 @@ export type PushPayload = {
   title: string
   body: string
   url: string
+  /** 보호자 푸시(reply-changed, no-response)에만 온다. */
+  childId?: number
 }
 
 const ALLOWED_ROOTS = ['/child', '/guardian']
@@ -35,9 +37,22 @@ function isFilledString(value: unknown): value is string {
 
 export function parsePushPayload(data: unknown): PushPayload | null {
   if (typeof data !== 'object' || data === null) return null
-  const { type, alertId, title, body, url } = data as Record<string, unknown>
+  const { type, alertId, title, body, url, childId } = data as Record<
+    string,
+    unknown
+  >
   if (!isPushType(type)) return null
   if (typeof alertId !== 'number' || !Number.isInteger(alertId)) return null
   if (!isFilledString(title) || !isFilledString(body)) return null
-  return { type, alertId, title, body, url: safePushUrl(url) }
+  const result: PushPayload = {
+    type,
+    alertId,
+    title,
+    body,
+    url: safePushUrl(url),
+  }
+  if (typeof childId === 'number' && Number.isInteger(childId)) {
+    result.childId = childId
+  }
+  return result
 }

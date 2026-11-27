@@ -62,6 +62,40 @@ const noAlertHandlers: RequestHandler[] = [
   }),
 ]
 
+/** alert-arrives: 아이 알림 목록이 처음 이 시간 동안 비어 있다가 응답 전 새 알림이 생긴다. */
+const ALERT_ARRIVES_AFTER_MS = 12_000
+
+// 처음 목록 요청(0초) 시각부터 센다. 목록은 10초마다 다시 부르므로 10초 때는 아직 비어 있고, 20초쯤 때 새 알림이 보인다.
+// 시간이 지나면 새 알림을 한 번만 더하고, 응답은 default 핸들러에 맡긴다.
+let alertArrivesStartedAt: number | null = null
+
+/** alert-arrives 의 시작 시각을 비운다. 다음 목록 요청부터 다시 센다(테스트마다 부른다). */
+export function resetAlertArrives(): void {
+  alertArrivesStartedAt = null
+}
+
+function alertArrivesHandlers(): RequestHandler[] {
+  return [
+    http.get('/api/children/me/alerts', ({ request }) => {
+      const auth = authenticateChild(request)
+      if ('error' in auth) return auth.error
+      alertArrivesStartedAt ??= Date.now()
+      if (Date.now() - alertArrivesStartedAt < ALERT_ARRIVES_AFTER_MS) {
+        return HttpResponse.json([])
+      }
+      ensureLatestAlert(
+        doneAlert(
+          30,
+          '호우',
+          '[대구광역시] 호우경보가 발효되었습니다. 안전한 곳으로 대피하세요.',
+          '비가 아주 많이 와요. 물가에 가지 말고 안전한 곳에 있어요.',
+        ),
+      )
+    }),
+    ...handlers,
+  ]
+}
+
 export const scenarios = {
   default: handlers,
   // 모든 /api 요청과 TMAP 보행자 경로 요청이 끝나지 않는다.
@@ -74,6 +108,9 @@ export const scenarios = {
   ],
   // 목록 API(지역 목록, 아이 알림 목록, 학습 섹션, 보호자 아이 상태)가 빈 목록을 돌려준다. 나머지는 default 와 같다.
   empty: [...emptyListHandlers, ...handlers],
+  // 아이 알림 목록이 첫 조회부터 12초 동안 비어 있다가, 그 뒤 응답 전 호우 알림(30번)이 생긴다(목록을 10초마다 부르므로 보이는 때는 약 20초 뒤).
+  // 어느 화면에서든 홈으로 바뀌는지 본다. 홈으로 한 번 보내면 기록이 남으니, 다시 보려면 로그아웃하거나 localStorage `ddori.childAlertRedirected` 를 지운다.
+  'alert-arrives': alertArrivesHandlers(),
   // 아이의 가장 최근 알림이 쉬운 말 변환에 실패한(FAILED) 알림이다. 기본 문장만 있고 단어 풀이가 없다.
   // 응답을 돌려주지 않으면 다음 핸들러(default)가 응답한다. (alert-water 부터 alert-no-cards 까지도 같다.)
   'alert-failed': withLatestAlert({
@@ -192,8 +229,10 @@ export const scenarios = {
   // 브라우저 환경(권한, iOS 브라우저, 미지원)은 가짜 환경이 정한다.
   'push-granted': [...noAlertHandlers, ...handlers],
   'push-denied': [...noAlertHandlers, ...handlers],
+  'push-denied-app': [...noAlertHandlers, ...handlers],
   'push-ios-browser': [...noAlertHandlers, ...handlers],
   'push-unsupported': [...noAlertHandlers, ...handlers],
+  'push-samsung': [...noAlertHandlers, ...handlers],
   // 푸시 공개키가 503(PUSH_UNAVAILABLE)이다. 서버에 VAPID 키가 없는 상태다.
   'push-unavailable': [
     http.get('/api/push/public-key', ({ request }) => {

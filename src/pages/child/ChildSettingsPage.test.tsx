@@ -3,7 +3,10 @@ import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { routes } from '@/app/routes'
+import { markAlertRedirected } from '@/entities/alert/redirected'
+import { setPushEnvironment } from '@/features/push/environment'
 import { server } from '@/mocks/node'
+import { createFakePushEnvironment } from '@/mocks/push-environment'
 import { childToken } from '@/mocks/token'
 import {
   clearAccessToken,
@@ -14,7 +17,11 @@ import { renderWithProviders } from '@/shared/test/render-with-providers'
 
 // /child 아래는 아이만 들어올 수 있어서 테스트마다 아이 토큰을 넣는다.
 // 기본 목데이터의 아이는 김아이(LV.1 새싹 대원, 대구광역시 북구)다.
-beforeEach(() => setAccessToken(childToken()))
+// 이 파일은 알림이 아니라 화면을 확인한다. 기본 목데이터의 응답 전 지진 알림(5번)이 홈으로 보내지 않도록 이미 보낸 기록을 남긴다.
+beforeEach(() => {
+  setAccessToken(childToken())
+  markAlertRedirected(5)
+})
 afterEach(() => clearAccessToken())
 
 const ME = '/api/children/me'
@@ -68,6 +75,82 @@ describe('아이 설정 (#90)', () => {
       )
     },
   )
+
+  it('재난 알림 받기 카드는 내 정보 뒤, 내 배지 앞에 있다', async () => {
+    setPushEnvironment(createFakePushEnvironment())
+    renderSettings()
+
+    const push = await screen.findByRole(
+      'region',
+      { name: '재난 알림 받기' },
+      FIRST_SCREEN,
+    )
+    const me = screen.getByRole('region', { name: '내 정보' })
+    const badges = screen.getByRole('region', { name: '내 배지' })
+    expect(
+      me.compareDocumentPosition(push) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    expect(
+      push.compareDocumentPosition(badges) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    expect(
+      within(push).getByRole('button', { name: '알림 켜기' }),
+    ).toBeVisible()
+  })
+
+  it('재난 알림 화면(K-02)에는 카드가 없지만 재난 중에도 설정에서는 알림을 켤 수 있다', async () => {
+    // 기본 목데이터에는 응답하지 않은 지진 알림이 있어 /child 가 K-02 를 보여 준다.
+    setPushEnvironment(createFakePushEnvironment())
+    const user = userEvent.setup()
+    renderWithProviders(routes, { initialEntries: ['/child'] })
+
+    await screen.findByRole('button', { name: '괜찮아요!' }, FIRST_SCREEN)
+    expect(
+      screen.queryByRole('region', { name: '재난 알림 받기' }),
+    ).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('link', { name: '설정' }))
+    const push = await screen.findByRole(
+      'region',
+      { name: '재난 알림 받기' },
+      FIRST_SCREEN,
+    )
+    expect(
+      within(push).getByRole('button', { name: '알림 켜기' }),
+    ).toBeVisible()
+  })
+
+  it('알림을 이미 받고 있으면 설정에서도 카드가 남아 그렇다고 알려 준다', async () => {
+    setPushEnvironment(
+      createFakePushEnvironment({ permission: 'granted', subscribed: true }),
+    )
+    renderSettings()
+
+    const push = await screen.findByRole(
+      'region',
+      { name: '재난 알림 받기' },
+      FIRST_SCREEN,
+    )
+    expect(push).toHaveTextContent('알림을 받고 있어요.')
+    expect(push.querySelector('[data-icon]')).toHaveAttribute(
+      'data-icon',
+      'check',
+    )
+  })
+
+  it('알림이 오지 않는 휴대폰이면 설정에서도 경고를 보여 주고 버튼은 없다', async () => {
+    renderSettings()
+
+    const push = await screen.findByRole(
+      'region',
+      { name: '재난 알림 받기' },
+      FIRST_SCREEN,
+    )
+    expect(push).toHaveTextContent(
+      '이 휴대폰에서는 알림이 오지 않아요. 어른에게 보여 줘요.',
+    )
+    expect(within(push).queryByRole('button')).not.toBeInTheDocument()
+  })
 
   it('동네가 없으면 "아직 없어요"로 보여 준다', async () => {
     server.use(

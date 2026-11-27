@@ -374,6 +374,136 @@ describe('GuardianHomePage', () => {
     expect(screen.getByText('북위 35.8858, 동경 128.5828')).toBeVisible()
   })
 
+  describe('상태가 바뀐 순간의 움직임 (#125)', () => {
+    const ripples = () => [
+      ...document.querySelectorAll<HTMLElement>('[data-hero-ripple]'),
+    ]
+    const freshRows = () =>
+      within(screen.getByRole('list', { name: '최근 기록' }))
+        .getAllByRole('listitem')
+        .filter((li) => li.hasAttribute('data-fresh'))
+        .map((li) => li.textContent)
+
+    it('처음 열 때는 긴급이어도 원이 퍼지지 않고 기록 줄도 올라오지 않는다 (scenario=default)', async () => {
+      renderGuardianHome()
+      expect(await heroTitle('김아이 도와줘요!')).toBeVisible()
+      expect(ripples()).toHaveLength(0)
+      expect(freshRows()).toEqual([])
+    })
+
+    it('보는 동안 응답대기 → 안전 → 긴급으로 바뀌면 그때마다 원이 퍼지고, 새로 온 기록 줄만 올라온다', async () => {
+      alertsResponse([child(10, '김아이')])
+      const sinkOf = controlledStream()
+      renderGuardianHome()
+      const sink = await sinkOf()
+      sink.send('connected', {})
+      expect(await heroTitle('재난문자를 받았어요')).toBeVisible()
+      expect(ripples()).toHaveLength(0)
+      expect(freshRows()).toEqual([])
+
+      // 같은 응답대기에서 재알림 횟수만 바뀌면 원은 퍼지지 않는다. 새 기록 줄은 올라온다.
+      sink.send('no-response', {
+        alertId: 5,
+        childId: 10,
+        remindCount: 1,
+        maxRemindCount: 2,
+        remindedAt: new Date().toISOString(),
+        last: false,
+      })
+      expect(
+        await screen.findByText('응답 기다리는 중, 재알림 1회'),
+      ).toBeVisible()
+      expect(ripples()).toHaveLength(0)
+      expect(freshRows()).toEqual([
+        expect.stringContaining('아직 응답이 없어요. 재알림 1번째예요.'),
+      ])
+
+      sink.send('reply-changed', {
+        alertId: 5,
+        childId: 10,
+        status: 'SAFE',
+        location: null,
+        respondedAt: later(1_000),
+        statusChanged: true,
+      })
+      expect(await heroTitle('김아이 안전해요!')).toBeVisible()
+      const soft = ripples()
+      expect(soft).toHaveLength(1)
+      expect(soft[0]).toHaveClass('animate-hero-ripple-soft', 'bg-primary')
+      expect(freshRows()).toContainEqual(
+        expect.stringContaining('김아이에게서 괜찮아요 응답이 왔어요.'),
+      )
+
+      sink.send('reply-changed', {
+        alertId: 5,
+        childId: 10,
+        status: 'HELP',
+        location: mockHelpLocation,
+        respondedAt: later(2_000),
+        statusChanged: true,
+      })
+      expect(await heroTitle('김아이 도와줘요!')).toBeVisible()
+      const urgent = ripples()
+      expect(urgent).toHaveLength(2)
+      for (const ripple of urgent) {
+        expect(ripple).toHaveClass('animate-hero-ripple', 'bg-danger-muted')
+      }
+      // 처음 열 때 있던 줄은 끝까지 올라오지 않고, 새로 온 줄은 등장 움직임과 움직임 줄이기 클래스를 가진다.
+      const items = within(
+        screen.getByRole('list', { name: '최근 기록' }),
+      ).getAllByRole('listitem')
+      const initialRow = items.find((li) =>
+        li.textContent?.includes('지진 재난문자를 아이가 받았어요'),
+      )
+      const freshRow = items.find((li) =>
+        li.textContent?.includes('김아이에게서 도와줘요 응답이 왔어요.'),
+      )
+      expect(initialRow).not.toHaveAttribute('data-fresh')
+      expect(initialRow).not.toHaveClass('animate-record-in')
+      expect(freshRow).toHaveAttribute('data-fresh')
+      expect(freshRow).toHaveClass(
+        'animate-record-in',
+        'motion-reduce:animate-none',
+      )
+    })
+
+    it('대기에서 새 재난 알림이 오면 원이 한 번 퍼지고, 확인했어요로 대기에 돌아갈 때는 퍼지지 않는다', async () => {
+      let alerts: GuardianAlertResponse[] = []
+      server.use(http.get(ALERTS_PATH, () => HttpResponse.json(alerts)))
+      const sinkOf = controlledStream()
+      const { user } = renderGuardianHome()
+      const sink = await sinkOf()
+      sink.send('connected', {})
+      expect(await heroTitle('안녕! 나는 안전친구 리리야')).toBeVisible()
+      expect(ripples()).toHaveLength(0)
+
+      alerts = [
+        {
+          id: 12,
+          disasterType: '지진',
+          emergencyStep: '긴급재난',
+          issuedAt: new Date().toISOString(),
+          originalMessage: '[행정안전부] 지진',
+          children: [child(10, '김아이', { reply: reply('SAFE') })],
+        },
+      ]
+      sink.send('alert-received', {
+        alertId: 12,
+        disasterType: '지진',
+        issuedAt: alerts[0]!.issuedAt,
+        childIds: [10],
+      })
+      expect(await heroTitle('김아이 안전해요!')).toBeVisible()
+      expect(ripples()).toHaveLength(1)
+      // 대기에서는 기록이 없었으니 새 알림의 기록은 모두 새로 온 줄이다.
+      expect(freshRows()).toHaveLength(2)
+
+      await user.click(screen.getByRole('button', { name: '확인했어요' }))
+      expect(await heroTitle('안녕! 나는 안전친구 리리야')).toBeVisible()
+      expect(ripples()).toHaveLength(0)
+    })
+  })
+
   it('불러오는 중이면 안내를 보여 준다 (scenario=loading)', async () => {
     server.use(...scenarios.loading)
     renderGuardianHome()
