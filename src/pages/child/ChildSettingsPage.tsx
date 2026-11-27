@@ -9,7 +9,7 @@ import { isApiError } from '@/shared/api/api-error'
 import { useOnlineStatus } from '@/shared/lib/use-online-status'
 import { Button } from '@/shared/ui/Button'
 import { Header } from '@/shared/ui/Header'
-import { Icon } from '@/shared/ui/Icon'
+import { CardHeading } from '@/shared/ui/CardHeading'
 
 // 내 정보를 받기 전에도 헤더 높이가 흔들리지 않게 빈칸을 둔다.
 const BLANK = ' '
@@ -99,17 +99,12 @@ function MeCard({ query }: { query: ReturnType<typeof useChildMe> }) {
       aria-labelledby="child-settings-me"
       className="flex flex-col gap-3 rounded-card bg-primary-subtle p-4"
     >
-      <div className="flex items-center gap-3">
-        <span className="flex size-11 shrink-0 items-center justify-center rounded-sm bg-primary-soft text-primary-strong">
-          <Icon name="smile" />
-        </span>
-        <h2
-          id="child-settings-me"
-          className="font-display text-card-title text-ink"
-        >
-          {m.meHeading}
-        </h2>
-      </div>
+      <CardHeading
+        id="child-settings-me"
+        icon="smile"
+        title={m.meHeading}
+        tone="child"
+      />
       {body}
     </section>
   )

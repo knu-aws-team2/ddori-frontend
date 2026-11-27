@@ -19,7 +19,8 @@ import { isApiError } from '@/shared/api/api-error'
 import { paths } from '@/shared/lib/paths'
 import { useOnlineStatus } from '@/shared/lib/use-online-status'
 import { Button } from '@/shared/ui/Button'
-import { Icon, type IconName } from '@/shared/ui/Icon'
+import { CardHeading } from '@/shared/ui/CardHeading'
+import { Icon } from '@/shared/ui/Icon'
 
 /**
  * P-06 설정(/guardian/settings). Figma 54:856.
@@ -63,34 +64,6 @@ export function GuardianSettingsPage() {
         {m.logout}
       </Button>
     </main>
-  )
-}
-
-function CardHeading({
-  id,
-  icon,
-  title,
-  description,
-}: {
-  id: string
-  icon: IconName
-  title: string
-  description?: string
-}) {
-  return (
-    <div className="flex items-center gap-3">
-      <span className="flex size-11 shrink-0 items-center justify-center rounded-sm bg-guardian-muted text-guardian-strong">
-        <Icon name={icon} />
-      </span>
-      <div className="flex min-w-0 flex-col">
-        <h2 id={id} className="font-display text-card-title text-ink">
-          {title}
-        </h2>
-        {description ? (
-          <p className="text-meta text-ink-muted">{description}</p>
-        ) : null}
-      </div>
-    </div>
   )
 }
 
@@ -147,6 +120,7 @@ function ChildrenCard({ query }: { query: ReturnType<typeof useMyChildren> }) {
       className="flex flex-col gap-3 rounded-card bg-guardian-soft p-4"
     >
       <CardHeading
+        tone="guardian"
         id="settings-children"
         icon="family"
         title={m.childrenHeading}
@@ -225,6 +199,7 @@ function BadgesCard({ query }: { query: ReturnType<typeof useMyChildren> }) {
       className="flex flex-col gap-3 rounded-card bg-guardian-soft p-4"
     >
       <CardHeading
+        tone="guardian"
         id="settings-badges"
         icon="badge"
         title={m.badgesHeading}
@@ -342,6 +317,7 @@ function AccountCard() {
       className="rounded-card bg-guardian-soft p-4"
     >
       <CardHeading
+        tone="guardian"
         id="settings-account"
         icon="lock"
         title={m.accountHeading}

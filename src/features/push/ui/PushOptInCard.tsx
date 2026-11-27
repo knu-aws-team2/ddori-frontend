@@ -2,7 +2,7 @@ import { useEffect, useRef, type MouseEvent } from 'react'
 import { pushMessages } from '@/features/push/messages'
 import { usePushOptIn } from '@/features/push/use-push-opt-in'
 import { Button } from '@/shared/ui/Button'
-import { Icon } from '@/shared/ui/Icon'
+import { CardHeading } from '@/shared/ui/CardHeading'
 
 type Props = {
   role: 'CHILD' | 'GUARDIAN'
@@ -85,9 +85,6 @@ export function PushOptInCard({ role, placement }: Props) {
   // 켬은 역할 색의 체크, 알림이 오지 않으면 응답 대기와 같은 노란 경고. 빨강은 긴급에만 쓴다.
   const on = state === 'done' || state === 'granted'
   const off = !on && state !== 'prompt' && state !== 'subscribing'
-  const roleTile = child
-    ? 'bg-primary-soft text-primary-strong'
-    : 'bg-guardian-muted text-guardian-strong'
   let action = null
   if (state === 'prompt' || state === 'subscribing') {
     const busy = state === 'subscribing'
@@ -117,30 +114,23 @@ export function PushOptInCard({ role, placement }: Props) {
         child ? 'bg-primary-subtle' : 'bg-guardian-soft'
       }`}
     >
-      <div className="flex items-center gap-3">
-        <span
-          className={`flex size-11 shrink-0 items-center justify-center rounded-sm ${
-            off ? 'bg-warning-soft text-ink' : roleTile
-          }`}
+      <CardHeading
+        id={headingId}
+        icon={off ? 'warning' : on ? 'check' : 'bell'}
+        title={pushMessages.title}
+        tone={off ? 'warning' : child ? 'child' : 'guardian'}
+      >
+        {!live && <p className={textClass}>{text}</p>}
+        {/* 상태 문장이 나타나는 순간 읽히도록 모든 상태에서 붙여 둔다. */}
+        <p
+          ref={statusRef}
+          role="status"
+          tabIndex={-1}
+          className={`${textClass} empty:sr-only focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink`}
         >
-          <Icon name={off ? 'warning' : on ? 'check' : 'bell'} />
-        </span>
-        <div className="flex min-w-0 flex-col">
-          <h2 id={headingId} className="font-display text-card-title text-ink">
-            {pushMessages.title}
-          </h2>
-          {!live && <p className={textClass}>{text}</p>}
-          {/* 상태 문장이 나타나는 순간 읽히도록 모든 상태에서 붙여 둔다. */}
-          <p
-            ref={statusRef}
-            role="status"
-            tabIndex={-1}
-            className={`${textClass} empty:sr-only focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink`}
-          >
-            {live ? text : null}
-          </p>
-        </div>
-      </div>
+          {live ? text : null}
+        </p>
+      </CardHeading>
       {action}
     </section>
   )
