@@ -5,9 +5,24 @@ type ShelterCardProps = {
   name: string
   /** 거리나 주소 같은 보조 설명. 예: 350m, 도보 5분 */
   detail?: string
+  /**
+   * 보조 설명 모양. 기본(meta)은 작은 회색 글자다.
+   * distance 는 걸리는 시간이 잘 보이게 크고 진하게, address 는 한 줄로 줄이고 넘치면 말줄임한다.
+   */
+  detailVariant?: ShelterCardDetailVariant
   /** 넘기면 누를 수 있는 버튼으로 그려진다 */
   onClick?: () => void
+  /** 누를 수 있는 카드에서 고른 카드를 테두리로 강조하고 aria-pressed 로 알려 준다. 넘기지 않으면 aria-pressed 를 달지 않는다 */
+  selected?: boolean
   className?: string
+}
+
+export type ShelterCardDetailVariant = 'meta' | 'distance' | 'address'
+
+const detailClass: Record<ShelterCardDetailVariant, string> = {
+  meta: 'text-meta leading-snug text-ink-muted',
+  distance: 'text-label leading-snug font-bold text-ink',
+  address: 'truncate text-meta leading-snug text-ink-muted',
 }
 
 /**
@@ -18,7 +33,9 @@ type ShelterCardProps = {
 export function ShelterCard({
   name,
   detail,
+  detailVariant = 'meta',
   onClick,
+  selected,
   className,
 }: ShelterCardProps) {
   const baseClass = [
@@ -26,6 +43,7 @@ export function ShelterCard({
     onClick
       ? 'cursor-pointer transition-transform active:translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink'
       : '',
+    onClick && selected ? 'ring-2 ring-primary-strong' : '',
     className,
   ]
     .filter(Boolean)
@@ -44,7 +62,7 @@ export function ShelterCard({
           {name}
         </span>
         {detail ? (
-          <span className="mt-0.5 block text-meta leading-snug text-ink-muted">
+          <span className={`mt-0.5 block ${detailClass[detailVariant]}`}>
             {detail}
           </span>
         ) : null}
@@ -58,6 +76,7 @@ export function ShelterCard({
         type="button"
         onClick={onClick}
         aria-label={detail ? `${name}, ${detail}` : name}
+        aria-pressed={selected}
         className={baseClass}
       >
         {content}

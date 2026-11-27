@@ -66,7 +66,12 @@ export function ChildHomePage() {
 
   return (
     <main className="flex flex-col gap-3 pt-7.5 pb-4">
-      <Header role="child" name={name} badge={badge} />
+      {/* 재난 알림 화면(K-02~K-04)에서는 할 일에 집중하게 등급 배지를 빼고 이름만 둔다(#88). */}
+      <Header
+        role="child"
+        name={name}
+        badge={current.mode === 'alert' ? undefined : badge}
+      />
       <h1 className="sr-only">아이 화면</h1>
 
       {current.mode === 'loading' && (

@@ -34,5 +34,55 @@ describe('ShelterCard', () => {
     })
     await userEvent.click(button)
     expect(onClick).toHaveBeenCalledTimes(1)
+    expect(button).not.toHaveAttribute('aria-pressed')
+  })
+
+  it('detailVariant 로 보조 설명 모양을 바꾼다', () => {
+    const { rerender } = render(
+      <ShelterCard name="푸른체육관" detail="350m, 도보 5분" />,
+    )
+    expect(screen.getByText('350m, 도보 5분')).toHaveClass(
+      'text-meta',
+      'text-ink-muted',
+    )
+
+    rerender(
+      <ShelterCard
+        name="푸른체육관"
+        detail="350m, 도보 5분"
+        detailVariant="distance"
+      />,
+    )
+    expect(screen.getByText('350m, 도보 5분')).toHaveClass(
+      'text-label',
+      'font-bold',
+      'text-ink',
+    )
+
+    rerender(
+      <ShelterCard
+        name="푸른체육관"
+        detail="대구광역시 북구 아주 긴 주소 123"
+        detailVariant="address"
+      />,
+    )
+    expect(screen.getByText('대구광역시 북구 아주 긴 주소 123')).toHaveClass(
+      'truncate',
+    )
+  })
+
+  it('selected 를 넘기면 aria-pressed 와 테두리로 고른 카드를 알려 준다', () => {
+    const { rerender } = render(
+      <ShelterCard name="푸른체육관" onClick={() => {}} selected />,
+    )
+    const button = screen.getByRole('button', { name: '푸른체육관' })
+    expect(button).toHaveAttribute('aria-pressed', 'true')
+    expect(button).toHaveClass('ring-2', 'ring-primary-strong')
+
+    rerender(
+      <ShelterCard name="푸른체육관" onClick={() => {}} selected={false} />,
+    )
+    expect(button).toHaveAttribute('aria-pressed', 'false')
+    expect(button).not.toHaveClass('ring-2')
   })
 })

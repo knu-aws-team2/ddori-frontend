@@ -27,7 +27,7 @@ describe('TabBar', () => {
       [
         ['학습', '/child/learn'],
         ['홈', '/child'],
-        ['대피처', '/child/shelter'],
+        ['대피소', '/child/shelter'],
       ],
     ],
     [
@@ -36,7 +36,7 @@ describe('TabBar', () => {
       [
         ['기록', '/guardian/history'],
         ['홈', '/guardian'],
-        ['대피처', '/guardian/shelter'],
+        ['대피소', '/guardian/shelter'],
       ],
     ],
   ] as const)(
@@ -60,10 +60,10 @@ describe('TabBar', () => {
   it.each([
     ['child', '/child', '홈'],
     ['child', '/child/learn', '학습'],
-    ['child', '/child/shelter', '대피처'],
+    ['child', '/child/shelter', '대피소'],
     ['guardian', '/guardian', '홈'],
     ['guardian', '/guardian/history', '기록'],
-    ['guardian', '/guardian/shelter', '대피처'],
+    ['guardian', '/guardian/shelter', '대피소'],
   ] as const)(
     '%s 탭바는 %s 에서 %s 탭만 현재 탭으로 표시한다',
     (role, path, current) => {
@@ -102,12 +102,25 @@ describe('TabBar', () => {
 
   it('탭을 누르면 그 경로로 이동하고 현재 탭이 바뀐다', async () => {
     renderTabBar('child', '/child')
-    await userEvent.click(screen.getByRole('link', { name: '대피처' }))
+    await userEvent.click(screen.getByRole('link', { name: '대피소' }))
     expect(screen.getByTestId('location')).toHaveTextContent('/child/shelter')
-    expect(screen.getByRole('link', { name: '대피처' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: '대피소' })).toHaveAttribute(
       'aria-current',
       'page',
     )
+  })
+
+  it('글자와 아이콘은 두 역할 모두 진한 ink 색을 쓴다', () => {
+    const { unmount } = renderTabBar('child', '/child')
+    for (const link of screen.getAllByRole('link')) {
+      expect(link).toHaveClass('text-ink')
+      expect(link).not.toHaveClass('text-surface')
+    }
+    unmount()
+    renderTabBar('guardian', '/guardian')
+    for (const link of screen.getAllByRole('link')) {
+      expect(link).toHaveClass('text-ink')
+    }
   })
 
   it('화면 아래에 고정되고 폰 프레임 폭 안에 머문다', () => {

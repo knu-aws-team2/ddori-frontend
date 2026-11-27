@@ -73,6 +73,15 @@ describe('아이 메인의 재난 알림 흐름', () => {
     ).not.toBeInTheDocument()
   })
 
+  it('재난 알림 화면 헤더에는 이름만 있고 등급 배지는 없다', async () => {
+    renderHome()
+
+    await screen.findByRole('button', { name: '괜찮아요!' }, FIRST_SCREEN)
+    const header = within(document.querySelector('header') as HTMLElement)
+    expect(await header.findByText('김아이')).toBeInTheDocument()
+    expect(header.queryByText(/LV\./)).not.toBeInTheDocument()
+  })
+
   it('쉬운 말로 바뀌면 단어 풀이와 강조한 낱말을 보여 준다', async () => {
     renderHome()
 
@@ -320,6 +329,8 @@ describe('아이 메인 평상시 (K-01)', () => {
     ).toBeInTheDocument()
     // 탭바는 그대로 있다.
     expect(screen.getByRole('link', { name: '학습' })).toBeInTheDocument()
+    // 평상시 홈(K-01)은 등급 배지를 그대로 보여 준다.
+    expect(await screen.findByText('LV.1 새싹 대원')).toBeInTheDocument()
   })
 
   it('배지마다 이름과 받았는지를 읽어 주고, 못 받은 배지는 흐리게 보여 준다', async () => {
