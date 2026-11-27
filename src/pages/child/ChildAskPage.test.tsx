@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react'
+import { fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -78,10 +78,18 @@ describe('또또에게 묻기', () => {
     expect(
       screen.getByText('근거: 지진 국민행동요령, 화재 국민행동요령'),
     ).toBeInTheDocument()
+    expect(
+      screen.queryByRole('dialog', { name: '근거 자세히 보기' }),
+    ).not.toBeInTheDocument()
 
-    await user.click(screen.getByText('근거 자세히 보기'))
+    const openSources = screen.getByRole('button', { name: '근거 자세히 보기' })
+    await user.click(openSources)
 
-    const earthquakeLink = screen.getByRole('link', {
+    const sheet = screen.getByRole('dialog', { name: '근거 자세히 보기' })
+    expect(sheet).toHaveAttribute('aria-modal', 'true')
+    expect(document.body.style.overflow).toBe('hidden')
+
+    const earthquakeLink = within(sheet).getByRole('link', {
       name: '지진 국민행동요령',
     })
     expect(earthquakeLink).toHaveAttribute(
@@ -91,10 +99,64 @@ describe('또또에게 묻기', () => {
     expect(earthquakeLink).toHaveAttribute('target', '_blank')
     expect(earthquakeLink).toHaveAttribute('rel', 'noopener noreferrer')
     expect(
-      screen.getByText(
+      within(sheet).getByText(
         '“건물 밖으로 나갈 때에는 계단을 이용하여 신속하게 이동합니다. (엘리베이터 사용 금지)”',
       ),
     ).toBeInTheDocument()
+
+    await user.click(within(sheet).getByRole('button', { name: '닫기' }))
+    expect(
+      screen.queryByRole('dialog', { name: '근거 자세히 보기' }),
+    ).not.toBeInTheDocument()
+    expect(document.body.style.overflow).toBe('')
+    expect(openSources).toHaveFocus()
+  })
+
+  it('근거 바텀시트는 X 버튼, 바깥 영역 클릭, Esc 키로 닫을 수 있다', async () => {
+    const user = userEvent.setup()
+    renderWithProviders(routes, { initialEntries: ['/child/learn/ask'] })
+
+    await user.type(
+      screen.getByRole('textbox', { name: '또또에게 물어볼 말' }),
+      '엘리베이터 타도 돼?',
+    )
+    await user.click(screen.getByRole('button', { name: '물어보기' }))
+
+    expect(
+      await screen.findByText(
+        '지진이나 불이 나면 엘리베이터는 타지 않아요. 계단으로 나가요.',
+      ),
+    ).toBeInTheDocument()
+
+    const openSources = screen.getByRole('button', { name: '근거 자세히 보기' })
+
+    // 상단 X 버튼으로 닫기
+    await user.click(openSources)
+    const sheetByX = screen.getByRole('dialog', { name: '근거 자세히 보기' })
+    await user.click(
+      within(sheetByX).getByRole('button', { name: '근거 창 닫기' }),
+    )
+    expect(
+      screen.queryByRole('dialog', { name: '근거 자세히 보기' }),
+    ).not.toBeInTheDocument()
+
+    // 바깥 영역(dialog 자체) 클릭으로 닫기
+    await user.click(openSources)
+    const sheetByBackdrop = screen.getByRole('dialog', {
+      name: '근거 자세히 보기',
+    })
+    fireEvent.click(sheetByBackdrop)
+    expect(
+      screen.queryByRole('dialog', { name: '근거 자세히 보기' }),
+    ).not.toBeInTheDocument()
+
+    // Esc 키로 닫기
+    await user.click(openSources)
+    const sheetByEsc = screen.getByRole('dialog', { name: '근거 자세히 보기' })
+    fireEvent.keyDown(sheetByEsc, { key: 'Escape' })
+    expect(
+      screen.queryByRole('dialog', { name: '근거 자세히 보기' }),
+    ).not.toBeInTheDocument()
   })
 
   it('이전 답변이 도착해도 대기 중 작성한 다음 질문을 유지한다', async () => {

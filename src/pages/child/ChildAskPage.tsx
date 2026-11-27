@@ -1,6 +1,18 @@
-import { useState, type FormEvent, type ReactNode } from 'react'
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from 'react'
 import { Link } from 'react-router'
-import { type QaResponse, type QaSource, useAskToto } from '@/features/ask/api'
+import { type QaSource, useAskToto } from '@/features/ask/api'
+import { AskSourcesSheet } from '@/pages/child/AskSourcesSheet'
+import {
+  hasSourceDetails,
+  normalizeSources,
+  sourceLabel,
+} from '@/pages/child/ask-sources'
 import { ErrorCode, isApiError } from '@/shared/api/api-error'
 import { Bubble } from '@/shared/ui/Bubble'
 import { Button } from '@/shared/ui/Button'
@@ -39,27 +51,6 @@ function ThinkingDots() {
   )
 }
 
-function safeHttpUrl(url?: string): string | null {
-  if (!url) return null
-  try {
-    const parsed = new URL(url)
-    return parsed.protocol === 'http:' || parsed.protocol === 'https:'
-      ? parsed.toString()
-      : null
-  } catch {
-    return null
-  }
-}
-
-function sourceLabel(source: QaSource): string {
-  return source.title?.trim() || source.fileName?.trim() || ''
-}
-
-function normalizeSources(data: QaResponse): QaSource[] {
-  if (!data.grounded) return []
-  return (data.sources ?? []).filter((source) => Boolean(sourceLabel(source)))
-}
-
 function askErrorMessage(error: unknown): string {
   if (isApiError(error)) {
     if (error.kind === 'network') {
@@ -75,8 +66,15 @@ function askErrorMessage(error: unknown): string {
   return '지금은 대답하기 어려워요. 조금 뒤에 다시 물어봐요.'
 }
 
-function AskSourcesFooter({ data }: { data: QaResponse }) {
-  const sources = normalizeSources(data)
+function AskSourcesFooter({
+  sources,
+  hasDetails,
+  onOpenDetails,
+}: {
+  sources: QaSource[]
+  hasDetails: boolean
+  onOpenDetails: () => void
+}) {
   if (sources.length === 0) {
     return (
       <span className="inline-block rounded-full bg-accent-soft px-2.5 py-0.5 text-caption text-ink">
@@ -86,11 +84,6 @@ function AskSourcesFooter({ data }: { data: QaResponse }) {
   }
 
   const labels = sources.map(sourceLabel)
-  const hasDetails = sources.some(
-    (source) =>
-      Boolean(safeHttpUrl(source.sourceUrl)) ||
-      (source.quotes?.some((quote) => quote.trim().length > 0) ?? false),
-  )
 
   return (
     <div>
@@ -98,46 +91,16 @@ function AskSourcesFooter({ data }: { data: QaResponse }) {
         근거: {labels.join(', ')}
       </span>
       {hasDetails ? (
-        <details className="mt-1">
-          <summary className="inline-flex min-h-11 cursor-pointer items-center text-caption font-medium text-ink-muted underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink">
+        <div className="mt-1">
+          <button
+            type="button"
+            onClick={onOpenDetails}
+            className="inline-flex min-h-11 cursor-pointer items-center gap-1 text-caption font-medium text-ink-muted underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+          >
             근거 자세히 보기
-          </summary>
-          <ul className="mt-1 flex flex-col gap-2">
-            {sources.map((source, index) => {
-              const label = sourceLabel(source)
-              const href = safeHttpUrl(source.sourceUrl)
-              const quotes = (source.quotes ?? []).filter(
-                (quote) => quote.trim().length > 0,
-              )
-              return (
-                <li
-                  key={`${source.fileName ?? label}-${index}`}
-                  className="rounded-sm bg-surface/80 px-3 py-2 text-caption text-ink"
-                >
-                  {href ? (
-                    <a
-                      href={href}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex min-h-11 items-center font-semibold text-tab-active underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
-                    >
-                      {label}
-                    </a>
-                  ) : (
-                    <p className="font-semibold text-ink">{label}</p>
-                  )}
-                  {quotes.length > 0 ? (
-                    <ul className="mt-1 flex flex-col gap-1 text-ink-muted">
-                      {quotes.map((quote, quoteIndex) => (
-                        <li key={quoteIndex}>“{quote}”</li>
-                      ))}
-                    </ul>
-                  ) : null}
-                </li>
-              )
-            })}
-          </ul>
-        </details>
+            <Icon name="arrow-right" size={14} />
+          </button>
+        </div>
       ) : null}
     </div>
   )
@@ -149,13 +112,32 @@ export function ChildAskPage() {
   const [asked, setAsked] = useState('')
   // 보낸 질문 수. 같은 문장을 다시 물어도 말풍선이 다시 나타나게 key 로 쓴다
   const [turn, setTurn] = useState(0)
+  const [sourcesOpen, setSourcesOpen] = useState(false)
+  const responseRef = useRef<HTMLDivElement>(null)
   const ask = useAskToto()
+
+  const sources = ask.data ? normalizeSources(ask.data) : []
+  const canOpenSources = hasSourceDetails(sources)
+
+  useEffect(() => {
+    if (!ask.data) return
+    const el = responseRef.current
+    if (!el || typeof el.scrollIntoView !== 'function') return
+    const reduceMotion =
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    el.scrollIntoView({
+      behavior: reduceMotion ? 'auto' : 'smooth',
+      block: 'nearest',
+    })
+  }, [ask.data, turn])
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
     const text = question.trim()
     if (!text || ask.isPending) return
     setAsked(text)
+    setSourcesOpen(false)
     setTurn((n) => n + 1)
     ask.mutate(text, {
       onSuccess: () =>
@@ -175,7 +157,13 @@ export function ChildAskPage() {
         ? {
             key: `answer-${turn}`,
             content: ask.data.answer?.trim() || FALLBACK_ANSWER,
-            footer: <AskSourcesFooter data={ask.data} />,
+            footer: (
+              <AskSourcesFooter
+                sources={sources}
+                hasDetails={canOpenSources}
+                onOpenDetails={() => setSourcesOpen(true)}
+              />
+            ),
           }
         : null
 
@@ -211,7 +199,11 @@ export function ChildAskPage() {
         </Button>
       </form>
 
-      <div aria-live="polite" className="mt-6 flex flex-col gap-3">
+      <div
+        ref={responseRef}
+        aria-live="polite"
+        className="mt-6 flex scroll-mb-[calc(136px+env(safe-area-inset-bottom))] flex-col gap-3"
+      >
         {asked ? (
           <p
             key={turn}
@@ -234,6 +226,13 @@ export function ChildAskPage() {
       <p className="mt-8 text-center text-meta text-ink-muted">
         위험할 때는 또또에게 묻지 말고 119에 전화해요.
       </p>
+
+      {sourcesOpen && !ask.isPending && !ask.isError && canOpenSources ? (
+        <AskSourcesSheet
+          sources={sources}
+          onClose={() => setSourcesOpen(false)}
+        />
+      ) : null}
     </main>
   )
 }
