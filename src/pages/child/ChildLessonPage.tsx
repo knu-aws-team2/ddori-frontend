@@ -1,7 +1,11 @@
-import { useEffect, useReducer, useRef, type ReactNode } from 'react'
+import { useEffect, useReducer, useRef, useState, type ReactNode } from 'react'
 import { Link, Navigate, useParams } from 'react-router'
 import type { LessonDetail } from '@/entities/training/api'
-import { useCompleteLesson, useLesson } from '@/features/training/api'
+import {
+  useCompleteLesson,
+  useLesson,
+  useTrainingSections,
+} from '@/features/training/api'
 import {
   currentQuestion,
   isCorrect,
@@ -15,6 +19,8 @@ import {
   LessonResult,
   LessonResultPending,
 } from '@/features/training/ui/LessonResult'
+import { LessonIntro } from '@/features/training/ui/LessonIntro'
+import { LessonTag } from '@/features/training/ui/LessonTag'
 import { LockChecking } from '@/features/training/ui/LockChecking'
 import { QuestionCard } from '@/features/training/ui/QuestionCard'
 import { useLearningLock } from '@/features/training/use-learning-lock'
@@ -84,6 +90,21 @@ function LessonPlay({
     : '/child/learn'
   const finished = isFinished(session)
   const title = lesson.title ?? ''
+  const step = lesson.step ?? 1
+  const sectionCode = lesson.sectionCode ?? ''
+  // 재난 이름은 레슨 응답에 없어서 섹션 목록에서 찾는다. 학습 탭에서 왔으면 이미 받아 둔 목록이다.
+  const { data: sections } = useTrainingSections()
+  const group =
+    sections?.find((s) => s.code === sectionCode)?.disasterGroup ?? undefined
+  // 아직 끝내지 않은 레슨에 들어올 때만 인트로를 띄운다(#153). 다시 하는 레슨은 바로 문제로 간다.
+  // show: 인트로만 보인다 → leaving: 인트로가 걷히며 문제가 들어온다 → gone
+  const [intro, setIntro] = useState<'show' | 'leaving' | 'gone'>(() =>
+    lesson.status === 'AVAILABLE' &&
+    !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+      ? 'show'
+      : 'gone',
+  )
+  const tagTitleRef = useRef<HTMLSpanElement>(null)
 
   // 처음 맞힌 순간 응원하는 또또 그림을 그때 불러오면 잠깐 비어 보인다. 문제를 푸는 동안 미리 받아 둔다.
   useEffect(() => {
@@ -123,33 +144,55 @@ function LessonPlay({
 
   return (
     <>
-      <h1 className="sr-only">
-        {lesson.step ?? 1}번째 레슨 {title}
-      </h1>
-      <TopBar
-        backTo={backTo}
-        done={session.correctIds.length}
-        total={session.total}
-      />
-      {/* 같은 문제를 다시 풀 때도 보기 상태가 비워지게 index를 key에 넣는다 */}
-      <div className={`pt-2 ${answered ? 'pb-72' : 'pb-10'}`}>
-        <QuestionCard
-          key={`${question.id}-${session.index}`}
-          question={question}
-          picked={session.picked}
-          retry={isRetry(session)}
-          onAnswer={(picked) => dispatch({ type: 'answer', picked })}
+      <div inert={intro !== 'gone'}>
+        <TopBar
+          backTo={backTo}
+          done={session.correctIds.length}
+          total={session.total}
         />
+        <LessonTag
+          sectionCode={sectionCode}
+          group={group}
+          step={step}
+          title={title}
+          titleRef={tagTitleRef}
+          hideTitle={intro !== 'gone'}
+          playIcon={intro !== 'show'}
+        />
+        {/* 인트로가 걷히기 시작할 때 문제를 그려서, 문제가 옆에서 들어오는 움직임이 그때 보이게 한다 */}
+        {intro === 'show' ? null : (
+          // 같은 문제를 다시 풀 때도 보기 상태가 비워지게 index를 key에 넣는다
+          <div className={`pt-4 ${answered ? 'pb-72' : 'pb-10'}`}>
+            <QuestionCard
+              key={`${question.id}-${session.index}`}
+              question={question}
+              picked={session.picked}
+              retry={isRetry(session)}
+              onAnswer={(picked) => dispatch({ type: 'answer', picked })}
+            />
+          </div>
+        )}
+        {answered ? (
+          <AnswerFeedback
+            key={session.index}
+            correct={correct}
+            explanation={question.explanation ?? ''}
+            willRetry={!correct}
+            onNext={() => dispatch({ type: 'next' })}
+          />
+        ) : null}
       </div>
-      {answered ? (
-        <AnswerFeedback
-          key={session.index}
-          correct={correct}
-          explanation={question.explanation ?? ''}
-          willRetry={!correct}
-          onNext={() => dispatch({ type: 'next' })}
+      {intro === 'gone' ? null : (
+        <LessonIntro
+          sectionCode={sectionCode}
+          group={group}
+          step={step}
+          title={title}
+          targetRef={tagTitleRef}
+          onLeave={() => setIntro('leaving')}
+          onDone={() => setIntro('gone')}
         />
-      ) : null}
+      )}
     </>
   )
 }
