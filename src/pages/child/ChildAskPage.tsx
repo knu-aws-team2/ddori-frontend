@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useState, type FormEvent, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { type QaResponse, type QaSource, useAskToto } from '@/features/ask/api'
 import { ErrorCode, isApiError } from '@/shared/api/api-error'
@@ -9,6 +9,35 @@ import { Icon } from '@/shared/ui/Icon'
 const MAX_LENGTH = 200
 const FALLBACK_ANSWER =
   '잘 모르겠어요. 확실하지 않은 내용은 가까운 어른에게 물어봐요.'
+
+/*
+ * 말풍선은 꼬리 쪽에서 짧게 커지며 나타난다(#128). @starting-style 은 처음 마운트될 때만 돌아서
+ * 질문은 key, 또또 답은 상태마다 bodyKey 를 바꿔 또또 그림은 두고 말풍선 몸통만 다시 마운트한다.
+ * 움직임을 줄이는 설정에서는 scale 을 빼고 opacity 만 남긴다.
+ */
+const BUBBLE_IN =
+  'transition-[opacity,scale] ease-snappy starting:opacity-0 motion-safe:starting:scale-96'
+const QUESTION_IN = `origin-bottom-right duration-200 ${BUBBLE_IN}`
+const ANSWER_IN = `origin-bottom-left duration-240 ${BUBBLE_IN}`
+const THINKING_DOT_DELAYS = [0, 160, 320]
+
+/** 답을 기다리는 동안의 말풍선 내용. 점은 눈으로만 보고, 스크린 리더는 문장을 읽는다 */
+function ThinkingDots() {
+  return (
+    <>
+      <span className="sr-only">행동요령을 찾아보고 있어요.</span>
+      <span aria-hidden="true" className="flex h-lh items-center gap-1.5">
+        {THINKING_DOT_DELAYS.map((delay) => (
+          <span
+            key={delay}
+            className="size-2 rounded-full bg-ink animate-thinking-dot motion-reduce:animate-none"
+            style={{ animationDelay: `${delay}ms` }}
+          />
+        ))}
+      </span>
+    </>
+  )
+}
 
 function safeHttpUrl(url?: string): string | null {
   if (!url) return null
@@ -118,6 +147,8 @@ function AskSourcesFooter({ data }: { data: QaResponse }) {
 export function ChildAskPage() {
   const [question, setQuestion] = useState('')
   const [asked, setAsked] = useState('')
+  // 보낸 질문 수. 같은 문장을 다시 물어도 말풍선이 다시 나타나게 key 로 쓴다
+  const [turn, setTurn] = useState(0)
   const ask = useAskToto()
 
   const submit = (event: FormEvent) => {
@@ -125,11 +156,28 @@ export function ChildAskPage() {
     const text = question.trim()
     if (!text || ask.isPending) return
     setAsked(text)
+    setTurn((n) => n + 1)
     ask.mutate(text, {
       onSuccess: () =>
         setQuestion((current) => (current === question ? '' : current)),
     })
   }
+
+  const response: {
+    key: string
+    content: ReactNode
+    footer?: ReactNode
+  } | null = ask.isPending
+    ? { key: `pending-${turn}`, content: <ThinkingDots /> }
+    : ask.isError
+      ? { key: `error-${turn}`, content: askErrorMessage(ask.error) }
+      : ask.data
+        ? {
+            key: `answer-${turn}`,
+            content: ask.data.answer?.trim() || FALLBACK_ANSWER,
+            footer: <AskSourcesFooter data={ask.data} />,
+          }
+        : null
 
   return (
     <main className="pt-7.5">
@@ -165,17 +213,20 @@ export function ChildAskPage() {
 
       <div aria-live="polite" className="mt-6 flex flex-col gap-3">
         {asked ? (
-          <p className="ml-auto max-w-[80%] rounded-lg rounded-br-sm bg-info-soft px-4 py-3 text-label text-ink">
+          <p
+            key={turn}
+            className={`ml-auto max-w-[80%] rounded-lg rounded-br-sm bg-info-soft px-4 py-3 text-label text-ink ${QUESTION_IN}`}
+          >
             {asked}
           </p>
         ) : null}
-        {ask.isPending ? (
-          <Bubble>행동요령을 찾아보고 있어요.</Bubble>
-        ) : ask.isError ? (
-          <Bubble>{askErrorMessage(ask.error)}</Bubble>
-        ) : ask.data ? (
-          <Bubble footer={<AskSourcesFooter data={ask.data} />}>
-            {ask.data.answer?.trim() || FALLBACK_ANSWER}
+        {response ? (
+          <Bubble
+            bodyKey={response.key}
+            bodyClassName={ANSWER_IN}
+            footer={response.footer}
+          >
+            {response.content}
           </Bubble>
         ) : null}
       </div>
