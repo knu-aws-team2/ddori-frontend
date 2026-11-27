@@ -6,6 +6,7 @@ type RoleCopy = {
   granted: string
   denied: string
   iosBrowser: string
+  samsungBrowser: string
   unsupported: string
   unavailable: string
   error: string
@@ -23,6 +24,8 @@ export const pushMessages = {
     denied: '알림이 꺼져 있어요. 어른에게 설정에서 켜 달라고 해요.',
     iosBrowser:
       '홈 화면에 추가하면 알림을 받을 수 있어요. 공유 버튼을 누르고 홈 화면에 추가를 골라요.',
+    samsungBrowser:
+      '삼성 인터넷에서는 알림이 안 올 수 있어요. 어른에게 크롬으로 설치해 달라고 해요.',
     unsupported: '이 브라우저에서는 알림을 받을 수 없어요.',
     unavailable: '지금은 알림을 켤 수 없어요. 잠시 뒤에 다시 해 봐요.',
     error: '알림을 켜지 못했어요. 인터넷을 확인하고 다시 눌러 줘요.',
@@ -35,6 +38,8 @@ export const pushMessages = {
     denied: '알림이 꺼져 있어요. 휴대폰 설정에서 또리 알림을 켜 주세요.',
     iosBrowser:
       '홈 화면에 추가하면 알림을 받을 수 있어요. 공유 버튼을 누르고 홈 화면에 추가를 골라 주세요.',
+    samsungBrowser:
+      '삼성 인터넷에서는 알림이 안 올 수 있어요. 크롬에서 열고 메뉴의 앱 설치로 설치해 주세요.',
     unsupported:
       '이 브라우저에서는 알림을 받을 수 없어요. 크롬이나 사파리로 열어 주세요.',
     unavailable: '지금은 알림을 켤 수 없어요. 잠시 뒤에 다시 해 주세요.',

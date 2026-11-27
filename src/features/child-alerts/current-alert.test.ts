@@ -3,6 +3,7 @@ import { REPLIED_ALERT_HOLD_MS } from '@/entities/alert/latest'
 import {
   isAlertShowing,
   replyHoldEndsAt,
+  safeDismissSignature,
 } from '@/features/child-alerts/current-alert'
 
 const NOW = Date.UTC(2026, 10, 25, 1, 0, 0)
@@ -44,5 +45,22 @@ describe('replyHoldEndsAt, isAlertShowing', () => {
 
   it('응답 시각을 읽지 못하면 계속 보여 준다', () => {
     expect(replyHoldEndsAt({ status: 'HELP', respondedAt: '모름' })).toBeNull()
+  })
+})
+
+describe('safeDismissSignature', () => {
+  it('SAFE 응답일 때만 닫기 식별자를 만들고, 알림 id 나 응답 시각이 바뀌면 달라진다', () => {
+    expect(
+      safeDismissSignature(null, 'SAFE', '2026-11-25T01:00:00Z'),
+    ).toBeNull()
+    expect(safeDismissSignature(5, null, '2026-11-25T01:00:00Z')).toBeNull()
+    expect(safeDismissSignature(5, 'HELP', '2026-11-25T01:00:00Z')).toBeNull()
+
+    const first = safeDismissSignature(5, 'SAFE', '2026-11-25T01:00:00Z')
+    const later = safeDismissSignature(5, 'SAFE', '2026-11-25T01:05:00Z')
+    const nextAlert = safeDismissSignature(6, 'SAFE', '2026-11-25T01:00:00Z')
+    expect(first).toBe('5:2026-11-25T01:00:00Z')
+    expect(later).not.toBe(first)
+    expect(nextAlert).not.toBe(first)
   })
 })

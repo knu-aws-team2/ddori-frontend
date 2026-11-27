@@ -39,11 +39,13 @@ describe('AdminMockAlertsPage (/admin/mock-alerts)', () => {
     expect(within(historyList).getByText('MOCK-seed-rain')).toBeInTheDocument()
   })
 
-  it('시나리오 프리셋을 누르면 폼 값과 행동 카드 안내가 바뀐다', async () => {
+  it('시나리오 프리셋을 누르면 폼 값과 행동 카드 상태가 바뀐다', async () => {
     const user = userEvent.setup()
     renderMockAlertsPage()
 
     await screen.findByRole('heading', { level: 1, name: '모의 재난문자 발송' })
+
+    expect(screen.getByText('행동 카드 4장')).toBeInTheDocument()
 
     await user.click(
       screen.getByRole('button', { name: '미세먼지 (카드 없음)' }),
@@ -51,31 +53,27 @@ describe('AdminMockAlertsPage (/admin/mock-alerts)', () => {
 
     expect(screen.getByLabelText('수신 지역')).toHaveValue('대구광역시 전체')
     expect(screen.getByLabelText('재난 종류')).toHaveValue('미세먼지')
-    expect(
-      screen.getByText('행동 카드 묶음이 없어 쉬운 말 안내만 보여요.'),
-    ).toBeInTheDocument()
+    expect(screen.getByText('행동 카드 없음')).toBeInTheDocument()
   })
 
-  it('지역 드롭다운에서 시도와 시군구를 골라 수신 지역에 채우고 쉼표로 추가할 수 있다', async () => {
+  it('지역 드롭다운에서 시도와 시군구를 골라 수신 지역에 적용하고 추가할 수 있다', async () => {
     const user = userEvent.setup()
     renderMockAlertsPage()
 
     const sidoSelect = await screen.findByLabelText('시도 선택')
     await user.selectOptions(sidoSelect, '대구광역시')
 
-    const replaceRegion = screen.getByRole('button', {
-      name: '선택한 지역으로 변경',
-    })
-    await user.click(replaceRegion)
+    const applyRegion = screen.getByRole('button', { name: '적용' })
+    await user.click(applyRegion)
     expect(screen.getByLabelText('수신 지역')).toHaveValue('대구광역시 전체')
 
     const sigunguSelect = screen.getByLabelText('시군구 선택')
     await user.selectOptions(sigunguSelect, '대구광역시 북구')
-    await user.click(replaceRegion)
+    await user.click(applyRegion)
     expect(screen.getByLabelText('수신 지역')).toHaveValue('대구광역시 북구')
 
     await user.selectOptions(sigunguSelect, '대구광역시 중구')
-    await user.click(screen.getByRole('button', { name: '쉼표로 추가' }))
+    await user.click(screen.getByRole('button', { name: '추가' }))
     expect(screen.getByLabelText('수신 지역')).toHaveValue(
       '대구광역시 북구, 대구광역시 중구',
     )
@@ -92,11 +90,11 @@ describe('AdminMockAlertsPage (/admin/mock-alerts)', () => {
     )
 
     expect(await screen.findByRole('status')).toHaveTextContent(
-      '새 모의 재난문자를 보냈어요.',
+      '모의 재난문자를 보냈어요.',
     )
 
     const duplicateButtons = await screen.findAllByRole('button', {
-      name: '같은 번호로 채우기',
+      name: '같은 번호 채우기',
     })
     await user.click(duplicateButtons[0])
 
@@ -107,7 +105,7 @@ describe('AdminMockAlertsPage (/admin/mock-alerts)', () => {
     )
 
     expect(await screen.findByRole('status')).toHaveTextContent(
-      '같은 일련번호의 알림이 이미 있어 새로 만들지 않았어요.',
+      '같은 일련번호의 알림이 이미 있어요.',
     )
   })
 
@@ -138,7 +136,7 @@ describe('AdminMockAlertsPage (/admin/mock-alerts)', () => {
     renderMockAlertsPage()
 
     expect(
-      await screen.findByText('아직 보낸 모의 재난문자가 없어요'),
+      await screen.findByText('보낸 모의 재난문자가 없어요'),
     ).toBeInTheDocument()
   })
 

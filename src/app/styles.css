@@ -59,12 +59,13 @@
   --color-map-to: #bfe3f5; /* placeholder/지도 그라디언트 끝 */
 
   /* ── 글꼴 ── */
-  --font-display: 'Jua', 'Pretendard Variable', Pretendard, sans-serif; /* 제목, 버튼, 카드 제목 */
+  --font-display:
+    'Jua', 'Pretendard Variable', Pretendard, sans-serif; /* 제목, 버튼, 카드 제목 */
   --font-logo:
     'Cafe24 Ssurround', 'Jua', 'Pretendard Variable', Pretendard, sans-serif; /* 시작화면 로고에만 쓴다 */
   --font-sans:
-    'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, system-ui,
-    'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif; /* 본문 (Figma의 Noto Sans KR 대체) */
+    'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont,
+    system-ui, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif; /* 본문 (Figma의 Noto Sans KR 대체) */
 
   /* ── 글자 크기 ── */
   --text-caption: 12px; /* 탭 글자, 배지, 근거 태그 */
@@ -103,7 +104,54 @@
   --shadow-thumb: 0 2px 6px 0 rgb(0 0 0 / 0.12); /* Segmented 선택된 칸 */
 
   /* ── 움직임 ── */
+  /* 움직임을 줄이는 설정에서는 쓰는 곳에서 motion-reduce:animate-none 으로 끈다. 내용과 상태는 그대로 보인다. */
+  /* 등장, 누름: 빨리 움직이고 부드럽게 멈춘다 */
+  --ease-snappy: cubic-bezier(0.23, 1, 0.32, 1);
+  /* 살짝 넘쳤다 돌아오는 튀어나옴 */
+  --ease-pop: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-shake: cubic-bezier(0.36, 0.07, 0.19, 0.97); /* 좌우 흔들기 */
+
   --animate-sheet-up: sheet-up 280ms cubic-bezier(0.16, 1, 0.3, 1); /* 정답, 오답 피드백 */
+  --animate-question-in: question-in 260ms var(--ease-snappy) both; /* 새 문제가 옆에서 들어온다 */
+  --animate-option-pop: option-pop 260ms var(--ease-snappy); /* 맞힌 보기 */
+  --animate-option-shake: option-shake 320ms var(--ease-shake); /* 틀린 보기 */
+  /* 알림을 켠 카드가 접혀 사라진다. 길이를 바꾸면 PushOptInCard 의 COLLAPSE_MS 도 바꾼다 */
+  --animate-collapse: collapse 360ms var(--ease-snappy) forwards;
+  --animate-toto-hop: toto-hop 420ms var(--ease-snappy); /* 맞혔을 때 또또가 한 번 뛴다 */
+  --animate-toto-tilt: toto-tilt 240ms var(--ease-snappy) both; /* 틀렸을 때 또또가 고개를 갸웃한다 */
+  --animate-icon-pop: icon-pop 320ms var(--ease-pop) 120ms both; /* 시트가 올라온 뒤 아이콘이 튀어나온다 */
+
+  /* 레슨 결과. 하나씩 나오고 잠깐 쉰 뒤 다음이 나온다. 차례(delay)는 쓰는 곳에서 style 의 animationDelay 로 정한다 */
+  --animate-result-in: result-in 450ms var(--ease-snappy) both; /* 히어로 카드 */
+  --animate-rise-in: rise-in 450ms var(--ease-snappy) both; /* 제목, 카드, 버튼이 올라온다 */
+  --animate-pop-in: pop-in 500ms var(--ease-pop) both; /* 또또, 만점 칭찬이 튀어나온다 */
+  --animate-land: land 360ms var(--ease-pop); /* 다 센 포인트 숫자가 한 번 커졌다 앉는다 */
+  /* 레벨이 오르면 레벨 카드가 올라온 뒤 한 번 커진다. delay 는 두 개("2900ms, 3400ms")를 준다 */
+  --animate-level-in:
+    rise-in 450ms var(--ease-snappy) both, option-pop 360ms var(--ease-snappy);
+
+  /* 새 배지 축하 창. 배지는 섹션마다 한 번만 받아서 이 화면만 화려하게 둔다 */
+  --animate-fade-in: fade-in 300ms var(--ease-snappy) both; /* 창 뒤 어두운 배경 */
+  --animate-badge-in: badge-in 750ms var(--ease-snappy) 200ms both; /* 배지가 돌며 커졌다 앉는다 */
+  /* 배지 뒤 빛줄기: 퍼지며 나타난 뒤 천천히 돈다 */
+  --animate-rays:
+    rays-in 900ms var(--ease-snappy) 150ms both, spin 16s linear 1050ms infinite;
+  /* 레슨 목록으로 돌아왔을 때 방금 찍힌 도장. 화면이 자리 잡은 뒤 쾅 찍히고 테두리가 퍼진다 */
+  /* 화면이 자리 잡은 뒤(450ms) 크게 떠올라 870ms 에 쾅 찍힌다. 테두리 퍼짐과 배너 흔들림은 찍히는 순간에 맞춘다 */
+  --animate-stamp: stamp 700ms 450ms both;
+  --animate-stamp-ring: stamp-ring 560ms var(--ease-snappy) 870ms forwards;
+  --animate-stamp-jolt: stamp-jolt 260ms var(--ease-snappy) 870ms;
+  --animate-twinkle: twinkle 1100ms var(--ease-snappy) 2 both; /* 배지 둘레 반짝이 */
+  --animate-confetti: confetti 1700ms both; /* 색종이. 터지고 떨어진다 */
+
+  /*
+   * 홈 히어로: 또또 뒤 원에서 같은 색 원이 퍼져 나간다(#109).
+   * 퍼지는 원은 "알림이 왔다"로 읽혀서 재난 알림에서만 몇 번 반복하고, 평상시와 괜찮아요 뒤에는 한 번만 옅게 퍼진다.
+   * 원 뒤에서 scale(1)로 시작해서 시작 전과 끝난 뒤에는 보이지 않는다. 차례(delay)는 쓰는 곳에서 정한다.
+   */
+  --animate-hero-ripple: hero-ripple 1800ms var(--ease-snappy) 3 forwards; /* 재난 알림. 3번 퍼지고 멈춘다 */
+  --animate-hero-ripple-soft: hero-ripple-soft 1600ms var(--ease-snappy) 200ms
+    forwards; /* 평상시 첫 방문, 괜찮아요 뒤 */
 
   @keyframes sheet-up {
     from {
@@ -113,6 +161,224 @@
     to {
       transform: translateY(0);
       opacity: 1;
+    }
+  }
+
+  /* 부모 flex 의 gap-3(0.75rem)만큼 아래 margin 을 줄여 사라진 자리에 빈칸이 남지 않게 한다 */
+  @keyframes collapse {
+    to {
+      grid-template-rows: 0fr;
+      opacity: 0;
+      margin-bottom: -0.75rem;
+    }
+  }
+
+  /* 화면 좌우 여백(24px) 안에서만 움직여 가로 스크롤이 생기지 않는다 */
+  @keyframes question-in {
+    from {
+      transform: translateX(24px);
+      opacity: 0;
+    }
+  }
+
+  @keyframes option-pop {
+    40% {
+      transform: scale(1.06);
+    }
+  }
+
+  @keyframes option-shake {
+    20% {
+      transform: translateX(-6px);
+    }
+    40% {
+      transform: translateX(6px);
+    }
+    60% {
+      transform: translateX(-4px);
+    }
+    80% {
+      transform: translateX(4px);
+    }
+  }
+
+  @keyframes toto-hop {
+    35% {
+      transform: translateY(-12px);
+    }
+    65% {
+      transform: translateY(0);
+    }
+    82% {
+      transform: translateY(-3px);
+    }
+  }
+
+  @keyframes toto-tilt {
+    to {
+      transform: rotate(-8deg);
+    }
+  }
+
+  @keyframes result-in {
+    from {
+      transform: scale(0.96);
+      opacity: 0;
+    }
+  }
+
+  @keyframes rise-in {
+    from {
+      transform: translateY(16px);
+      opacity: 0;
+    }
+  }
+
+  @keyframes pop-in {
+    from {
+      transform: scale(0.6);
+      opacity: 0;
+    }
+  }
+
+  @keyframes land {
+    40% {
+      transform: scale(1.18);
+    }
+  }
+
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @keyframes badge-in {
+    from {
+      transform: scale(0.3) rotate(-20deg);
+      opacity: 0;
+    }
+    60% {
+      transform: scale(1.12) rotate(6deg);
+      opacity: 1;
+    }
+  }
+
+  @keyframes rays-in {
+    from {
+      transform: scale(0.6) rotate(-30deg);
+      opacity: 0;
+    }
+  }
+
+  @keyframes spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  /*
+   * 크게 떠 있다가(나타남) 점점 빨라지며 내려찍고(easeInQuad, easings.net) 살짝 눌렸다 앉는다(ease-out).
+   * 구간마다 easing 을 따로 줘야 큰 도장이 눈에 보인다. 한 곡선만 쓰면 처음 몇 프레임에 다 줄어든다.
+   */
+  @keyframes stamp {
+    from {
+      transform: scale(2.6) rotate(-16deg);
+      opacity: 0;
+      animation-timing-function: var(--ease-snappy);
+    }
+    25% {
+      transform: scale(2.4) rotate(-12deg);
+      opacity: 1;
+      animation-timing-function: cubic-bezier(0.11, 0, 0.5, 0);
+    }
+    60% {
+      transform: scale(0.85) rotate(0deg);
+      animation-timing-function: var(--ease-pop);
+    }
+  }
+
+  /* 도장이 찍히는 순간 배너가 아래로 살짝 눌렸다 돌아온다 */
+  @keyframes stamp-jolt {
+    35% {
+      transform: translateY(3px);
+    }
+  }
+
+  @keyframes stamp-ring {
+    from {
+      transform: scale(1);
+      opacity: 0.8;
+    }
+    to {
+      transform: scale(2.6);
+      opacity: 0;
+    }
+  }
+
+  @keyframes twinkle {
+    from {
+      transform: scale(0.2);
+      opacity: 0;
+    }
+    50% {
+      transform: scale(1);
+      opacity: 1;
+    }
+    to {
+      transform: scale(0.2);
+      opacity: 0;
+    }
+  }
+
+  /*
+   * 색종이 한 조각. 조각마다 style 로 --x, --y(터지는 곳), --r(도는 각도)을 준다.
+   * 앞 35% 는 빠르게 터지고(ease-out), 뒤는 점점 빨라지며 떨어진다(easeInQuad, easings.net).
+   */
+  @keyframes confetti {
+    from {
+      transform: translate(0, 0) rotate(0deg) scale(0.6);
+      opacity: 1;
+      animation-timing-function: var(--ease-snappy);
+    }
+    35% {
+      transform: translate(var(--x), var(--y)) rotate(calc(var(--r) * 0.4));
+      opacity: 1;
+      animation-timing-function: cubic-bezier(0.11, 0, 0.5, 0);
+    }
+    to {
+      transform: translate(calc(var(--x) * 1.15), calc(var(--y) + 180px))
+        rotate(var(--r));
+      opacity: 0;
+    }
+  }
+
+  @keyframes icon-pop {
+    from {
+      transform: scale(0.5);
+      opacity: 0;
+    }
+  }
+
+  @keyframes hero-ripple {
+    from {
+      transform: scale(1);
+      opacity: 0.55;
+    }
+    to {
+      transform: scale(1.35);
+      opacity: 0;
+    }
+  }
+
+  @keyframes hero-ripple-soft {
+    from {
+      transform: scale(1);
+      opacity: 0.4;
+    }
+    to {
+      transform: scale(1.25);
+      opacity: 0;
     }
   }
 }

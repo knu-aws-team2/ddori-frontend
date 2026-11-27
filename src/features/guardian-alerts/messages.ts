@@ -51,6 +51,7 @@ export const guardianAlertMessages = {
   heroIdle: '안녕! 나는 안전친구 리리야',
   heroIdleBody: '재난문자가 오면 알려 드려요!',
   heroWaitingReminded: (count: number) => `응답 기다리는 중, 재알림 ${count}회`,
+  confirmSafe: '확인했어요',
   recordsHeading: '최근 기록',
   childrenHeading: '아이별 상태',
   guardianBadge: (childName: string) => `${childName} 보호자`,

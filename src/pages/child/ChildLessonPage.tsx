@@ -20,6 +20,7 @@ import { LockedCard } from '@/features/training/ui/LockedCard'
 import { QuestionCard } from '@/features/training/ui/QuestionCard'
 import { useLearningLock } from '@/features/training/use-learning-lock'
 import { isApiError } from '@/shared/api/api-error'
+import totoCheer from '@/shared/assets/characters/toto-cheer.png'
 import { Button } from '@/shared/ui/Button'
 import { Icon } from '@/shared/ui/Icon'
 
@@ -84,6 +85,11 @@ function LessonPlay({
   const finished = isFinished(session)
   const title = lesson.title ?? ''
 
+  // 처음 맞힌 순간 응원하는 또또 그림을 그때 불러오면 잠깐 비어 보인다. 문제를 푸는 동안 미리 받아 둔다.
+  useEffect(() => {
+    new Image().src = totoCheer
+  }, [])
+
   useEffect(() => {
     if (finished && !sent.current) {
       sent.current = true
@@ -95,6 +101,7 @@ function LessonPlay({
     if (complete.data) {
       return (
         <LessonResult
+          lessonId={lessonId}
           title={title}
           result={complete.data}
           wrongCount={session.firstWrongIds.length}

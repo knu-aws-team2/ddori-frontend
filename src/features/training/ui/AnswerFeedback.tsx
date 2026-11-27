@@ -35,7 +35,7 @@ export function AnswerFeedback({
       >
         <div className="flex items-center gap-3">
           <span
-            className={`flex size-11 shrink-0 items-center justify-center rounded-full ${
+            className={`flex size-11 shrink-0 animate-icon-pop items-center justify-center rounded-full motion-reduce:animate-none ${
               correct ? 'bg-success-muted text-ink' : 'bg-danger-muted text-ink'
             }`}
           >

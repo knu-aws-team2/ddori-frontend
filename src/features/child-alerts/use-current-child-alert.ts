@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
 import { sortActionCards } from '@/entities/alert/action-cards'
 import type { ChildAlert } from '@/entities/alert/api'
+import { dismissAlert, useDismissedAlert } from '@/entities/alert/dismissed'
 import { pickLatestAlert } from '@/entities/alert/latest'
 import {
   isAlertShowing,
   replyHoldEndsAt,
+  safeDismissSignature,
 } from '@/features/child-alerts/current-alert'
 import { useAlertReply } from '@/features/child-alerts/use-alert-reply'
 import { useChildAlertDetail } from '@/features/child-alerts/use-child-alert-detail'
@@ -49,8 +51,19 @@ export function useCurrentChildAlert() {
   const data = detail.query.data
   const saved = data?.myReply?.status ?? null
   const reply = useAlertReply(alertId, saved)
+  const dismissed = useDismissedAlert('child')
 
   const holdEndsAt = replyHoldEndsAt(data?.myReply, reply.localReply)
+  const effectiveStatus = saved ?? (reply.view.kind === 'safe' ? 'SAFE' : null)
+  const effectiveRespondedAt =
+    data?.myReply?.respondedAt ?? reply.localReply?.respondedAt ?? null
+  const dismissSignature = safeDismissSignature(
+    alertId,
+    effectiveStatus,
+    effectiveRespondedAt,
+  )
+  const isDismissed =
+    dismissSignature !== null && dismissed === dismissSignature
 
   // 응답 뒤 화면을 보여 주는 시간이 지나면 값을 바꿔 다시 계산하게 한다.
   const [holdTick, setHoldTick] = useState(0)
@@ -61,18 +74,18 @@ export function useCurrentChildAlert() {
     [holdEndsAt, holdTick],
   )
   useEffect(() => {
-    if (holdEndsAt === null || !showing) return undefined
+    if (holdEndsAt === null || !showing || isDismissed) return undefined
     const delay = Math.min(Math.max(holdEndsAt - Date.now(), 0), MAX_TIMEOUT_MS)
     const timer = window.setTimeout(() => setHoldTick((n) => n + 1), delay)
     return () => window.clearTimeout(timer)
     // holdTick 은 타이머가 조금 일찍 울려 아직 보여 줄 때 남은 시간만큼 다시 맞추려고 넣는다.
-  }, [holdEndsAt, showing, holdTick])
+  }, [holdEndsAt, showing, isDismissed, holdTick])
 
   let mode: CurrentAlertMode
   if (!list.data) mode = list.isError ? 'error' : 'loading'
   else if (!latest || detail.notFound) mode = 'idle'
-  else if (data) mode = showing ? 'alert' : 'idle'
-  else if (detail.query.isError) mode = 'alert'
+  else if (data) mode = showing && !isDismissed ? 'alert' : 'idle'
+  else if (detail.query.isError) mode = isDismissed ? 'idle' : 'alert'
   else mode = 'loading'
 
   const alert: ChildAlert | null = mode === 'alert' ? (data ?? latest) : null
@@ -101,6 +114,10 @@ export function useCurrentChildAlert() {
     /** 응답 상태와 버튼 동작. view.kind 로 K-02(none, saving, error), K-03(help...), K-04(safe)를 고른다. */
     reply,
     problem,
+    /** K-04("괜찮아요" 완료) 화면을 닫고 평상시(K-01)로 돌아간다. */
+    dismiss: () => {
+      if (dismissSignature !== null) dismissAlert('child', dismissSignature)
+    },
     /** 오류 화면의 "다시 불러오기". */
     refetch: () => {
       void refetchList()
