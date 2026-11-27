@@ -8,6 +8,7 @@ import chat from '@/shared/assets/icons/chat.svg'
 import check from '@/shared/assets/icons/check.svg'
 import clock from '@/shared/assets/icons/clock.svg'
 import close from '@/shared/assets/icons/close.svg'
+import copy from '@/shared/assets/icons/copy.svg'
 import earthquake from '@/shared/assets/icons/earthquake.svg'
 import edit from '@/shared/assets/icons/edit.svg'
 import family from '@/shared/assets/icons/family.svg'
@@ -37,7 +38,7 @@ import trash from '@/shared/assets/icons/trash.svg'
 import warning from '@/shared/assets/icons/warning.svg'
 
 // Figma components(12:1655)의 icon/* 27개. 키는 파일 이름과 같다.
-// chat, sun, retry 는 Figma에 없어 같은 선 굵기(2px)로 새로 그렸다(학습 탭).
+// chat, sun, retry 는 Figma에 없어 같은 선 굵기(2px)로 새로 그렸다(학습 탭). copy 도 같은 굵기로 그렸다(가입 완료 연결 코드).
 // edit, info, phone-preview, refresh, sparkle, trash 는 관리자UI(PC 웹) A-03, A-04 시안의 아이콘이다.
 const icons = {
   'arrow-right': arrowRight,
@@ -49,6 +50,7 @@ const icons = {
   check,
   clock,
   close,
+  copy,
   earthquake,
   edit,
   family,

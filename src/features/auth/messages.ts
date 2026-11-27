@@ -43,7 +43,8 @@ export const signupScreenMessages = {
   loginIdLabel: '아이디',
   loginIdPlaceholder: '영문 소문자, 숫자 4~20자',
   passwordLabel: '비밀번호',
-  passwordPlaceholder: '8자 이상 입력해 주세요',
+  // 검사 규칙(validation.ts)과 같은 말로 쓴다. 아이디 칸(영문 소문자, 숫자 4~20자)과 같은 꼴이다.
+  passwordPlaceholder: '공백 없이 영문, 숫자, 기호 8~64자',
   passwordConfirmLabel: '비밀번호 확인',
   passwordConfirmPlaceholder: '비밀번호를 한 번 더 입력해 주세요',
   passwordMismatch: '비밀번호가 서로 달라요. 다시 확인해 주세요.',
