@@ -108,7 +108,13 @@ export function HeroCard({
             className={`absolute top-0 left-3.75 size-59.25 rounded-full opacity-0 ${t.circle} ${ripple.className} motion-reduce:animate-none`}
           />
         ))}
-        <div className="relative size-full overflow-hidden">
+        <div
+          className={
+            motion === 'cheer'
+              ? 'relative size-full'
+              : 'relative size-full overflow-hidden'
+          }
+        >
           <span
             data-hero-circle
             className={`absolute top-0 left-3.75 size-59.25 rounded-full ${t.circle}`}

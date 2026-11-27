@@ -155,9 +155,11 @@ describe('HeroCard', () => {
       />,
     )
     expect(container.querySelectorAll('[data-hero-ripple]')).toHaveLength(1)
-    expect(container.querySelector('[data-character]')).toHaveClass(
+    const character = container.querySelector('[data-character]')
+    expect(character).toHaveClass(
       'animate-toto-hop',
       'motion-reduce:animate-none',
     )
+    expect(character?.parentElement).not.toHaveClass('overflow-hidden')
   })
 })
