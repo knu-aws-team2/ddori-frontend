@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, type MouseEvent } from 'react'
 import { pushMessages } from '@/features/push/messages'
 import { usePushOptIn } from '@/features/push/use-push-opt-in'
 import { Button } from '@/shared/ui/Button'
@@ -19,10 +19,14 @@ export function PushOptInCard({ role, placement }: Props) {
     state === 'subscribing' ||
     state === 'unavailable' ||
     state === 'error'
-  // 포커스가 있던 버튼이 사라지면 결과 문장으로 포커스를 옮긴다.
+  // 누를 때 포커스가 있던 버튼이 사라지면 결과 문장으로 포커스를 옮긴다.
+  // 비활성화될 때 blur 를 내는 브라우저가 있어 blur 대신 누른 순간을 기록하고,
+  // 그 사이 다른 곳으로 포커스를 옮겼으면 가져오지 않는다.
   useEffect(() => {
     if (hasAction || !buttonFocused.current) return
     buttonFocused.current = false
+    const active = document.activeElement
+    if (active && active !== document.body) return
     statusRef.current?.focus()
   }, [hasAction])
   const child = role === 'CHILD'
@@ -67,12 +71,11 @@ export function PushOptInCard({ role, placement }: Props) {
       break
   }
 
-  const trackFocus = () => {
-    buttonFocused.current = true
-  }
-  const trackBlur = () => {
-    buttonFocused.current = false
-  }
+  const press =
+    (handler: () => void) => (event: MouseEvent<HTMLButtonElement>) => {
+      buttonFocused.current = document.activeElement === event.currentTarget
+      handler()
+    }
   const textClass =
     placement === 'settings'
       ? 'text-meta text-ink-muted'
@@ -87,22 +90,14 @@ export function PushOptInCard({ role, placement }: Props) {
         size="S"
         disabled={busy}
         aria-busy={busy || undefined}
-        onClick={enable}
-        onFocus={trackFocus}
-        onBlur={trackBlur}
+        onClick={press(enable)}
       >
         {busy ? pushMessages.enabling : pushMessages.enable}
       </Button>
     )
   } else if (state === 'unavailable' || state === 'error') {
     action = (
-      <Button
-        color={color}
-        size="S"
-        onClick={retry}
-        onFocus={trackFocus}
-        onBlur={trackBlur}
-      >
+      <Button color={color} size="S" onClick={press(retry)}>
         {pushMessages.retry}
       </Button>
     )

@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react'
+import { fireEvent, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse, delay } from 'msw'
 import { describe, expect, it } from 'vitest'
@@ -185,6 +185,22 @@ describe('PushOptInCard', () => {
     await screen.findByText('알림을 켰어요.')
     expect(other).toHaveFocus()
     other.remove()
+  })
+
+  it('버튼이 비활성화되며 포커스를 잃는 브라우저에서도 결과 문장으로 포커스가 옮겨 간다', async () => {
+    server.use(
+      http.put('/api/push/subscriptions', async () => {
+        await delay(100)
+        return new HttpResponse(null, { status: 204 })
+      }),
+    )
+    const { user } = renderCard('GUARDIAN', 'home')
+    const button = screen.getByRole('button', { name: '알림 켜기' })
+    await user.click(button)
+    // 비활성화된 버튼에서 포커스가 빠지는 브라우저(blur 발생)를 흉내 낸다.
+    fireEvent.focusOut(button)
+    const status = await screen.findByText('알림을 켰어요.')
+    expect(status).toHaveFocus()
   })
 
   it('처음부터 거절 상태인 카드는 포커스를 옮기지 않는다', () => {
