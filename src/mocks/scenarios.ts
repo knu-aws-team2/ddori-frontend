@@ -186,6 +186,7 @@ export const scenarios = {
   // 브라우저 환경(권한, iOS 브라우저, 미지원)은 가짜 환경이 정한다.
   'push-granted': [...noAlertHandlers, ...handlers],
   'push-denied': [...noAlertHandlers, ...handlers],
+  'push-denied-app': [...noAlertHandlers, ...handlers],
   'push-ios-browser': [...noAlertHandlers, ...handlers],
   'push-unsupported': [...noAlertHandlers, ...handlers],
   // 푸시 공개키가 503(PUSH_UNAVAILABLE)이다. 서버에 VAPID 키가 없는 상태다.

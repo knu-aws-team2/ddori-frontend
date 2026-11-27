@@ -21,6 +21,8 @@ export type PushRegistrationLike = {
 
 export interface PushEnvironment {
   support(): PushSupport
+  /** 홈 화면에 추가한 앱이면 standalone, 브라우저 탭이면 browser. */
+  displayMode(): 'standalone' | 'browser'
   permission(): NotificationPermission
   requestPermission(): Promise<NotificationPermission>
   getRegistration(): Promise<PushRegistrationLike | null>
@@ -52,12 +54,20 @@ export function detectSupport(input: {
 
 const READY_TIMEOUT_MS = 10_000
 
+function isStandalone(): boolean {
+  return (
+    (navigator as Navigator & { standalone?: boolean }).standalone === true ||
+    (typeof matchMedia === 'function' &&
+      matchMedia('(display-mode: standalone)').matches)
+  )
+}
+
 const browserEnvironment: PushEnvironment = {
+  displayMode() {
+    return isStandalone() ? 'standalone' : 'browser'
+  },
   support() {
-    const standalone =
-      (navigator as Navigator & { standalone?: boolean }).standalone === true ||
-      (typeof matchMedia === 'function' &&
-        matchMedia('(display-mode: standalone)').matches)
+    const standalone = isStandalone()
     return detectSupport({
       userAgent: navigator.userAgent,
       platform: navigator.platform,

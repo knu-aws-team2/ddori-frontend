@@ -102,6 +102,7 @@ describe('MSW 시나리오', () => {
   it.each([
     'push-granted',
     'push-denied',
+    'push-denied-app',
     'push-ios-browser',
     'push-unsupported',
     'push-unavailable',
