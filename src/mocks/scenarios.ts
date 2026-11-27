@@ -38,10 +38,6 @@ function withLatestAlert(
   ]
 }
 
-const VOICE_ORIGINAL =
-  '[대구광역시] 북구 일대 지진 발생. 낙하물에 유의하고 넓은 곳으로 대피하세요.'
-const VOICE_EASY = '땅이 흔들려요. 머리를 가리고 넓은 곳으로 가요.'
-
 const doneAlert = (
   id: number,
   disasterType: string,
@@ -56,6 +52,14 @@ const doneAlert = (
   converted: { easyMessage, terms: [] },
   pendingReadsLeft: null,
 })
+
+// 음성 시나리오가 쓰는 알림이다. 30번은 alert-arrives 가 쓰므로 겹치지 않게 31번이다.
+const VOICE_ALERT = doneAlert(
+  31,
+  '지진',
+  '[대구광역시] 북구 일대 지진 발생. 낙하물에 유의하고 넓은 곳으로 대피하세요.',
+  '땅이 흔들려요. 머리를 가리고 넓은 곳으로 가요.',
+)
 
 // 아이와 보호자의 알림 목록만 비운다. 두 홈이 평상시가 된다.
 const noAlertHandlers: RequestHandler[] = [
@@ -173,35 +177,26 @@ export const scenarios = {
     }),
     ...handlers,
   ],
-  // 소리로 듣기(음성) 시나리오. 아이의 가장 최근 알림이 지진 알림(30번)이다. 음성 API 만 다르고 나머지는 default 와 같다.
+  // 소리로 듣기(음성) 시나리오. 아이의 가장 최근 알림이 지진 알림(31번)이다. 음성 API 만 다르고 나머지는 default 와 같다.
   // 서버 음성(Polly)이 정상이다. 소리 없는 MP3 를 돌려준다.
-  'voice-polly': withLatestAlert(
-    doneAlert(30, '지진', VOICE_ORIGINAL, VOICE_EASY),
-    [childVoiceHandler(() => mp3Response())],
-  ),
+  'voice-polly': withLatestAlert(VOICE_ALERT, [
+    childVoiceHandler(() => mp3Response()),
+  ]),
   // 서버 음성이 502(VOICE_SYNTHESIS_FAILED)로 실패한다. 브라우저 음성으로 읽는다.
-  'voice-failed': withLatestAlert(
-    doneAlert(30, '지진', VOICE_ORIGINAL, VOICE_EASY),
-    [
-      childVoiceHandler(() =>
-        problem(502, 'VOICE_SYNTHESIS_FAILED', '음성을 만들지 못했어요.'),
-      ),
-    ],
-  ),
+  'voice-failed': withLatestAlert(VOICE_ALERT, [
+    childVoiceHandler(() =>
+      problem(502, 'VOICE_SYNTHESIS_FAILED', '음성을 만들지 못했어요.'),
+    ),
+  ]),
   // 서버 음성이 3초 뒤에 온다. 버튼의 만드는 중 상태를 본다.
-  'voice-slow': withLatestAlert(
-    doneAlert(30, '지진', VOICE_ORIGINAL, VOICE_EASY),
-    [
-      childVoiceHandler(async () => {
-        await delay(3000)
-        return mp3Response()
-      }),
-    ],
-  ),
+  'voice-slow': withLatestAlert(VOICE_ALERT, [
+    childVoiceHandler(async () => {
+      await delay(3000)
+      return mp3Response()
+    }),
+  ]),
   // 서버 음성이 503(기본)이고 브라우저 음성도 없다. 버튼이 숨는다. 브라우저 환경은 가짜 환경이 정한다.
-  'voice-unsupported': withLatestAlert(
-    doneAlert(30, '지진', VOICE_ORIGINAL, VOICE_EASY),
-  ),
+  'voice-unsupported': withLatestAlert(VOICE_ALERT),
   // 보호자 아이 상태가 비어 있는 대기(P-01)에서 시작한다. 스트림을 열면 3초마다
   // 새 지진 알림(alert-received, 응답대기 P-02로 바뀜), 응답 없음(재알림 1번), 괜찮아요, 도와줘요(위치 있음), 위치만 바뀜 이벤트가 온다.
   'guardian-live': [

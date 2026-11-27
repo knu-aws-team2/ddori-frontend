@@ -191,13 +191,13 @@ describe('MSW 시나리오', () => {
   describe('음성 시나리오', () => {
     const voice = () =>
       fetch(
-        new URL('/api/children/me/alerts/30/voice', window.location.origin),
+        new URL('/api/children/me/alerts/31/voice', window.location.origin),
         {
           headers: { Authorization: `Bearer ${childToken(10)}` },
         },
       )
 
-    it('voice-polly 는 알림 30번 음성을 audio/mpeg 로 돌려준다', async () => {
+    it('voice-polly 는 알림 31번 음성을 audio/mpeg 로 돌려준다', async () => {
       server.use(...scenarios['voice-polly'])
       const response = await voice()
       expect(response.status).toBe(200)
@@ -236,7 +236,7 @@ describe('MSW 시나리오', () => {
       }
     })
 
-    it('음성 시나리오는 알림 30번 지진 알림을 가장 최근으로 더한다', async () => {
+    it('음성 시나리오는 알림 31번 지진 알림을 가장 최근으로 더한다', async () => {
       server.use(...scenarios['voice-polly'])
       const list = (await (
         await fetch(
@@ -246,7 +246,7 @@ describe('MSW 시나리오', () => {
           },
         )
       ).json()) as { id: number; disasterType: string }[]
-      expect(list[0]).toMatchObject({ id: 30, disasterType: '지진' })
+      expect(list[0]).toMatchObject({ id: 31, disasterType: '지진' })
     })
 
     it('voiceEnvironmentFor 는 voice-unsupported 에서만 음성 미지원 환경을 돌려준다', () => {
