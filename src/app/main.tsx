@@ -10,10 +10,12 @@ import '@/app/styles.css'
 // 운영 빌드에서는 import.meta.env.DEV 가 false 라 MSW 코드가 번들에 들어가지 않는다.
 async function enableMocking(): Promise<void> {
   if (!import.meta.env.DEV) return
-  const scenario = new URLSearchParams(window.location.search).get('scenario')
+  const params = new URLSearchParams(window.location.search)
+  const scenario = params.get('scenario')
   if (!scenario) return
   const { startMockWorker } = await import('@/mocks/browser')
-  await startMockWorker(scenario)
+  // ?tmap=real 이면 TMAP 보행자 경로만 실제 서버로 보낸다(.env.local 에 실제 키가 있어야 한다).
+  await startMockWorker(scenario, { realTmap: params.get('tmap') === 'real' })
   // 푸시 화면도 시나리오에 맞는 가짜 브라우저 환경으로 확인한다.
   const { setPushEnvironment } = await import('@/features/push/environment')
   const { pushEnvironmentFor } = await import('@/mocks/push-environment')

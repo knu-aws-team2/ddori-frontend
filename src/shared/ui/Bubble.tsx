@@ -16,6 +16,10 @@ type BubbleProps = {
   footer?: ReactNode
   mood?: TotoMood
   className?: string
+  /** 말풍선 몸통(연두 칸)에만 붙는 클래스. 또또 그림은 그대로 두고 말풍선만 움직일 때 쓴다 */
+  bodyClassName?: string
+  /** 말풍선 몸통만 다시 마운트해야 할 때(`@starting-style` 재실행 등) 넘긴다 */
+  bodyKey?: string | number
 }
 
 const moodClass: Record<TotoMood, string> = {
@@ -33,6 +37,8 @@ export function Bubble({
   footer,
   mood = 'idle',
   className,
+  bodyClassName,
+  bodyKey,
 }: BubbleProps) {
   return (
     <div
@@ -44,7 +50,15 @@ export function Bubble({
         data-mood={mood}
         className={`h-19.25 w-16 shrink-0 object-contain ${moodClass[mood]}`}
       />
-      <div className="min-w-0 flex-1 rounded-lg rounded-bl-[4px] bg-primary-soft px-4 py-3">
+      <div
+        key={bodyKey}
+        className={[
+          'min-w-0 flex-1 rounded-lg rounded-bl-[4px] bg-primary-soft px-4 py-3',
+          bodyClassName,
+        ]
+          .filter(Boolean)
+          .join(' ')}
+      >
         <div className="font-display text-title-sm leading-snug text-ink">
           {children}
         </div>

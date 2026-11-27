@@ -22,7 +22,8 @@ function isValidCoords(latitude: number, longitude: number): boolean {
 /**
  * 대피소 거리 계산용 기기 위치 훅.
  * 위치 권한을 미리 묻지 않고, 아이가 버튼을 눌렀을 때만 한 번 위치를 얻는다.
- * 얻은 좌표는 서버로 보내지 않고 화면 상태에만 둔다.
+ * 얻은 좌표는 화면 상태에만 두고 우리 backend 로 보내지 않으며, URL, 로그, 저장소에도 남기지 않는다.
+ * 예외: 대피소 탭은 가는 길을 그리려고 이 좌표를 TMAP(SK) 보행자 경로 요청 본문에 담아 보낸다(#86, docs/AGENTS.md).
  */
 export function useDeviceLocation() {
   const [coords, setCoords] = useState<Coords | null>(null)

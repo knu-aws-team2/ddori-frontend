@@ -16,6 +16,11 @@ import {
   handlers,
 } from '@/mocks/handlers'
 import { sseResponse } from '@/mocks/sse'
+import {
+  tmapErrorHandlers,
+  tmapLoadingHandlers,
+  tmapOfflineHandlers,
+} from '@/mocks/tmap'
 import { mp3Response } from '@/mocks/voice'
 
 // 개발 서버에서 ?scenario=<이름> 으로 고르는 MSW 응답 묶음. 테스트에서는 server.use(...scenarios.<이름>) 로 고른다.
@@ -111,8 +116,9 @@ function alertArrivesHandlers(): RequestHandler[] {
 
 export const scenarios = {
   default: handlers,
-  // 모든 /api 요청이 끝나지 않는다.
+  // 모든 /api 요청과 TMAP 보행자 경로 요청이 끝나지 않는다.
   loading: [
+    ...tmapLoadingHandlers,
     http.all('/api/*', async () => {
       await delay('infinite')
       return HttpResponse.json(null)
@@ -289,8 +295,9 @@ export const scenarios = {
     ...noAlertHandlers,
     ...handlers,
   ],
-  // 모든 /api 요청이 500(INTERNAL_ERROR)이다. 모양은 backend 의 ProblemDetail + code 와 같다.
+  // 모든 /api 요청이 500(INTERNAL_ERROR)이다. 모양은 backend 의 ProblemDetail + code 와 같다. TMAP 보행자 경로도 500 이다.
   error: [
+    ...tmapErrorHandlers,
     http.all('/api/*', () =>
       HttpResponse.json(
         {
@@ -306,8 +313,11 @@ export const scenarios = {
       ),
     ),
   ],
-  // 모든 /api 요청이 네트워크 오류로 끝난다.
-  offline: [http.all('/api/*', () => HttpResponse.error())],
+  // 모든 /api 요청과 TMAP 보행자 경로 요청이 네트워크 오류로 끝난다.
+  offline: [
+    ...tmapOfflineHandlers,
+    http.all('/api/*', () => HttpResponse.error()),
+  ],
 } satisfies Record<string, RequestHandler[]>
 
 export type ScenarioName = keyof typeof scenarios
