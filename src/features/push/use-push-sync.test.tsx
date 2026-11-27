@@ -9,7 +9,7 @@ import { routes } from '@/app/routes'
 import { setPushEnvironment } from '@/features/push/environment'
 import { resetPushSyncMemory } from '@/features/push/use-push-sync'
 import { server } from '@/mocks/node'
-import { mockPushSubscriptions } from '@/mocks/push'
+import { MOCK_VAPID_PUBLIC_KEY, mockPushSubscriptions } from '@/mocks/push'
 import { createFakePushEnvironment } from '@/mocks/push-environment'
 import { adminToken, childToken, guardianToken } from '@/mocks/token'
 import { setAccessToken } from '@/shared/api/access-token'
@@ -131,5 +131,43 @@ describe('usePushSync', () => {
     expect(mockPushSubscriptions().size).toBe(0)
     act(() => setAccessToken(childToken(11)))
     await waitFor(() => expect(mockPushSubscriptions().size).toBe(1))
+  })
+
+  it('공개키를 기다리는 사이 토큰이 바뀌면 새 토큰으로 한 번만 등록한다', async () => {
+    setPushEnvironment(createFakePushEnvironment({ permission: 'granted' }))
+    let release: () => void = () => {}
+    const gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    let keyRequested = false
+    server.use(
+      http.get('/api/push/public-key', async () => {
+        keyRequested = true
+        await gate
+        return HttpResponse.json({ publicKey: MOCK_VAPID_PUBLIC_KEY })
+      }),
+    )
+    const auths: (string | null)[] = []
+    server.events.on('request:start', ({ request }) => {
+      if (
+        request.method === 'PUT' &&
+        request.url.endsWith('/api/push/subscriptions')
+      )
+        auths.push(request.headers.get('authorization'))
+    })
+    const first = childToken(10)
+    const second = childToken(11)
+    setAccessToken(first)
+    renderWithProviders(routes, { initialEntries: ['/child/learn'] })
+    await waitFor(() => expect(keyRequested).toBe(true))
+    act(() => setAccessToken(second))
+    release()
+    await waitFor(() => expect(mockPushSubscriptions().size).toBe(1))
+    await new Promise((r) => setTimeout(r, 100))
+    expect(auths).toEqual([`Bearer ${second}`])
+    expect([...mockPushSubscriptions().values()][0]).toEqual({
+      role: 'CHILD',
+      userId: 11,
+    })
   })
 })
