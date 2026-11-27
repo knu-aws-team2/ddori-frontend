@@ -3,7 +3,7 @@
 # 흐름
 #   브라우저 ─▶ 이 CloudFront ─┬─ 기본(*)  ─▶ S3 버킷(OAC로만 읽기). 확장자 없는 경로는 함수가 /index.html로 바꾼다
 #                              └─ /api/*   ─▶ 백엔드 CloudFront(dodam-app) ─▶ EC2
-#   GitHub Actions ─OIDC─▶ 배포 역할 ─▶ 버킷에 파일 올리기, /index.html 무효화
+#   GitHub Actions ─OIDC─▶ 배포 역할 ─▶ 버킷에 파일 올리기, /index.html /sw.js /manifest.webmanifest 무효화
 #
 # 화면과 API가 같은 주소라 CORS가 필요 없고, 앱은 지금처럼 같은 출처의 /api로 요청한다.
 # 백엔드 스택(dodam-app)과 다른 계정에 만들 수 있게 백엔드 주소는 Export가 아니라 파라미터로 받는다.

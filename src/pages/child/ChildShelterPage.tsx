@@ -3,6 +3,7 @@ import { useChildMe } from '@/entities/child/api'
 import { useChildShelters } from '@/entities/shelter/api'
 import {
   formatShelterDetail,
+  formatShelterPlace,
   shelterPinPosition,
   sortSheltersByDistance,
 } from '@/features/shelters/distance'
@@ -19,7 +20,8 @@ import { ShelterCard } from '@/shared/ui/ShelterCard'
 
 // 내 정보를 받기 전에는 다른 이름이 잠깐 보이지 않게 빈칸을 둔다. 빈 문자열이면 줄 높이가 사라져 nbsp 를 쓴다.
 const BLANK = '\u00A0'
-const INITIAL_VISIBLE_COUNT = 10
+// 아이가 빨리 고를 수 있게 가까운 순으로 이만큼만 보여 준다. 위치가 없으면 이름 순서로 앞에서부터 보여 준다.
+const MAX_VISIBLE_COUNT = 5
 
 function ShelterSkeleton() {
   return (
@@ -58,7 +60,16 @@ function ShelterLoadError({
   )
 }
 
-function locationNotice(status: DeviceLocationStatus): string | null {
+function locationNotice(
+  status: DeviceLocationStatus,
+  hasShelters: boolean,
+): string | null {
+  // 위치를 찾기 전에는 이름 순서 앞 5곳이라 가까운 곳이 아닐 수 있다. 버튼을 누르게 알려 준다.
+  if (status === 'idle') {
+    return hasShelters
+      ? '내 위치로 찾기를 누르면 가까운 곳부터 보여 줘요.'
+      : null
+  }
   if (status === 'denied') {
     return '위치 권한이 꺼져 있어요. 설정에서 켜면 가까운 순으로 볼 수 있어요.'
   }
@@ -81,31 +92,29 @@ function locationButtonLabel(status: DeviceLocationStatus): string {
  */
 export function ChildShelterPage() {
   const { data: me } = useChildMe()
-  const { data, isPending, isError, isPaused, error, refetch } =
+  const { data, isPending, isError, isPaused, isFetching, error, refetch } =
     useChildShelters()
   const location = useDeviceLocation()
   const [selectedId, setSelectedId] = useState<number | null>(null)
-  const [showAll, setShowAll] = useState(false)
 
   const name = me?.name ?? BLANK
-  const badge =
-    me?.level !== undefined && me?.levelTitle
-      ? `LV.${me.level} ${me.levelTitle}`
-      : BLANK
 
   const shelters = data ?? []
   const sorted = sortSheltersByDistance(shelters, location.coords)
+  const visibleItems = sorted.slice(0, MAX_VISIBLE_COUNT)
+  // 고른 대피소가 정렬 뒤 5곳 밖으로 밀리면 가장 가까운 곳으로 돌아간다.
   const selectedItem =
-    sorted.find((item) => item.shelter.id === selectedId) ?? sorted[0] ?? null
+    visibleItems.find((item) => item.shelter.id === selectedId) ??
+    visibleItems[0] ??
+    null
   const selectedShelter = selectedItem?.shelter ?? null
-  const visibleItems = showAll ? sorted : sorted.slice(0, INITIAL_VISIBLE_COUNT)
-  const remainingCount = sorted.length - visibleItems.length
-  const notice = locationNotice(location.status)
   const hasShelters = !isPending && !isError && sorted.length > 0
+  const notice = locationNotice(location.status, hasShelters)
 
   return (
     <main className="flex flex-col gap-3 pt-7.5 pb-4">
-      <Header role="child" name={name} badge={badge} />
+      {/* 대피소 탭은 길 찾기에 집중하게 등급 배지를 빼고 이름만 둔다(#88). */}
+      <Header role="child" name={name} />
       <h1 className="sr-only">대피소</h1>
 
       <div className="flex items-center justify-between gap-2 px-2 pt-3 pb-1">
@@ -113,7 +122,11 @@ export function ChildShelterPage() {
         {hasShelters ? (
           <button
             type="button"
-            onClick={location.requestLocation}
+            onClick={() => {
+              // 위치로 다시 정렬하면 전에 고른 곳 대신 가장 가까운 곳을 보여 준다.
+              setSelectedId(null)
+              location.requestLocation()
+            }}
             disabled={location.status === 'locating'}
             className={[
               'inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-meta font-bold transition-transform focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink active:translate-y-px disabled:cursor-wait disabled:opacity-60',
@@ -149,6 +162,9 @@ export function ChildShelterPage() {
           offline={isApiError(error) && error.kind === 'network'}
           onRetry={() => void refetch()}
         />
+      ) : sorted.length === 0 && isPaused ? (
+        // 빈 목록을 다시 찾으려는데 인터넷이 끊겨 조회가 멈춘 경우
+        <ShelterLoadError offline onRetry={() => void refetch()} />
       ) : sorted.length === 0 ? (
         <section className="mt-2 rounded-hero bg-surface-muted px-6 py-10 text-center">
           <p className="font-display text-section text-ink">
@@ -157,6 +173,19 @@ export function ChildShelterPage() {
           <p className="mt-1 text-body-sm text-ink-muted">
             보호자와 함께 가까운 넓은 곳을 미리 알아 둬요.
           </p>
+          <Button
+            className="mt-5"
+            icon="retry"
+            onClick={() => void refetch()}
+            disabled={isFetching}
+          >
+            다시 찾기
+          </Button>
+          {isFetching ? (
+            <p role="status" className="mt-2 text-body-sm text-ink-muted">
+              다시 찾고 있어요
+            </p>
+          ) : null}
         </section>
       ) : (
         <>
@@ -170,27 +199,11 @@ export function ChildShelterPage() {
                   ? `${selectedShelter.name} 위치 지도`
                   : '가까운 대피소 위치 지도'
               }
-              pin={shelterPinPosition(shelters, selectedShelter)}
+              pin={shelterPinPosition(
+                visibleItems.map((item) => item.shelter),
+                selectedShelter,
+              )}
             />
-            {selectedShelter ? (
-              <div className="px-2 pt-2.5 pb-1">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <p className="font-display text-card-title text-ink">
-                    {selectedShelter.name}
-                  </p>
-                  {selectedShelter.type ? (
-                    <span className="rounded-full bg-primary-soft px-2 py-0.5 text-caption font-bold text-ink">
-                      {selectedShelter.type}
-                    </span>
-                  ) : null}
-                </div>
-                {selectedShelter.address ? (
-                  <p className="mt-0.5 text-meta text-ink-muted">
-                    {selectedShelter.address}
-                  </p>
-                ) : null}
-              </div>
-            ) : null}
           </section>
 
           <ul aria-label="대피소 목록" className="flex flex-col gap-3">
@@ -201,26 +214,23 @@ export function ChildShelterPage() {
                   <ShelterCard
                     name={shelter.name ?? '대피소'}
                     detail={formatShelterDetail(shelter, distanceMeters)}
-                    onClick={() => setSelectedId(shelter.id ?? null)}
-                    className={
-                      isSelected ? 'ring-2 ring-primary-strong' : undefined
+                    // 위치를 찾았으면 걸리는 시간을 크게, 아니면 주소를 한 줄로 줄여 보여 준다.
+                    detailVariant={
+                      distanceMeters !== null ? 'distance' : 'address'
                     }
+                    // 거리를 보여 줄 때도 어떤 곳인지 알 수 있게 종류와 주소를 한 줄로 남긴다.
+                    subDetail={
+                      distanceMeters !== null
+                        ? formatShelterPlace(shelter)
+                        : undefined
+                    }
+                    onClick={() => setSelectedId(shelter.id ?? null)}
+                    selected={isSelected}
                   />
                 </li>
               )
             })}
           </ul>
-
-          {remainingCount > 0 ? (
-            <Button
-              color="white"
-              size="S"
-              onClick={() => setShowAll(true)}
-              className="mt-1"
-            >
-              대피소 더 보기 ({remainingCount}곳)
-            </Button>
-          ) : null}
         </>
       )}
     </main>

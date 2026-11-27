@@ -3,9 +3,11 @@ import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
 import { routes } from '@/app/routes'
+import { setPushEnvironment } from '@/features/push/environment'
 import { problem } from '@/mocks/auth'
 import { mockHelpLocation } from '@/mocks/guardian-alerts'
 import { server } from '@/mocks/node'
+import { createFakePushEnvironment } from '@/mocks/push-environment'
 import { scenarios } from '@/mocks/scenarios'
 import { sseResponse, type SseSink } from '@/mocks/sse'
 import { guardianToken } from '@/mocks/token'
@@ -91,14 +93,16 @@ function controlledStream() {
 }
 
 describe('GuardianHomePage', () => {
-  it('접근성용 h1 과 보호자 머리글(이름, 아이 보호자 배지, 알림 버튼)을 보여 준다', async () => {
+  it('접근성용 h1 과 보호자 머리글(이름, 아이 보호자 배지, 설정 링크)을 보여 준다', async () => {
     renderGuardianHome()
     expect(
       screen.getByRole('heading', { level: 1, name: '보호자 화면' }),
     ).toBeInTheDocument()
     expect(await screen.findByText('김보호')).toBeVisible()
     expect(await screen.findByText('김아이 보호자')).toBeVisible()
-    expect(screen.getByRole('button', { name: '알림' })).toBeVisible()
+    expect(
+      screen.queryByRole('button', { name: '알림' }),
+    ).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: '설정' })).toHaveAttribute(
       'href',
       '/guardian/settings',
@@ -114,6 +118,22 @@ describe('GuardianHomePage', () => {
       screen.queryByRole('heading', { name: '최근 기록' }),
     ).not.toBeInTheDocument()
     expect(screen.queryByText(/재난문자를 아이가 받았어요/)).toBeNull()
+  })
+
+  it('대기 화면에만 재난 알림 받기 카드를 둔다', async () => {
+    setPushEnvironment(createFakePushEnvironment())
+    server.use(...scenarios.empty)
+    const idle = renderGuardianHome()
+    await heroTitle('안녕! 나는 안전친구 리리야')
+    expect(screen.getByRole('region', { name: '재난 알림 받기' })).toBeVisible()
+    idle.unmount()
+
+    server.resetHandlers()
+    renderGuardianHome()
+    await heroTitle('김아이 도와줘요!')
+    expect(
+      screen.queryByRole('region', { name: '재난 알림 받기' }),
+    ).not.toBeInTheDocument()
   })
 
   it('응답 전이면 응답대기(P-02), 재알림 횟수를 쉼표로 보여 준다', async () => {

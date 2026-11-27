@@ -77,6 +77,11 @@ export function formatShelterDetail(
   if (meters !== null) {
     return formatDistanceWalk(meters)
   }
+  return formatShelterPlace(shelter)
+}
+
+/** 카드에 한 줄로 보여 줄 대피소 종류와 주소. */
+export function formatShelterPlace(shelter: Shelter): string {
   return [shelter.type, shelter.address].filter(Boolean).join(', ')
 }
 

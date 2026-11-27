@@ -57,7 +57,9 @@ const authMiddleware: Middleware = {
       request.headers.delete('Authorization')
       return request
     }
-    attachAccessToken(request.headers)
+    // 호출자가 직접 넣은 Authorization(로그아웃 중 푸시 구독 삭제)은 바꾸지 않는다.
+    if (!request.headers.has('Authorization'))
+      attachAccessToken(request.headers)
     return request
   },
   async onResponse({ request, response }) {

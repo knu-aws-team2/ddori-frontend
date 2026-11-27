@@ -1,0 +1,134 @@
+import { QueryClientProvider } from '@tanstack/react-query'
+import { act, renderHook, waitFor } from '@testing-library/react'
+import type { ReactNode } from 'react'
+import { describe, expect, it, vi } from 'vitest'
+import { pushPublicKeyQuery } from '@/entities/push/api'
+import { setPushEnvironment } from '@/features/push/environment'
+import { usePushOptIn } from '@/features/push/use-push-opt-in'
+import { server } from '@/mocks/node'
+import { mockPushSubscriptions } from '@/mocks/push'
+import { createFakePushEnvironment } from '@/mocks/push-environment'
+import { scenarios } from '@/mocks/scenarios'
+import { childToken } from '@/mocks/token'
+import { setAccessToken } from '@/shared/api/access-token'
+import { createQueryClient } from '@/shared/lib/query-client'
+
+function setup(options: Parameters<typeof createFakePushEnvironment>[0] = {}) {
+  const env = createFakePushEnvironment(options)
+  setPushEnvironment(env)
+  setAccessToken(childToken(10))
+  const queryClient = createQueryClient()
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+  )
+  const hook = renderHook(() => usePushOptIn(), { wrapper })
+  return { env, queryClient, ...hook }
+}
+
+const keyLoaded = (queryClient: ReturnType<typeof createQueryClient>) =>
+  waitFor(() =>
+    expect(
+      queryClient.getQueryData(pushPublicKeyQuery().queryKey),
+    ).toBeTruthy(),
+  )
+
+describe('usePushOptIn', () => {
+  it.each([
+    [{ support: 'ios-browser' as const }, 'ios-browser'],
+    [{ support: 'unsupported' as const }, 'unsupported'],
+    [{ permission: 'denied' as const }, 'denied'],
+    [{ permission: 'granted' as const }, 'granted'],
+    [{}, 'prompt'],
+  ])('시작 상태는 환경에서 정한다 %j', (options, expected) => {
+    const { result } = setup(options)
+    expect(result.current.state).toBe(expected)
+  })
+
+  it('공개키가 있어도 클릭 안에서 권한부터 한 번 묻고 저장한 뒤 done 이 된다', async () => {
+    const { env, queryClient, result } = setup()
+    const ask = vi.spyOn(env, 'requestPermission')
+    await keyLoaded(queryClient)
+    act(() => result.current.enable())
+    expect(result.current.state).toBe('subscribing')
+    await waitFor(() => expect(result.current.state).toBe('done'))
+    expect(ask).toHaveBeenCalledTimes(1)
+    expect(env.subscribeCalls).toBe(1)
+    expect(mockPushSubscriptions().size).toBe(1)
+  })
+
+  it('공개키를 아직 못 받았으면 권한부터 묻고 키를 받은 뒤 구독한다', async () => {
+    const { env, result } = setup()
+    const ask = vi.spyOn(env, 'requestPermission')
+    act(() => result.current.enable())
+    await waitFor(() => expect(result.current.state).toBe('done'))
+    expect(ask).toHaveBeenCalledTimes(1)
+    expect(mockPushSubscriptions().size).toBe(1)
+  })
+
+  it('키를 기다리다 권한을 거절하면 구독하지 않고 denied 로 끝난다', async () => {
+    const { env, result } = setup({ requestResult: 'denied' })
+    act(() => result.current.enable())
+    await waitFor(() => expect(result.current.state).toBe('denied'))
+    expect(env.subscribeCalls).toBe(0)
+  })
+
+  it('구독 중 권한을 거절하면 denied 가 된다', async () => {
+    const { queryClient, result } = setup({ requestResult: 'denied' })
+    await keyLoaded(queryClient)
+    act(() => result.current.enable())
+    await waitFor(() => expect(result.current.state).toBe('denied'))
+    expect(mockPushSubscriptions().size).toBe(0)
+  })
+
+  it('권한 요청은 클릭과 같은 호출 안에서 다른 대기보다 먼저 나간다', () => {
+    const { env, result } = setup()
+    const ask = vi.spyOn(env, 'requestPermission')
+    act(() => {
+      result.current.enable()
+      // act 가 마이크로태스크를 비우기 전에 이미 불려 있어야 한다.
+      expect(ask).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  it('권한 창을 닫으면(default 로 남으면) 구독하지 않고 prompt 로 돌아간다', async () => {
+    const { env, queryClient, result } = setup({ requestResult: 'default' })
+    await keyLoaded(queryClient)
+    act(() => result.current.enable())
+    await waitFor(() => expect(result.current.state).toBe('prompt'))
+    expect(env.subscribeCalls).toBe(0)
+    expect(mockPushSubscriptions().size).toBe(0)
+  })
+
+  it('서비스 워커가 조금 늦게 준비돼도 done 에 닿는다', async () => {
+    const { result } = setup({ registrationDelayMs: 50 })
+    act(() => result.current.enable())
+    await waitFor(() => expect(result.current.state).toBe('done'))
+  })
+
+  it('등록된 서비스 워커가 없으면 error 가 된다', async () => {
+    const { result } = setup({ registration: false })
+    act(() => result.current.enable())
+    await waitFor(() => expect(result.current.state).toBe('error'))
+  })
+
+  it('공개키가 503 이면 unavailable 이고, 다시 해 보면 서버가 살아난 뒤 prompt 로 돌아온다', async () => {
+    server.use(...scenarios['push-unavailable'])
+    const { result } = setup()
+    await waitFor(() => expect(result.current.state).toBe('unavailable'))
+    server.resetHandlers()
+    act(() => result.current.retry())
+    await waitFor(() => expect(result.current.state).toBe('prompt'))
+  })
+
+  it('저장이 500 이면 error 이고, 다시 해 보면 done 이 된다', async () => {
+    server.use(...scenarios['push-error'])
+    const { queryClient, result } = setup()
+    await keyLoaded(queryClient)
+    act(() => result.current.enable())
+    await waitFor(() => expect(result.current.state).toBe('error'))
+    server.resetHandlers()
+    act(() => result.current.retry())
+    await waitFor(() => expect(result.current.state).toBe('done'))
+    expect(mockPushSubscriptions().size).toBe(1)
+  })
+})

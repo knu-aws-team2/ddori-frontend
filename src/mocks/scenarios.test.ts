@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { server } from '@/mocks/node'
-import { childToken } from '@/mocks/token'
+import { childToken, guardianToken } from '@/mocks/token'
 import { isScenarioName, scenarios } from '@/mocks/scenarios'
 
 // 실제 API 핸들러가 아직 없어, 테스트 전용 경로로 시나리오가 응답을 바꾸는지만 확인한다.
@@ -96,6 +96,34 @@ describe('MSW 시나리오', () => {
         })
       ).json()) as { actionCards: unknown[] }
       expect(detail.actionCards).toHaveLength(cards)
+    },
+  )
+
+  it.each([
+    'push-granted',
+    'push-denied',
+    'push-ios-browser',
+    'push-unsupported',
+    'push-unavailable',
+    'push-error',
+  ] as const)(
+    '%s 는 알림이 없어 두 홈이 평상시가 되고 연결된 아이는 그대로다',
+    async (name) => {
+      server.use(...scenarios[name])
+      const origin = window.location.origin
+      const get = (path: string, token: string) =>
+        fetch(new URL(path, origin), {
+          headers: { Authorization: `Bearer ${token}` },
+        }).then((response) => response.json() as Promise<unknown[]>)
+      await expect(
+        get('/api/children/me/alerts', childToken(10)),
+      ).resolves.toEqual([])
+      await expect(
+        get('/api/guardians/me/alerts', guardianToken(1)),
+      ).resolves.toEqual([])
+      expect(
+        (await get('/api/guardians/me/children', guardianToken(1))).length,
+      ).toBeGreaterThan(0)
     },
   )
 

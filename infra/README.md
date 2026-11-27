@@ -70,7 +70,7 @@ aws cloudformation wait stack-delete-complete --stack-name ddori-frontend
 
 - **경로 변환은 CloudFront 함수로 한다:** `/child`처럼 마지막 `/` 뒤에 `.`이 없는 경로는 viewer-request 함수가 `/index.html`로 바꾼다. 함수는 기본 경로에만 붙는다. CloudFront 오류 응답(403/404 → `index.html`)은 배포 전체에 걸려 `/api`의 404까지 HTML로 바꾸므로 쓰지 않는다.
 - **없는 파일은 403:** 버킷 정책이 CloudFront에 `s3:GetObject`만 준다. `ListBucket`이 없어서 없는 파일(예: 지워진 옛 `assets`)은 404가 아니라 403으로 온다.
-- **캐시:** 기본 경로는 관리형 `CachingOptimized`라 원본의 `Cache-Control`을 따른다. 워크플로가 `assets/`는 1년 `immutable`, 나머지는 `no-cache`로 올린다. 경로 변환이 캐시 조회보다 먼저라 모든 화면 경로가 `/index.html` 캐시 하나를 쓴다. 그래서 배포 때 `/index.html`만 무효화한다.
+- **캐시:** 기본 경로는 관리형 `CachingOptimized`라 원본의 `Cache-Control`을 따른다. 워크플로가 `assets/`는 1년 `immutable`, 나머지는 `no-cache`로 올린다. 경로 변환이 캐시 조회보다 먼저라 모든 화면 경로가 `/index.html` 캐시 하나를 쓴다. 그래서 배포 때 `/index.html /sw.js /manifest.webmanifest`를 무효화한다.
 - **`/api/*`:** 백엔드 CloudFront로 넘긴다. 캐시 끔(`CachingDisabled`), `Host`만 빼고 헤더, 쿼리, 쿠키를 넘김(`AllViewerExceptHostHeader`), 모든 메서드 허용, 압축 끔(SSE가 버퍼에 쌓이지 않게), 원본 응답 대기 30초. `POST`를 리다이렉트하면 본문이 사라지므로 http 리다이렉트 대신 `https-only`로 둔다.
 - **백엔드 주소는 파라미터:** 백엔드 스택(`dodam-app`)과 다른 계정에도 만들 수 있게 Export 대신 `BackendDomainName`으로 받는다.
 - **배포 역할:** 토큰의 `sub`가 `repo:knu-aws-team2@356509190/ddori-frontend@1471871622:ref:refs/heads/main`과 같아야 맡는다(immutable subject). 권한은 이 버킷의 `ListBucket`, `PutObject`, `DeleteObject`와 이 배포의 `CreateInvalidation`뿐이다. 레포 이름을 바꾸면 `GitHubSubject`를 고쳐 다시 배포한다.
