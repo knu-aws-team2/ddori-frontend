@@ -33,9 +33,16 @@ const theme = {
   },
 } as const
 
+export type TabLocks = Partial<Record<string, string>>
+
 type TabBarProps = {
   /** 아이(학습, 홈, 대피소, 초록) 또는 보호자(기록, 홈, 대피소, 분홍) */
   role: TabBarRole
+  /**
+   * 잠긴 탭. 키는 탭 경로(예: /child/learn), 값은 스크린 리더가 탭 이름 뒤에 읽을 까닭이다.
+   * 잠긴 탭은 아이콘 오른쪽 위에 자물쇠를 붙인다. 누르면 그대로 그 경로로 가고, 막는 일은 그 화면이 한다.
+   */
+  locked?: TabLocks
 }
 
 /**
@@ -48,7 +55,7 @@ type TabBarProps = {
  * TabBar를 쓰는 화면은 콘텐츠가 TabBar에 가리지 않도록
  * 아래 여백을 약 120px(TabBar 90 + 아래 30) 준다. 예: pb-30
  */
-export function TabBar({ role }: TabBarProps) {
+export function TabBar({ role, locked }: TabBarProps) {
   const t = theme[role]
   return (
     // z-30: 화면 안에서 z-index 를 쓴 요소(학습 카드 버튼 z-10, 레벨 진행도 말풍선·정답 시트 z-20)보다 늘 앞에 둔다(#122).
@@ -57,24 +64,42 @@ export function TabBar({ role }: TabBarProps) {
         aria-label={t.label}
         className={`pointer-events-auto mx-auto flex h-22.5 w-full max-w-83.25 items-center justify-center gap-4 rounded-card shadow-raised ${t.bar}`}
       >
-        {tabs[role].map((tab) => (
-          <NavLink
-            key={tab.to}
-            to={tab.to}
-            end={tab.end}
-            className={({ isActive }) =>
-              [
-                'flex h-18 w-22 flex-col items-center justify-center gap-1 rounded-card text-caption text-ink',
-                // 포커스 테두리도 ink 라서 연한 탭바 배경 위에서 3:1 을 넘는다
-                'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink',
-                isActive ? `${t.active} font-bold` : 'font-normal',
-              ].join(' ')
-            }
-          >
-            <Icon name={tab.icon} />
-            {tab.label}
-          </NavLink>
-        ))}
+        {tabs[role].map((tab) => {
+          const lockedReason = locked?.[tab.to]
+          return (
+            <NavLink
+              key={tab.to}
+              to={tab.to}
+              end={tab.end}
+              data-locked={lockedReason ? '' : undefined}
+              className={({ isActive }) =>
+                [
+                  'flex h-18 w-22 flex-col items-center justify-center gap-1 rounded-card text-caption text-ink',
+                  // 포커스 테두리도 ink 라서 연한 탭바 배경 위에서 3:1 을 넘는다
+                  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink',
+                  isActive ? `${t.active} font-bold` : 'font-normal',
+                ].join(' ')
+              }
+            >
+              <span className="relative">
+                <Icon name={tab.icon} />
+                {lockedReason ? (
+                  // 탭바 위에서 잘 보이게 진한 원 안에 흰 자물쇠를 둔다.
+                  <span
+                    aria-hidden
+                    className="absolute -top-1.5 -right-2.5 flex size-4.5 items-center justify-center rounded-full bg-ink text-surface"
+                  >
+                    <Icon name="lock" size={11} />
+                  </span>
+                ) : null}
+              </span>
+              {tab.label}
+              {lockedReason ? (
+                <span className="sr-only">, {lockedReason}</span>
+              ) : null}
+            </NavLink>
+          )
+        })}
       </nav>
     </div>
   )

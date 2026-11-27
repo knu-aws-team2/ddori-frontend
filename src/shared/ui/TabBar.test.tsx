@@ -81,6 +81,26 @@ describe('TabBar', () => {
     },
   )
 
+  it('잠긴 탭은 자물쇠를 붙이고 까닭을 이름 뒤에 읽어 주며, 누르면 그대로 그 경로로 간다', async () => {
+    const user = userEvent.setup()
+    render(
+      <MemoryRouter initialEntries={['/child']}>
+        <TabBar role="child" locked={{ '/child/learn': '잠겨 있어요' }} />
+        <Routes>
+          <Route path="*" element={<LocationProbe />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    const learn = screen.getByRole('link', { name: '학습, 잠겨 있어요' })
+    expect(learn).toHaveAttribute('data-locked')
+    expect(learn.querySelector('[data-icon="lock"]')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '홈' })).not.toHaveAttribute(
+      'data-locked',
+    )
+    await user.click(learn)
+    expect(screen.getByTestId('location')).toHaveTextContent('/child/learn')
+  })
+
   it('하위 경로(/child/learn)에서는 홈 탭이 켜지지 않는다', () => {
     renderTabBar('child', '/child/learn')
     expect(screen.getByRole('link', { name: '홈' })).not.toHaveAttribute(
