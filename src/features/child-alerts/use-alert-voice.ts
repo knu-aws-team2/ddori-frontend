@@ -34,12 +34,10 @@ const initial = (key: string): Local => ({
   dead: false,
 })
 
-/** 음성을 못 만든 경우(서버 쪽 사정이나 연결 문제)만 브라우저 음성으로 대신한다. */
+/** 알림이 없거나 볼 수 없는 경우(401, 403, 404)만 숨긴다. 그 밖의 실패는 화면 문장을 브라우저 음성으로 읽는다. */
 function canFallBack(error: unknown): boolean {
-  if (!isApiError(error)) return true
-  return (
-    error.kind !== 'problem' || error.status === 502 || error.status === 503
-  )
+  if (!isApiError(error) || error.kind !== 'problem') return true
+  return ![401, 403, 404].includes(error.status ?? 0)
 }
 
 /** 알림 문장을 소리로 읽어 주는 상태. 재생은 누른 그 자리에서 바로 시작한다(iOS 사용자 동작 제약). */
@@ -71,16 +69,17 @@ export function useAlertVoice(
         : { kind: 'hidden' }
   } else source = { kind: 'pending' }
 
-  // fromWait: 받는 중에 눌러 두고 결과가 온 뒤 시작한 재생. 사용자 동작 밖이라 브라우저가 거절할 수 있다(iOS).
-  // 이 경우 실패는 방법이 없다는 뜻이 아니라서, 숨기지 않고 다음 탭(진짜 사용자 동작)에서 다시 시도하게 둔다.
+  // outsideGesture: 누른 그 자리가 아니라 나중에(응답이 온 뒤, 음성 재생이 실패한 뒤) 시작한 재생.
+  // 사용자 동작 밖이라 브라우저가 거절할 수 있다(iOS). 이 실패는 방법이 없다는 뜻이 아니라서,
+  // 숨기지 않고 다음 탭(진짜 사용자 동작)에서 다시 시도하게 둔다.
   const playSpeech = useCallback(
-    (fromWait: boolean) => {
+    (outsideGesture: boolean) => {
       getVoiceEnvironment().speak(text, {
         onEnd: () => patch(key, { phase: 'idle', heard: true }),
         onError: () =>
           patch(
             key,
-            fromWait ? { phase: 'idle' } : { phase: 'idle', dead: true },
+            outsideGesture ? { phase: 'idle' } : { phase: 'idle', dead: true },
           ),
       })
     },
@@ -88,15 +87,16 @@ export function useAlertVoice(
   )
 
   const playBlob = useCallback(
-    (blob: Blob, fromWait: boolean) => {
+    (blob: Blob, outsideGesture: boolean) => {
       getVoiceEnvironment().playBlob(blob, {
         onEnd: () => patch(key, { phase: 'idle', heard: true }),
         onError: () => {
-          if (fromWait) {
+          if (outsideGesture) {
             patch(key, { phase: 'idle' })
           } else if (getVoiceEnvironment().speechSupported()) {
             patch(key, { phase: 'playing', speechOnly: true })
-            playSpeech(false)
+            // 재생 실패는 비동기로 오므로 이 읽기도 사용자 동작 밖이다.
+            playSpeech(true)
           } else {
             patch(key, { phase: 'idle', dead: true })
           }
@@ -107,9 +107,9 @@ export function useAlertVoice(
   )
 
   const play = useCallback(
-    (from: Source, fromWait: boolean) => {
-      if (from.kind === 'blob') playBlob(from.blob, fromWait)
-      else if (from.kind === 'speech') playSpeech(fromWait)
+    (from: Source, outsideGesture: boolean) => {
+      if (from.kind === 'blob') playBlob(from.blob, outsideGesture)
+      else if (from.kind === 'speech') playSpeech(outsideGesture)
     },
     [playBlob, playSpeech],
   )
@@ -135,12 +135,14 @@ export function useAlertVoice(
   const press = useCallback(() => {
     if (source.kind === 'pending') {
       patch(key, { phase: 'preparing' })
+      // 응답이 실패해 브라우저 음성으로 읽게 되면 그 읽기는 사용자 동작 밖이다. 지금(누른 자리에서) 풀어 둔다.
+      if (speechSupported) getVoiceEnvironment().unlockSpeech()
       return
     }
     if (source.kind === 'hidden') return
     patch(key, { phase: 'playing' })
     play(source, false)
-  }, [source, key, patch, play])
+  }, [source, key, patch, play, speechSupported])
 
   let state: AlertVoiceState
   if (source.kind === 'hidden') state = 'hidden'

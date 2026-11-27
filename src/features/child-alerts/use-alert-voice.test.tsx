@@ -1,8 +1,18 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, renderHook, waitFor } from '@testing-library/react'
+import {
+  QueryClient,
+  QueryClientProvider,
+  useQuery,
+} from '@tanstack/react-query'
+import {
+  act,
+  renderHook,
+  waitFor,
+  type RenderHookResult,
+} from '@testing-library/react'
 import { delay, HttpResponse } from 'msw'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { alertKeys, childAlertVoiceQuery } from '@/entities/alert/api'
 import { useAlertVoice } from '@/features/child-alerts/use-alert-voice'
 import { setVoiceEnvironment } from '@/features/child-alerts/voice-environment'
 import { problem } from '@/mocks/auth'
@@ -46,14 +56,28 @@ function counted(reply: () => Response | Promise<Response>) {
   return counter
 }
 
+// 훅과 같은 렌더에서 음성 쿼리 상태(fetch)도 읽어, 고정 시간 대신 "응답이 반영됐다"를 기다린다.
 function renderVoice(text = TEXT) {
-  return renderHook(({ t }) => useAlertVoice(ALERT_ID, t), {
-    wrapper,
-    initialProps: { t: text },
-  })
+  return renderHook(
+    ({ t }) => ({
+      ...useAlertVoice(ALERT_ID, t),
+      fetch: useQuery(childAlertVoiceQuery(ALERT_ID, t)).status,
+    }),
+    { wrapper, initialProps: { t: text } },
+  )
 }
 
-const playbacks = () => fake.calls.filter((c) => c.kind !== 'stop')
+type VoiceView = RenderHookResult<
+  ReturnType<typeof useAlertVoice> & { fetch: string },
+  { t: string }
+>['result']
+
+/** 음성 응답(성공이든 실패든)이 훅에 반영될 때까지 기다린다. */
+const settled = (result: VoiceView) =>
+  waitFor(() => expect(result.current.fetch).not.toBe('pending'))
+
+const playbacks = () =>
+  fake.calls.filter((c) => c.kind === 'blob' || c.kind === 'speak')
 
 beforeEach(() => {
   setAccessToken(childToken(10))
@@ -71,7 +95,7 @@ describe('useAlertVoice', () => {
     counted(() => mp3Response())
     const { result } = renderVoice()
     expect(result.current.state).toBe('listen')
-    await act(() => delay(100))
+    await settled(result)
 
     act(() => result.current.press())
 
@@ -84,13 +108,16 @@ describe('useAlertVoice', () => {
 
   it.each([
     ['503', () => problem(503, 'VOICE_UNAVAILABLE', '음성을 만들 수 없어요.')],
-    ['502', () => problem(502, 'VOICE_UNAVAILABLE', '음성을 만들 수 없어요.')],
+    [
+      '502',
+      () => problem(502, 'VOICE_SYNTHESIS_FAILED', '음성을 만들 수 없어요.'),
+    ],
+    ['500', () => problem(500, 'INTERNAL_ERROR', '잠시 뒤에 다시 해 주세요.')],
     ['네트워크 오류', () => HttpResponse.error()],
   ])('%s 이면 브라우저 음성으로 읽는다', async (_name, reply) => {
-    const counter = counted(reply)
+    counted(reply)
     const { result } = renderVoice()
-    await waitFor(() => expect(counter.count).toBe(1))
-    await act(() => delay(50))
+    await settled(result)
 
     act(() => result.current.press())
 
@@ -106,21 +133,28 @@ describe('useAlertVoice', () => {
     await waitFor(() => expect(result.current.state).toBe('hidden'))
   })
 
-  it('404 면 브라우저 음성이 있어도 숨긴다', async () => {
-    counted(() => problem(404, 'ALERT_NOT_FOUND', '알림이 없어요.'))
+  it.each([
+    ['404', () => problem(404, 'ALERT_NOT_FOUND', '알림이 없어요.')],
+    ['403', () => problem(403, 'FORBIDDEN', '볼 수 없어요.')],
+  ])('%s 면 브라우저 음성이 있어도 숨긴다', async (_name, reply) => {
+    counted(reply)
     const { result } = renderVoice()
 
     await waitFor(() => expect(result.current.state).toBe('hidden'))
   })
 
-  it('음성 요청은 실패해도 한 번만 간다', async () => {
+  it('음성 요청은 실패해도 다시 부르지 않는다', async () => {
+    // 다시 부르면(기본 재시도는 1초 뒤) 재시도가 끝날 때까지 쿼리가 오류 상태가 되지 않는다.
     const counter = counted(() =>
       problem(503, 'VOICE_UNAVAILABLE', '음성을 만들 수 없어요.'),
     )
     const { result } = renderVoice()
-    await waitFor(() => expect(counter.count).toBe(1))
-    await act(() => delay(300))
 
+    await waitFor(() =>
+      expect(
+        clients[0]!.getQueryState(alertKeys.childVoice(ALERT_ID, TEXT))?.status,
+      ).toBe('error'),
+    )
     expect(counter.count).toBe(1)
     expect(result.current.state).toBe('listen')
   })
@@ -138,6 +172,28 @@ describe('useAlertVoice', () => {
 
     await waitFor(() => expect(result.current.state).toBe('playing'))
     expect(playbacks()).toEqual([expect.objectContaining({ kind: 'blob' })])
+  })
+
+  it('받는 중에 누르면 누른 자리에서 브라우저 음성을 풀어 둔다(iOS)', () => {
+    counted(async () => {
+      await delay(300)
+      return mp3Response()
+    })
+    const { result } = renderVoice()
+
+    act(() => result.current.press())
+
+    expect(fake.calls).toEqual([{ kind: 'unlock' }])
+  })
+
+  it('받아 둔 결과가 있을 때 누르면 풀어 두지 않고 바로 읽는다', async () => {
+    counted(() => problem(503, 'VOICE_UNAVAILABLE', '음성을 만들 수 없어요.'))
+    const { result } = renderVoice()
+    await settled(result)
+
+    act(() => result.current.press())
+
+    expect(fake.calls).toEqual([{ kind: 'speak', text: TEXT }])
   })
 
   it('받는 중에 눌렀는데 실패하면 브라우저 음성으로 읽는다', async () => {
@@ -199,8 +255,7 @@ describe('useAlertVoice', () => {
   it('재생 중에 문장이 바뀌면 멈추고 새 문장을 새로 받는다', async () => {
     const counter = counted(() => mp3Response())
     const { result, rerender } = renderVoice()
-    await waitFor(() => expect(counter.count).toBe(1))
-    await act(() => delay(50))
+    await settled(result)
     act(() => result.current.press())
     expect(result.current.state).toBe('playing')
 
@@ -227,10 +282,9 @@ describe('useAlertVoice', () => {
   })
 
   it('재생 중에 또 누르면 처음부터 다시 재생한다', async () => {
-    const counter = counted(() => mp3Response())
+    counted(() => mp3Response())
     const { result } = renderVoice()
-    await waitFor(() => expect(counter.count).toBe(1))
-    await act(() => delay(50))
+    await settled(result)
 
     act(() => result.current.press())
     expect(result.current.state).toBe('playing')
@@ -243,10 +297,9 @@ describe('useAlertVoice', () => {
   })
 
   it('받아 둔 음성 재생이 실패하면 같은 문장을 브라우저 음성으로 읽는다', async () => {
-    const counter = counted(() => mp3Response())
+    counted(() => mp3Response())
     const { result } = renderVoice()
-    await waitFor(() => expect(counter.count).toBe(1))
-    await act(() => delay(50))
+    await settled(result)
     act(() => result.current.press())
 
     act(() => fake.fail())
@@ -259,10 +312,9 @@ describe('useAlertVoice', () => {
   })
 
   it('받아 둔 음성이 한 번 실패하면 다시 들을 때도 브라우저 음성으로 읽는다', async () => {
-    const counter = counted(() => mp3Response())
+    counted(() => mp3Response())
     const { result } = renderVoice()
-    await waitFor(() => expect(counter.count).toBe(1))
-    await act(() => delay(50))
+    await settled(result)
     act(() => result.current.press())
     act(() => fake.fail())
     act(() => fake.finish())
@@ -273,12 +325,26 @@ describe('useAlertVoice', () => {
     expect(playbacks().at(-1)).toEqual({ kind: 'speak', text: TEXT })
   })
 
+  it('받아 둔 음성 재생이 실패한 뒤 브라우저 음성도 거절되면 숨기지 않고 다음 탭에서 다시 읽는다', async () => {
+    counted(() => mp3Response())
+    const { result } = renderVoice()
+    await settled(result)
+    act(() => result.current.press())
+    act(() => fake.fail())
+
+    act(() => fake.fail())
+
+    expect(result.current.state).toBe('listen')
+    act(() => result.current.press())
+    expect(playbacks().at(-1)).toEqual({ kind: 'speak', text: TEXT })
+    expect(result.current.state).toBe('playing')
+  })
+
   it('받아 둔 음성 재생이 실패했고 브라우저 음성이 없으면 숨긴다', async () => {
     setup({ speechSupported: false })
-    const counter = counted(() => mp3Response())
+    counted(() => mp3Response())
     const { result } = renderVoice()
-    await waitFor(() => expect(counter.count).toBe(1))
-    await act(() => delay(50))
+    await settled(result)
     act(() => result.current.press())
 
     act(() => fake.fail())
@@ -289,7 +355,7 @@ describe('useAlertVoice', () => {
   it('브라우저 음성이 실패하면 숨긴다', async () => {
     counted(() => problem(503, 'VOICE_UNAVAILABLE', '음성을 만들 수 없어요.'))
     const { result } = renderVoice()
-    await act(() => delay(100))
+    await settled(result)
     act(() => result.current.press())
 
     act(() => fake.fail())

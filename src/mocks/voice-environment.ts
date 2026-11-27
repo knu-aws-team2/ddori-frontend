@@ -9,6 +9,7 @@ export type VoiceCall =
   | { kind: 'blob'; blob: Blob }
   | { kind: 'speak'; text: string }
   | { kind: 'stop' }
+  | { kind: 'unlock' }
 
 export type FakeVoiceEnvironment = VoiceEnvironment & {
   calls: VoiceCall[]
@@ -38,6 +39,9 @@ export function createFakeVoiceEnvironment(
     stop() {
       env.calls.push({ kind: 'stop' })
       playing = null
+    },
+    unlockSpeech() {
+      env.calls.push({ kind: 'unlock' })
     },
     finish() {
       const handlers = playing

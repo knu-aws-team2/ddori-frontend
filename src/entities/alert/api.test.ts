@@ -1,6 +1,10 @@
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
-import { alertKeys, fetchChildAlertVoice } from '@/entities/alert/api'
+import {
+  alertKeys,
+  childAlertVoiceQuery,
+  fetchChildAlertVoice,
+} from '@/entities/alert/api'
 import { server } from '@/mocks/node'
 import { childToken } from '@/mocks/token'
 import { setAccessToken } from '@/shared/api/access-token'
@@ -86,5 +90,15 @@ describe('알림 음성 API (ALERT-02)', () => {
     const error = await errorOf(fetchChildAlertVoice(3))
 
     expect(error.kind).toBe('network')
+  })
+
+  it('음성 쿼리는 다시 부르지 않고 오프라인이어도 바로 실패한다', () => {
+    expect(childAlertVoiceQuery(3, '비가 와요')).toMatchObject({
+      retry: false,
+      staleTime: Infinity,
+      networkMode: 'always',
+      refetchOnWindowFocus: false,
+      refetchOnReconnect: false,
+    })
   })
 })

@@ -7,6 +7,7 @@ class FakeUtterance {
   text: string
   lang = ''
   rate = 1
+  volume = 1
   voice: unknown = null
   listeners: Record<string, Listener> = {}
   constructor(text: string) {
@@ -299,5 +300,43 @@ describe('브라우저 음성 어댑터', () => {
 
     expect(first.onEnd).not.toHaveBeenCalled()
     expect(second.onEnd).toHaveBeenCalledTimes(1)
+  })
+
+  it('unlockSpeech 는 아무것도 읽고 있지 않으면 소리 없는 빈 발화를 바로 읽는다', () => {
+    getVoiceEnvironment().unlockSpeech()
+
+    expect(synth.cancel).not.toHaveBeenCalled()
+    expect(utterances).toHaveLength(1)
+    expect(utterances[0].text).toBe('')
+    expect(utterances[0].volume).toBe(0)
+  })
+
+  it('unlockSpeech 는 읽는 중이면 아무것도 하지 않는다', () => {
+    synth.speaking = true
+
+    getVoiceEnvironment().unlockSpeech()
+
+    expect(synth.speak).not.toHaveBeenCalled()
+    expect(synth.cancel).not.toHaveBeenCalled()
+  })
+
+  it('unlockSpeech 뒤에 읽으면 빈 발화를 취소하고 다음 틱에 읽는다', () => {
+    vi.useFakeTimers()
+    try {
+      const env = getVoiceEnvironment()
+      env.unlockSpeech()
+      synth.pending = true
+      const h = handlers()
+
+      env.speak('안녕', h)
+      vi.advanceTimersByTime(0)
+
+      expect(synth.cancel).toHaveBeenCalledTimes(1)
+      expect(utterances.map((u) => u.text)).toEqual(['', '안녕'])
+      utterances[1].emit('end')
+      expect(h.onEnd).toHaveBeenCalledTimes(1)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

@@ -830,13 +830,15 @@ describe('K-02 소리로 듣기 버튼', () => {
     await user.click(
       await screen.findByRole('button', { name: '소리로 듣기' }, FIRST_SCREEN),
     )
+    const beforeSafe = fake.calls.length
     await user.click(screen.getByRole('button', { name: '괜찮아요!' }))
     await screen.findByRole('heading', { level: 2, name: SAFE_TITLE })
 
     expect(
       screen.queryByRole('button', { name: /소리로 듣기|다시 듣기/ }),
     ).not.toBeInTheDocument()
-    expect(fake.calls).toContainEqual({ kind: 'stop' })
+    // 괜찮아요를 누른 뒤에 멈췄는지 본다(앞의 문장 바뀜 때 부른 stop 은 세지 않는다).
+    expect(fake.calls.slice(beforeSafe)).toContainEqual({ kind: 'stop' })
   })
 
   it('음성 응답이 실패했는데 브라우저 음성도 없으면 버튼이 사라진다', async () => {
