@@ -127,6 +127,63 @@ describe('또또에게 묻기', () => {
     expect(screen.getByRole('button', { name: '물어보기' })).toBeEnabled()
   })
 
+  it('기다리는 동안 생각 중 점을 보여 주고, 질문과 답 말풍선은 질문마다 새로 나타난다', async () => {
+    let release = () => {}
+    server.use(
+      http.post(QA_URL, async ({ request }) => {
+        const { question } = (await request.json()) as { question: string }
+        await new Promise<void>((resolve) => {
+          release = resolve
+        })
+        return HttpResponse.json({
+          answer: `${question} 답이에요.`,
+          grounded: false,
+          sources: [],
+        })
+      }),
+    )
+    const user = userEvent.setup()
+    renderWithProviders(routes, { initialEntries: ['/child/learn/ask'] })
+    const input = screen.getByRole('textbox', { name: '또또에게 물어볼 말' })
+
+    await user.type(input, '계단 써?')
+    await user.click(screen.getByRole('button', { name: '물어보기' }))
+    const firstQuestion = screen.getByText('계단 써?')
+    expect(firstQuestion).toHaveClass('origin-bottom-right')
+    // 스크린 리더는 문장을 읽고, 점은 읽지 않는다
+    const waiting = screen.getByText('행동요령을 찾아보고 있어요.')
+    expect(waiting).toHaveClass('sr-only')
+    const dots = waiting.nextElementSibling
+    expect(dots).toHaveAttribute('aria-hidden', 'true')
+    expect(dots?.children).toHaveLength(3)
+    const pendingBody = waiting.closest('.bg-primary-soft')
+    expect(pendingBody).toHaveClass('origin-bottom-left')
+    // 또또 그림은 움직이지 않는다
+    expect(screen.getAllByRole('img', { name: '또또' }).at(-1)).not.toHaveClass(
+      'origin-bottom-left',
+    )
+
+    release()
+    const firstAnswer = await screen.findByText('계단 써? 답이에요.')
+    const answerBody = firstAnswer.closest('.bg-primary-soft')
+    expect(answerBody).toHaveClass('origin-bottom-left')
+    expect(answerBody).not.toBe(pendingBody)
+    expect(
+      screen.queryByText('행동요령을 찾아보고 있어요.'),
+    ).not.toBeInTheDocument()
+
+    // 같은 문장을 다시 물어도 말풍선을 다시 마운트해야 다시 나타난다
+    await user.type(input, '계단 써?')
+    await user.click(screen.getByRole('button', { name: '물어보기' }))
+    expect(screen.getByText('계단 써?')).not.toBe(firstQuestion)
+    expect(screen.getByText('행동요령을 찾아보고 있어요.')).toBeInTheDocument()
+    release()
+    expect(
+      (await screen.findByText('계단 써? 답이에요.')).closest(
+        '.bg-primary-soft',
+      ),
+    ).not.toBe(answerBody)
+  })
   it('근거가 없으면 고정 안내와 근거 없음을 보여 준다', async () => {
     const user = userEvent.setup()
     renderWithProviders(routes, { initialEntries: ['/child/learn/ask'] })

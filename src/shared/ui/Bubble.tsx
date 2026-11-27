@@ -16,6 +16,8 @@ type BubbleProps = {
   footer?: ReactNode
   mood?: TotoMood
   className?: string
+  /** 말풍선 몸통(연두 칸)에만 붙는 클래스. 또또 그림은 그대로 두고 말풍선만 움직일 때 쓴다 */
+  bodyClassName?: string
 }
 
 const moodClass: Record<TotoMood, string> = {
@@ -33,6 +35,7 @@ export function Bubble({
   footer,
   mood = 'idle',
   className,
+  bodyClassName,
 }: BubbleProps) {
   return (
     <div
@@ -44,7 +47,14 @@ export function Bubble({
         data-mood={mood}
         className={`h-19.25 w-16 shrink-0 object-contain ${moodClass[mood]}`}
       />
-      <div className="min-w-0 flex-1 rounded-lg rounded-bl-[4px] bg-primary-soft px-4 py-3">
+      <div
+        className={[
+          'min-w-0 flex-1 rounded-lg rounded-bl-[4px] bg-primary-soft px-4 py-3',
+          bodyClassName,
+        ]
+          .filter(Boolean)
+          .join(' ')}
+      >
         <div className="font-display text-title-sm leading-snug text-ink">
           {children}
         </div>

@@ -18,4 +18,14 @@ describe('Bubble', () => {
     )
     expect(screen.getByText('근거: 국민행동요령')).toBeInTheDocument()
   })
+  it('bodyClassName 은 말풍선 몸통에만 붙고 또또 그림에는 붙지 않는다', () => {
+    render(<Bubble bodyClassName="origin-bottom-left">안녕!</Bubble>)
+    expect(screen.getByText('안녕!').parentElement).toHaveClass(
+      'bg-primary-soft',
+      'origin-bottom-left',
+    )
+    expect(screen.getByRole('img', { name: '또또' })).not.toHaveClass(
+      'origin-bottom-left',
+    )
+  })
 })

@@ -154,6 +154,11 @@
     forwards; /* 평상시 첫 방문, 괜찮아요 뒤, 보호자 응답대기와 안전 */
   /* 보호자 홈 최근 기록에 스트림으로 새로 온 줄(#125). 목록 한 줄이라 화면 등장(rise-in 450ms)보다 짧다 */
   --animate-record-in: rise-in 300ms var(--ease-snappy) both;
+  /*
+   * 또또에게 묻기: 답을 기다리는 동안 점 3개가 옅어졌다 진해진다(#128). 기다리는 동안에만 마운트해서 답이 오면 멈춘다.
+   * 점마다 style 의 animationDelay 로 160ms 씩 늦춘다. both 라서 늦게 시작하는 점도 처음부터 옅게 보인다.
+   */
+  --animate-thinking-dot: thinking-dot 1000ms ease-in-out infinite both;
 
   @keyframes sheet-up {
     from {
@@ -373,6 +378,15 @@
     }
   }
 
+  @keyframes thinking-dot {
+    from,
+    to {
+      opacity: 0.3;
+    }
+    50% {
+      opacity: 1;
+    }
+  }
   @keyframes hero-ripple-soft {
     from {
       transform: scale(1);
