@@ -79,7 +79,7 @@ function ChildrenCard({ query }: { query: ReturnType<typeof useMyChildren> }) {
   )
 
   let body
-  if (query.isPending) {
+  if (query.isPending && !query.isPaused) {
     body = (
       // 아이 한 명 칸(이름, 연결 코드)과 같은 크기의 흰 칸으로 자리를 잡는다.
       <div aria-busy>
@@ -90,9 +90,11 @@ function ChildrenCard({ query }: { query: ReturnType<typeof useMyChildren> }) {
         />
       </div>
     )
-  } else if (query.isError) {
+  } else if (query.isError || query.isPending) {
     const offline =
-      !online || (isApiError(query.error) && query.error.kind === 'network')
+      query.isPaused ||
+      !online ||
+      (isApiError(query.error) && query.error.kind === 'network')
     body = (
       <ProblemBox
         message={offline ? m.childrenOffline : m.childrenError}
@@ -231,7 +233,7 @@ function ChildBadgesItem({ child }: { child: GuardianChild & { id: number } }) {
   const childName = child.name ?? ''
 
   let body
-  if (badges.isPending) {
+  if (badges.isPending && !badges.isPaused) {
     body = (
       // 받은 개수 줄과 배지 5칸 줄 자리에 막대와 빈 동그라미를 둔다.
       <div aria-busy className="flex flex-col gap-2">
@@ -250,9 +252,11 @@ function ChildBadgesItem({ child }: { child: GuardianChild & { id: number } }) {
         </div>
       </div>
     )
-  } else if (badges.isError) {
+  } else if (badges.isError || badges.isPending) {
     const offline =
-      !online || (isApiError(badges.error) && badges.error.kind === 'network')
+      badges.isPaused ||
+      !online ||
+      (isApiError(badges.error) && badges.error.kind === 'network')
     body = (
       <ProblemBox
         message={offline ? m.badgesOffline : m.badgesError}
