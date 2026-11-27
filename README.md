@@ -28,6 +28,7 @@ DDORI(또리) 프론트엔드 레포다. 아이, 보호자 화면을 PWA 하나�
 | React Testing Library | 16.3.3                 |
 | MSW                   | 3.0.7                  |
 | openapi-fetch         | 0.17.0                 |
+| MapLibre GL JS        | 6.17.0                 |
 | openapi-typescript    | 7.13.0                 |
 | ESLint                | 10.15.0                |
 | Prettier              | 3.10.1                 |
@@ -122,6 +123,21 @@ TypeScript는 typescript-eslint가 7을 아직 지원하지 않아 6.x에 맞춘
 - 테스트도 같은 핸들러로 시작하고, `server.use(...scenarios.error)`처럼 시나리오를 고른다. 처리하지 않은 요청은 오류로 본다(`onUnhandledFrame: 'error'`).
 - `public/mockServiceWorker.js`는 `npx msw init public`이 만든 파일이라 손으로 고치지 않는다. `package.json`의 `msw.workerDirectory`가 있어 msw를 설치하거나 올리면 다시 만들어진다.
 - 운영 빌드에는 MSW가 들어가지 않는다. MSW 코드는 개발 서버에서만 불러오고(`import.meta.env.DEV`), `dist`에 복사된 `mockServiceWorker.js`는 빌드 끝에 지운다(`vite.config.ts`).
+
+### 대피소 지도
+
+대피소 탭(`/child/shelter`)의 지도는 MapLibre GL JS(`maplibre-gl`)로 그린다(`src/features/shelters/ui/ShelterMap.tsx`).
+
+- 스타일은 `VITE_MAP_STYLE_URL`로 바꾼다. 값이 있으면 그 스타일 URL을 그대로 쓴다(나중에 Amazon Location 스타일 URL과 키). 값이 없으면 오픈스트리트맵 래스터 타일(`https://tile.openstreetmap.org/{z}/{x}/{y}.png`) 스타일을 코드로 만든다(`src/features/shelters/map-style.ts`). `.env`는 커밋하지 않으니 필요하면 각자 `.env.local`에 둔다.
+  ```
+  VITE_MAP_STYLE_URL=https://maps.geo.<리전>.amazonaws.com/v2/styles/Standard/descriptor?key=<API 키>
+  ```
+- 오픈스트리트맵 타일은 키가 없는 동안 쓰는 개발, 데모용이다. 지도 오른쪽 아래에 출처(© OpenStreetMap contributors)를 꼭 보여 준다. 운영에서는 Amazon Location 스타일로 바꾼다.
+- 고른 대피소 핀은 크고 빨갛게, 나머지는 초록 핀으로 그린다. 내 위치를 찾았으면 파란 점을 더한다. 처음과 내 위치를 찾은 뒤에는 5곳(과 내 위치)이 다 보이게 맞추고, 카드를 고르면 그 대피소로 부드럽게 옮겨 간다. 핀을 누르면 카드를 고른 것과 같다.
+- 지도는 보조 수단이다. 같은 정보와 고르기, 가는 길 보기는 목록에 늘 있다.
+- `maplibre-gl`과 그 CSS는 대피소 탭에서만 늦게 불러온다(`React.lazy`, 별도 청크). 불러오는 동안과 지도를 못 쓸 때(WebGL2 없음, 첫 화면을 그리기 전 스타일이나 타일 실패, 지도 코드 받기 실패, WebGL 끊김)는 지도 자리 그림(`MapPlaceholder`)을 그대로 보여 준다.
+- 개인정보: 내 위치는 화면 안 지도에만 그리고 URL, 로그, 저장소에 남기지 않는다. 타일 요청에는 화면에 보이는 지도 범위의 타일 번호(z/x/y)만 들어가고 내 위치 좌표는 들어가지 않는다. 다만 내 위치를 켜면 그 주변이 화면에 들어오므로 타일 서버는 대략 어느 동네 지도를 봤는지 알 수 있다. 같은 이유로 지도 오류는 콘솔에 남기지 않는다.
+- 테스트는 jsdom에 WebGL이 없어 `maplibre-gl`을 `vi.mock`으로 흉내 내고(`src/pages/child/ChildShelterPage.map.test.tsx`), 타일 서버에는 요청하지 않는다.
 
 ### 줄바꿈
 

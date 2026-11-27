@@ -7,6 +7,7 @@ import {
   shelterPinPosition,
   sortSheltersByDistance,
 } from '@/features/shelters/distance'
+import { ShelterMapView } from '@/features/shelters/ui/ShelterMapView'
 import {
   type DeviceLocationStatus,
   useDeviceLocation,
@@ -188,18 +189,27 @@ export function ChildShelterPage() {
             aria-label="대피소 지도"
             className="rounded-card bg-primary-subtle p-2"
           >
-            {/* 실제 지도(MapLibre + Amazon Location)는 AWS 리소스와 키가 필요해 다음 작업에서 붙인다(#86).
-                그때까지는 지도 자리만 두고, 길 안내는 아래 버튼으로 지도 앱을 연다. */}
-            <MapPlaceholder
-              label={
-                selectedShelter?.name
-                  ? `${selectedShelter.name} 위치 지도`
-                  : '가까운 대피소 위치 지도'
+            {/* 실제 지도(MapLibre)는 늦게 불러온다(#86). 불러오는 동안과 못 쓸 때는 지도 자리 그림을 그대로 둔다.
+                지도는 보조 수단이라 같은 정보와 고르기가 아래 목록에 있고, 길 안내는 아래 버튼으로 지도 앱을 연다.
+                내 위치는 이 화면 지도에만 그리고 URL, 로그, 저장소에 남기지 않는다. */}
+            <ShelterMapView
+              shelters={visibleItems.map((item) => item.shelter)}
+              selectedId={selectedShelter?.id ?? null}
+              userCoords={location.coords}
+              onSelect={setSelectedId}
+              fallback={
+                <MapPlaceholder
+                  label={
+                    selectedShelter?.name
+                      ? `${selectedShelter.name} 위치 지도`
+                      : '가까운 대피소 위치 지도'
+                  }
+                  pin={shelterPinPosition(
+                    visibleItems.map((item) => item.shelter),
+                    selectedShelter,
+                  )}
+                />
               }
-              pin={shelterPinPosition(
-                visibleItems.map((item) => item.shelter),
-                selectedShelter,
-              )}
             />
           </section>
 
