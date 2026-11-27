@@ -92,6 +92,41 @@ describe('또또에게 묻기', () => {
     ).toBeInTheDocument()
   })
 
+  it('이전 답변이 도착해도 대기 중 작성한 다음 질문을 유지한다', async () => {
+    let releaseAnswer = () => {}
+    const answerReady = new Promise<void>((resolve) => {
+      releaseAnswer = resolve
+    })
+    server.use(
+      http.post(QA_URL, async () => {
+        await answerReady
+        return HttpResponse.json({
+          answer: '계단으로 가요.',
+          grounded: false,
+          sources: [],
+        })
+      }),
+    )
+
+    const user = userEvent.setup()
+    renderWithProviders(routes, { initialEntries: ['/child/learn/ask'] })
+
+    const input = screen.getByRole('textbox', { name: '또또에게 물어볼 말' })
+    await user.type(input, '엘리베이터 타도 돼?')
+    await user.click(screen.getByRole('button', { name: '물어보기' }))
+    expect(
+      screen.getByRole('button', { name: '또또가 생각 중이에요' }),
+    ).toBeDisabled()
+
+    await user.clear(input)
+    await user.type(input, '밖으로 나가도 돼?')
+    releaseAnswer()
+
+    expect(await screen.findByText('계단으로 가요.')).toBeInTheDocument()
+    expect(input).toHaveValue('밖으로 나가도 돼?')
+    expect(screen.getByRole('button', { name: '물어보기' })).toBeEnabled()
+  })
+
   it('근거가 없으면 고정 안내와 근거 없음을 보여 준다', async () => {
     const user = userEvent.setup()
     renderWithProviders(routes, { initialEntries: ['/child/learn/ask'] })

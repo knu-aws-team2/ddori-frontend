@@ -126,7 +126,8 @@ export function ChildAskPage() {
     if (!text || ask.isPending) return
     setAsked(text)
     ask.mutate(text, {
-      onSuccess: () => setQuestion(''),
+      onSuccess: () =>
+        setQuestion((current) => (current === question ? '' : current)),
     })
   }
 
