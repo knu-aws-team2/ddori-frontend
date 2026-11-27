@@ -124,7 +124,7 @@ export function GuardianHomePage() {
     <main
       ref={mainRef}
       tabIndex={-1}
-      className="flex flex-col gap-3 pt-7.5 pb-4 focus:outline-none"
+      className="flex flex-col gap-3 pt-3 pb-4 focus:outline-none"
     >
       <h1 className="sr-only">보호자 화면</h1>
       {/* 설정 링크는 Header 오른쪽에 늘 있다. */}

@@ -173,7 +173,7 @@ export function ChildAskPage() {
         : null
 
   return (
-    <main className="pt-7.5">
+    <main className="pt-3">
       <div className="flex h-20 items-center gap-3">
         <Link
           to="/child/learn"

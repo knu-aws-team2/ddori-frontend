@@ -70,8 +70,12 @@ describe('아이 메인의 재난 알림 흐름', () => {
     ).toBeInTheDocument()
     expect(screen.getByText(/대구 북구 북쪽 4km 지역/)).toBeInTheDocument()
 
+    // 행동 카드는 한 번에 한 단계씩 나온다(#157)
     const follow = within(screen.getByRole('region', { name: '따라 해요' }))
-    expect(follow.getAllByRole('button')).toHaveLength(4)
+    expect(follow.getAllByRole('button')).toHaveLength(1)
+    expect(follow.getByRole('status')).toHaveTextContent(
+      '했으면 카드를 눌러요. 뒤에 3개 더 있어요.',
+    )
     expect(
       screen.queryByRole('link', { name: '119 전화하기' }),
     ).not.toBeInTheDocument()
@@ -167,6 +171,10 @@ describe('아이 메인의 재난 알림 흐름', () => {
     expect(first).toHaveAttribute('aria-pressed', 'false')
     await user.click(first)
     expect(first).toHaveAttribute('aria-pressed', 'true')
+    // 다음 카드가 바로 아래에 올라온다(#157)
+    expect(
+      screen.getByRole('button', { name: /흔들림이 멈추면 계단으로/ }),
+    ).toHaveAttribute('aria-pressed', 'false')
   })
 
   it('괜찮아요를 누르면 K-04 를 보여 준다', async () => {
@@ -265,6 +273,9 @@ describe('아이 메인의 재난 알림 흐름', () => {
     expect(
       screen.getByRole('button', { name: /책상 밑으로 들어가/ }),
     ).toHaveAttribute('aria-pressed', 'true')
+    expect(
+      screen.getByRole('button', { name: /흔들림이 멈추면 계단으로/ }),
+    ).toHaveAttribute('aria-pressed', 'false')
 
     await user.click(screen.getByRole('button', { name: '이제 괜찮아요' }))
     expect(

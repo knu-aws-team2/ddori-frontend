@@ -11,7 +11,7 @@ export type HeroCharacter =
 export type HeroTone = 'green' | 'red' | 'danger' | 'pink' | 'yellow'
 export type HeroMotion = 'alert' | 'urgent' | 'hello' | 'cheer'
 
-type HeroCardProps = {
+type HeroCardBaseProps = {
   /** 캐릭터 그림. 그림마다 Figma 크기와 위치가 달라서 이름으로 고른다 */
   character: HeroCharacter
   /**
@@ -38,15 +38,27 @@ type HeroCardProps = {
    * 같은 motion 을 다시 틀 때 쓴다(예: 보호자 화면에서 응답대기 → 안전).
    */
   replayKey?: number
-  /** 왼쪽 위 자리(K-02 스피커, Figma 화면 기준 left 32 top 164). 카드 기준 top 44, left 0 */
-  corner?: ReactNode
-  /**
-   * 그림 칸을 작게(약 0.62배) 그린다. 재난 알림(K-02, K-03)에서 괜찮아요, 도와줘요 버튼이
-   * 첫 화면에 들어오도록 쓴다. 그림 안의 위치와 크기는 그대로 두고 칸 전체를 줄인다.
-   */
-  compact?: boolean
   className?: string
 }
+
+// figureAction 은 그림 칸 옆 빈 곳에 두므로 그림이 작을 때(compact)만 들어간다. 큰 그림 칸 옆에 두면 카드 밖으로 잘린다
+type HeroCardProps = HeroCardBaseProps &
+  (
+    | {
+        /**
+         * 그림 칸을 작게(약 0.62배) 그린다. 재난 알림(K-02, K-03)에서 괜찮아요, 도와줘요 버튼이
+         * 첫 화면에 들어오도록 쓴다. 그림 안의 위치와 크기는 그대로 두고 칸 전체를 줄인다.
+         */
+        compact: true
+        /**
+         * 그림 칸 오른쪽 아래, 제목 문장 바로 위 자리(K-02 스피커, #160).
+         * 문장 오른쪽 끝 위라 "이 문장을 읽어 준다"가 드러나고, 글자를 가리지 않으며 카드 높이도 그대로다.
+         * 그림 칸 옆의 빈 곳을 쓰므로 compact 와 함께 쓴다. Figma 는 카드 왼쪽 위에 두지만 문장과 떨어져 보여서 옮겼다.
+         */
+        figureAction?: ReactNode
+      }
+    | { compact?: false; figureAction?: never }
+  )
 
 /*
  * 그림 칸(266×277) 안에서의 Figma 크기와 위치.
@@ -110,7 +122,7 @@ export function HeroCard({
   badge,
   motion,
   replayKey = 0,
-  corner,
+  figureAction,
   compact = false,
   className,
 }: HeroCardProps) {
@@ -142,62 +154,72 @@ export function HeroCard({
         .filter(Boolean)
         .join(' ')}
     >
-      {corner && <div className="absolute top-11 left-0 z-10">{corner}</div>}
       {/* 퍼지는 원은 그림 칸 밖에 둬서 칸(266×277)이 아니라 카드의 둥근 테두리에서 잘린다 */}
       {/* compact 는 zoom 으로 칸의 레이아웃 크기까지 줄인다(transform scale 은 자리를 그대로 차지한다) */}
+      {/* figureAction 은 zoom 밖에 둬서 그림 칸과 함께 줄지 않는다 */}
       {/* 높이 700px 이하에서는 더 줄여 응답 버튼이 탭바 위에 들어오게 한다(#154) */}
-      <div
-        data-hero-figure
-        className={`relative h-69.25 w-66.5 shrink-0 ${compact ? '[zoom:0.62] [@media(max-height:700px)]:[zoom:0.36]' : ''}`}
-      >
-        {ripple?.delays.map((delay, index) => (
-          <span
-            key={`${motion}-${replayKey}-${index}`}
-            aria-hidden
-            data-hero-ripple
-            style={delay ? { animationDelay: delay } : undefined}
-            className={`absolute top-0 left-3.75 size-59.25 rounded-full opacity-0 ${t.circle} ${ripple.className} motion-reduce:animate-none`}
-          />
-        ))}
+      <div className="relative shrink-0">
         <div
-          className={
-            motion === 'cheer'
-              ? 'relative size-full'
-              : 'relative size-full overflow-hidden'
-          }
+          data-hero-figure
+          className={`relative h-69.25 w-66.5 shrink-0 ${compact ? '[zoom:0.62] [@media(max-height:700px)]:[zoom:0.36]' : ''}`}
         >
-          <span
-            data-hero-circle
-            className={`absolute top-0 left-3.75 size-59.25 rounded-full ${t.circle} ${toneTransition}`}
-          />
-          <img
-            ref={checkLoaded}
-            src={c.src}
-            alt=""
-            data-character={character}
-            data-loaded={loaded}
-            // 캐릭터가 바뀐 직후 앞 그림의 load 가 늦게 와도 새 그림으로 치지 않도록, 이벤트가 난 그림의 src 를 쓴다.
-            onLoad={(event) =>
-              setLoadedSrc(event.currentTarget.getAttribute('src'))
-            }
-            className={`absolute max-w-none object-contain ${c.className} ${
-              loaded ? 'opacity-100' : 'opacity-0'
-            } transition-opacity duration-300 ease-[ease] motion-reduce:transition-none ${
-              motion === 'cheer'
-                ? 'animate-toto-hop motion-reduce:animate-none'
-                : ''
-            }`}
-          />
-          {badge && (
+          {ripple?.delays.map((delay, index) => (
             <span
-              role="img"
-              aria-label={badge.label}
-              className="absolute top-3.75 left-48.75 flex items-center justify-center rounded-full bg-danger p-2.5"
-            >
-              <Icon name={badge.icon} size={26} className="text-surface" />
-            </span>
-          )}
+              key={`${motion}-${replayKey}-${index}`}
+              aria-hidden
+              data-hero-ripple
+              style={delay ? { animationDelay: delay } : undefined}
+              className={`absolute top-0 left-3.75 size-59.25 rounded-full opacity-0 ${t.circle} ${ripple.className} motion-reduce:animate-none`}
+            />
+          ))}
+          <div
+            className={
+              motion === 'cheer'
+                ? 'relative size-full'
+                : 'relative size-full overflow-hidden'
+            }
+          >
+            <span
+              data-hero-circle
+              className={`absolute top-0 left-3.75 size-59.25 rounded-full ${t.circle} ${toneTransition}`}
+            />
+            <img
+              ref={checkLoaded}
+              src={c.src}
+              alt=""
+              data-character={character}
+              data-loaded={loaded}
+              // 캐릭터가 바뀐 직후 앞 그림의 load 가 늦게 와도 새 그림으로 치지 않도록, 이벤트가 난 그림의 src 를 쓴다.
+              onLoad={(event) =>
+                setLoadedSrc(event.currentTarget.getAttribute('src'))
+              }
+              className={`absolute max-w-none object-contain ${c.className} ${
+                loaded ? 'opacity-100' : 'opacity-0'
+              } transition-opacity duration-300 ease-[ease] motion-reduce:transition-none ${
+                motion === 'cheer'
+                  ? 'animate-toto-hop motion-reduce:animate-none'
+                  : ''
+              }`}
+            />
+            {badge && (
+              <span
+                role="img"
+                aria-label={badge.label}
+                className="absolute top-3.75 left-48.75 flex items-center justify-center rounded-full bg-danger p-2.5"
+              >
+                <Icon name={badge.icon} size={26} className="text-surface" />
+              </span>
+            )}
+          </div>
         </div>
+        {figureAction && (
+          <div
+            data-hero-figure-action
+            className="absolute bottom-2.5 left-full z-10 ml-2"
+          >
+            {figureAction}
+          </div>
+        )}
       </div>
 
       <h2 className="w-67.5 font-display text-hero whitespace-pre-line">
