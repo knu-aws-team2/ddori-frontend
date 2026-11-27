@@ -384,10 +384,27 @@ describe('레슨 풀이', () => {
     await answer('X, 아니에요')
     await answer('라디오나 안내 방송')
 
-    expect(
-      await screen.findByText('튼튼 거북이 배지를 받았어요!'),
-    ).toBeInTheDocument()
+    // 새 배지는 축하 창으로 먼저 보여 주고, 닫기 전에는 버튼이 없다.
+    const dialog = await screen.findByRole('dialog', {
+      name: '튼튼 거북이 배지를 받았어요!',
+    })
     expect(screen.getByText('+15P')).toBeInTheDocument()
+    expect(
+      screen.queryByRole('link', { name: '레슨 목록으로' }),
+    ).not.toBeInTheDocument()
+
+    await user.click(within(dialog).getByRole('button', { name: '좋아요' }))
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getByText('튼튼 거북이 배지를 받았어요!')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '레슨 목록으로' })).toHaveFocus()
+
+    // 레슨 목록으로 돌아가면 방금 찍힌 마지막 도장(3번째 칸)이 쾅 찍힌다.
+    await user.click(screen.getByRole('link', { name: '레슨 목록으로' }))
+    const stamps = await screen.findByRole('img', { name: '도장 3칸 중 3칸' })
+    await vi.waitFor(() =>
+      expect(stamps.querySelector('[data-stamped]')).toBe(stamps.children[2]),
+    )
   })
 
   it('잠긴 레슨은 열지 못했다고 알려 준다', async () => {
@@ -496,6 +513,16 @@ describe('재난 중 잠금', () => {
       ).not.toBeInTheDocument()
     },
   )
+
+  it('재난 중 잠긴 학습 탭 헤더에는 이름만 있고 등급 배지는 없다', async () => {
+    server.resetHandlers()
+    renderWithProviders(routes, { initialEntries: ['/child/learn'] })
+
+    await screen.findByText('재난이 끝나면 훈련을 다시 할 수 있어요.')
+    const header = within(document.querySelector('header') as HTMLElement)
+    expect(await header.findByText('김아이')).toBeInTheDocument()
+    expect(header.queryByText(/LV\./)).not.toBeInTheDocument()
+  })
 
   it.each([
     ['/child/learn', '재난별 훈련'],

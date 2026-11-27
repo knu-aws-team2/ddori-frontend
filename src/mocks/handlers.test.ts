@@ -242,6 +242,35 @@ describe('MSW 인증 핸들러', () => {
     expect(missing.status).toBe(404)
     expect(await codeOf(missing)).toBe('CHILD_NOT_FOUND')
   })
+
+  it('또또 Q&A 는 아이 토큰과 1~200자 질문을 검사한다', async () => {
+    const noToken = await call('POST', '/api/children/me/qa', {
+      body: { question: '지진 나면 어떻게 해요?' },
+    })
+    expect(noToken.status).toBe(401)
+    expect(await codeOf(noToken)).toBe('UNAUTHORIZED')
+
+    const guardian = await call('POST', '/api/children/me/qa', {
+      token: guardianToken(1),
+      body: { question: '지진 나면 어떻게 해요?' },
+    })
+    expect(guardian.status).toBe(403)
+    expect(await codeOf(guardian)).toBe('FORBIDDEN')
+
+    const blank = await call('POST', '/api/children/me/qa', {
+      token: childToken(10),
+      body: { question: '   ' },
+    })
+    expect(blank.status).toBe(400)
+    expect(await codeOf(blank)).toBe('INVALID_INPUT')
+
+    const tooLong = await call('POST', '/api/children/me/qa', {
+      token: childToken(10),
+      body: { question: '가'.repeat(201) },
+    })
+    expect(tooLong.status).toBe(400)
+    expect(await codeOf(tooLong)).toBe('INVALID_INPUT')
+  })
 })
 
 describe('MSW 보호자 아이 상태', () => {

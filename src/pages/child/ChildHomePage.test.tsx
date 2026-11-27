@@ -1,6 +1,6 @@
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { http, HttpResponse } from 'msw'
+import { delay, http, HttpResponse } from 'msw'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { routes } from '@/app/routes'
 import {
@@ -84,6 +84,22 @@ describe('아이 메인의 재난 알림 흐름', () => {
     expect(header.queryByText(/LV\./)).not.toBeInTheDocument()
   })
 
+  it('재난 알림을 불러오는 동안에도 등급 배지 글자를 보여 주지 않는다', async () => {
+    // 알림 목록 응답을 늦춰 불러오는 중(loading)에 머물게 한 뒤 기본 응답으로 넘긴다.
+    server.use(
+      http.get('/api/children/me/alerts', async () => {
+        await delay(300)
+      }),
+    )
+    renderHome()
+
+    const header = within(document.querySelector('header') as HTMLElement)
+    expect(await header.findByText('김아이')).toBeInTheDocument()
+    expect(header.queryByText(/LV\./)).not.toBeInTheDocument()
+    await screen.findByRole('button', { name: '괜찮아요!' }, FIRST_SCREEN)
+    expect(header.queryByText(/LV\./)).not.toBeInTheDocument()
+  })
+
   it('쉬운 말로 바뀌면 단어 풀이와 강조한 낱말을 보여 준다', async () => {
     renderHome()
 
@@ -152,6 +168,35 @@ describe('아이 메인의 재난 알림 흐름', () => {
     expect(
       screen.queryByRole('heading', { level: 2, name: '따라 해요' }),
     ).not.toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: '다 봤어요' }),
+    ).toBeInTheDocument()
+  })
+
+  it('K-04 에서 다 봤어요를 누르면 평상시 화면(K-01)으로 돌아간다', async () => {
+    const user = userEvent.setup()
+    renderHome()
+
+    expect(
+      await screen.findByRole('button', { name: '괜찮아요!' }, FIRST_SCREEN),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: '다 봤어요' }),
+    ).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: '괜찮아요!' }))
+    await screen.findByRole('heading', { level: 2, name: SAFE_TITLE })
+    expect(screen.queryByText(/^LV\.\d+/)).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: '다 봤어요' }))
+    expect(
+      await screen.findByRole('heading', {
+        name: '안녕! 나는 안전친구 또또야',
+      }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: '내 배지' })).toBeInTheDocument()
+    expect(screen.getByText(/^LV\.\d+/)).toBeInTheDocument()
+    expect(screen.getByRole('main')).toHaveFocus()
   })
 
   it('도와줘요를 누르면 K-03 을 보여 주고, 이제 괜찮아요로 바꿀 수 있다', async () => {

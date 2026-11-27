@@ -1,7 +1,7 @@
 import { onlineManager } from '@tanstack/react-query'
 import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { http, HttpResponse } from 'msw'
+import { delay, http, HttpResponse } from 'msw'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { routes } from '@/app/routes'
 import { server } from '@/mocks/node'
@@ -212,7 +212,13 @@ describe('K-08 대피소 탭 (/child/shelter)', () => {
 
     const list = screen.getByRole('list', { name: '대피소 목록' })
     const buttons = within(list).getAllByRole('button')
-    expect(buttons[0]).toHaveAccessibleName(/^산격초등학교, \d+m, 도보 \d+분$/)
+    expect(buttons[0]).toHaveAccessibleName(
+      /^산격초등학교, \d+m, 도보 \d+분, 운동장, 대구광역시 북구 산격로10길 14$/,
+    )
+    // 거리를 보여 줘도 종류와 주소는 한 줄로 남긴다.
+    expect(
+      within(buttons[0]).getByText('운동장, 대구광역시 북구 산격로10길 14'),
+    ).toHaveClass('truncate')
     // 걸리는 시간은 크고 진한 글자로 보여 준다.
     expect(within(buttons[0]).getByText(/^\d+m, 도보 \d+분$/)).toHaveClass(
       'text-label',
@@ -338,8 +344,9 @@ describe('K-08 대피소 탭 (/child/shelter)', () => {
     const user = userEvent.setup()
     let calls = 0
     server.use(
-      http.get(SHELTERS_PATH, () => {
+      http.get(SHELTERS_PATH, async () => {
         calls += 1
+        if (calls > 1) await delay(100)
         return HttpResponse.json([])
       }),
     )
@@ -349,9 +356,24 @@ describe('K-08 대피소 탭 (/child/shelter)', () => {
     expect(calls).toBe(1)
     await user.click(retry)
     await waitFor(() => expect(calls).toBe(2))
+    // 다시 찾는 동안에는 찾는 중이라고 알려 준다.
+    expect(screen.getByRole('status')).toHaveTextContent('다시 찾고 있어요')
     expect(
       await screen.findByText('우리 동네 대피소가 아직 없어요'),
     ).toBeInTheDocument()
+  })
+
+  it('빈 상태에서 인터넷이 끊긴 채 다시 찾기를 누르면 인터넷 안내를 보여 준다', async () => {
+    const user = userEvent.setup()
+    server.use(...scenarios.empty)
+    renderWithProviders(routes, { initialEntries: ['/child/shelter'] })
+
+    const retry = await screen.findByRole('button', { name: '다시 찾기' })
+    act(() => {
+      onlineManager.setOnline(false)
+    })
+    await user.click(retry)
+    expect(await screen.findByText('인터넷이 끊겼어요')).toBeInTheDocument()
   })
 
   it('목록이 비면 빈 상태를, 오류면 다시 불러오기를 보여 준다', async () => {
