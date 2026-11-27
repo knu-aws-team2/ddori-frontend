@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse, delay } from 'msw'
 import { describe, expect, it } from 'vitest'
@@ -40,8 +40,8 @@ describe('PushOptInCard', () => {
       screen.getByText('앱을 닫아도 재난 알림이 오면 바로 알려 줘요.'),
     ).toBeVisible()
     await user.click(screen.getByRole('button', { name: '알림 켜기' }))
-    expect(await screen.findByRole('status')).toHaveTextContent(
-      '알림을 켰어요.',
+    await waitFor(() =>
+      expect(screen.getByRole('status')).toHaveTextContent('알림을 켰어요.'),
     )
     expect(
       screen.queryByRole('button', { name: '알림 켜기' }),
@@ -76,8 +76,10 @@ describe('PushOptInCard', () => {
   it('권한을 거절하면 다시 묻지 않고 어른에게 부탁하라고 안내한다', async () => {
     const { user } = renderCard('CHILD', 'home', { requestResult: 'denied' })
     await user.click(screen.getByRole('button', { name: '알림 켜기' }))
-    expect(await screen.findByRole('status')).toHaveTextContent(
-      '알림이 꺼져 있어요. 어른에게 설정에서 켜 달라고 해요.',
+    await waitFor(() =>
+      expect(screen.getByRole('status')).toHaveTextContent(
+        '알림이 꺼져 있어요. 어른에게 설정에서 켜 달라고 해요.',
+      ),
     )
     expect(screen.queryByRole('button')).not.toBeInTheDocument()
     expect(mockPushSubscriptions().size).toBe(0)
@@ -101,8 +103,10 @@ describe('PushOptInCard', () => {
   it('공개키가 503 이면 지금은 알림을 켤 수 없어요 와 다시 해 보기를 보여 준다', async () => {
     server.use(...scenarios['push-unavailable'])
     const { user } = renderCard('CHILD', 'home')
-    expect(await screen.findByRole('status')).toHaveTextContent(
-      '지금은 알림을 켤 수 없어요. 잠시 뒤에 다시 해 봐요.',
+    await waitFor(() =>
+      expect(screen.getByRole('status')).toHaveTextContent(
+        '지금은 알림을 켤 수 없어요. 잠시 뒤에 다시 해 봐요.',
+      ),
     )
     server.resetHandlers()
     await user.click(screen.getByRole('button', { name: '다시 해 보기' }))
@@ -115,13 +119,15 @@ describe('PushOptInCard', () => {
     server.use(...scenarios['push-error'])
     const { user } = renderCard('GUARDIAN', 'home')
     await user.click(screen.getByRole('button', { name: '알림 켜기' }))
-    expect(await screen.findByRole('status')).toHaveTextContent(
-      '알림을 켜지 못했어요. 인터넷을 확인하고 다시 눌러 주세요.',
+    await waitFor(() =>
+      expect(screen.getByRole('status')).toHaveTextContent(
+        '알림을 켜지 못했어요. 인터넷을 확인하고 다시 눌러 주세요.',
+      ),
     )
     server.resetHandlers()
     await user.click(screen.getByRole('button', { name: '다시 해 보기' }))
-    expect(await screen.findByRole('status')).toHaveTextContent(
-      '알림을 켰어요.',
+    await waitFor(() =>
+      expect(screen.getByRole('status')).toHaveTextContent('알림을 켰어요.'),
     )
     expect(mockPushSubscriptions().size).toBe(1)
   })
@@ -146,5 +152,43 @@ describe('PushOptInCard', () => {
   it('설정은 이미 켠 상태를 알림을 받고 있어요 로 보여 준다', () => {
     renderCard('GUARDIAN', 'settings', { permission: 'granted' })
     expect(region()).toHaveTextContent('알림을 받고 있어요.')
+  })
+
+  it('상태 안내 영역은 prompt 에서도 비어 있는 채로 붙어 있다가 같은 요소에 문장이 채워진다', async () => {
+    const { user } = renderCard('CHILD', 'home')
+    const status = screen.getByRole('status')
+    expect(status).toBeEmptyDOMElement()
+    await user.click(screen.getByRole('button', { name: '알림 켜기' }))
+    await screen.findByText('알림을 켰어요.')
+    expect(screen.getByRole('status')).toBe(status)
+  })
+
+  it('버튼에 포커스가 있다가 사라지면 상태 문장으로 포커스가 옮겨 간다', async () => {
+    const { user } = renderCard('GUARDIAN', 'home')
+    await user.click(screen.getByRole('button', { name: '알림 켜기' }))
+    const status = await screen.findByText('알림을 켰어요.')
+    expect(status).toHaveFocus()
+    expect(status).toHaveAttribute('tabindex', '-1')
+  })
+
+  it('버튼에 포커스가 없었다면 문장이 바뀌어도 포커스를 가져가지 않는다', async () => {
+    server.use(
+      http.put('/api/push/subscriptions', async () => {
+        await delay(100)
+        return new HttpResponse(null, { status: 204 })
+      }),
+    )
+    const { user } = renderCard('GUARDIAN', 'home')
+    await user.click(screen.getByRole('button', { name: '알림 켜기' }))
+    const other = document.body.appendChild(document.createElement('button'))
+    other.focus()
+    await screen.findByText('알림을 켰어요.')
+    expect(other).toHaveFocus()
+    other.remove()
+  })
+
+  it('처음부터 거절 상태인 카드는 포커스를 옮기지 않는다', () => {
+    renderCard('GUARDIAN', 'settings', { permission: 'denied' })
+    expect(screen.getByRole('status')).not.toHaveFocus()
   })
 })

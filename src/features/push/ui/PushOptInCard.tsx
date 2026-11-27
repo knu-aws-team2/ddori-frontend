@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import { pushMessages } from '@/features/push/messages'
 import { usePushOptIn } from '@/features/push/use-push-opt-in'
 import { Button } from '@/shared/ui/Button'
@@ -11,6 +12,19 @@ type Props = {
 /** 재난 알림 받기. 이유를 먼저 보여 주고, 사용자가 버튼을 눌렀을 때만 알림 권한을 묻는다. */
 export function PushOptInCard({ role, placement }: Props) {
   const { state, enable, retry } = usePushOptIn()
+  const statusRef = useRef<HTMLParagraphElement>(null)
+  const buttonFocused = useRef(false)
+  const hasAction =
+    state === 'prompt' ||
+    state === 'subscribing' ||
+    state === 'unavailable' ||
+    state === 'error'
+  // 포커스가 있던 버튼이 사라지면 결과 문장으로 포커스를 옮긴다.
+  useEffect(() => {
+    if (hasAction || !buttonFocused.current) return
+    buttonFocused.current = false
+    statusRef.current?.focus()
+  }, [hasAction])
   const child = role === 'CHILD'
   const copy = child ? pushMessages.child : pushMessages.guardian
 
@@ -53,6 +67,16 @@ export function PushOptInCard({ role, placement }: Props) {
       break
   }
 
+  const trackFocus = () => {
+    buttonFocused.current = true
+  }
+  const trackBlur = () => {
+    buttonFocused.current = false
+  }
+  const textClass =
+    placement === 'settings'
+      ? 'text-meta text-ink-muted'
+      : 'text-body-sm text-ink'
   const color = child ? 'green' : 'pink'
   let action = null
   if (state === 'prompt' || state === 'subscribing') {
@@ -64,13 +88,21 @@ export function PushOptInCard({ role, placement }: Props) {
         disabled={busy}
         aria-busy={busy || undefined}
         onClick={enable}
+        onFocus={trackFocus}
+        onBlur={trackBlur}
       >
         {busy ? pushMessages.enabling : pushMessages.enable}
       </Button>
     )
   } else if (state === 'unavailable' || state === 'error') {
     action = (
-      <Button color={color} size="S" onClick={retry}>
+      <Button
+        color={color}
+        size="S"
+        onClick={retry}
+        onFocus={trackFocus}
+        onBlur={trackBlur}
+      >
         {pushMessages.retry}
       </Button>
     )
@@ -97,15 +129,15 @@ export function PushOptInCard({ role, placement }: Props) {
           <h2 id={headingId} className="font-display text-card-title text-ink">
             {pushMessages.title}
           </h2>
+          {!live && <p className={textClass}>{text}</p>}
+          {/* 상태 문장이 나타나는 순간 읽히도록 모든 상태에서 붙여 둔다. */}
           <p
-            role={live ? 'status' : undefined}
-            className={
-              placement === 'settings'
-                ? 'text-meta text-ink-muted'
-                : 'text-body-sm text-ink'
-            }
+            ref={statusRef}
+            role="status"
+            tabIndex={-1}
+            className={`${textClass} outline-none empty:sr-only`}
           >
-            {text}
+            {live ? text : null}
           </p>
         </div>
       </div>
