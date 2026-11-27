@@ -29,6 +29,14 @@ const ALERTS = '/api/children/me/alerts'
 const LEVEL = 'LV.1 새싹 대원'
 const FIRST_SCREEN = { timeout: 5000 }
 
+/**
+ * 헤더 이름 아래 글줄 수. 재난 중(locked)이면 이름만(1), 확인하는 동안(loading)은 글자 없는 배지 자리까지(2) 있다.
+ * 두 상태 모두 레벨 글자는 없어서, 판정이 끝났는지는 이것으로만 가린다.
+ */
+function headerLines() {
+  return document.querySelectorAll('header p').length
+}
+
 /** 알림이 없는 평상시로 둔다. 기본 목데이터는 응답 전 지진 알림(5번)이 있어 재난 중이다. */
 function calm() {
   server.use(http.get(ALERTS, () => HttpResponse.json([])))
@@ -156,6 +164,8 @@ describe('아이 설정 (#90)', () => {
       ).toBeVisible()
       expect(within(me).getByText('대구광역시 북구')).toBeInTheDocument()
       await waitFor(() => expect(detailAnswered).toBe(true))
+      // 확인 중(loading)이 아니라 재난 중(locked)으로 판정이 끝났다: 배지 자리도 없다.
+      await waitFor(() => expect(headerLines()).toBe(1))
       expect(
         await screen.findByRole(
           'region',
@@ -187,6 +197,8 @@ describe('아이 설정 (#90)', () => {
     expect(
       screen.queryByRole('region', { name: '내 배지' }),
     ).not.toBeInTheDocument()
+    // 헤더 높이가 흔들리지 않게 글자 없는 배지 자리는 남긴다.
+    expect(headerLines()).toBe(2)
   })
 
   it('알림 목록을 못 불러오면 학습 탭처럼 재난 중으로 보지 않고 배지를 보여 준다', async () => {
