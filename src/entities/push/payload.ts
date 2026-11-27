@@ -1,4 +1,8 @@
-export const PUSH_TYPES = ['alert-received', 'reply-changed', 'no-response'] as const
+export const PUSH_TYPES = [
+  'alert-received',
+  'reply-changed',
+  'no-response',
+] as const
 export type PushType = (typeof PUSH_TYPES)[number]
 
 export type PushPayload = {
@@ -15,7 +19,8 @@ const ALLOWED_ROOTS = ['/child', '/guardian']
 export function safePushUrl(url: unknown): string {
   if (typeof url !== 'string') return '/'
   const ok = ALLOWED_ROOTS.some(
-    (root) => url === root || url.startsWith(`${root}/`) || url.startsWith(`${root}?`),
+    (root) =>
+      url === root || url.startsWith(`${root}/`) || url.startsWith(`${root}?`),
   )
   return ok ? url : '/'
 }

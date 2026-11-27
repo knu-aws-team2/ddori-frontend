@@ -1,5 +1,11 @@
 import { describe, expect, it, vi } from 'vitest'
-import { FALLBACK_NOTIFICATION, handleNotificationClick, handlePush, type SwClient, type SwMessage } from './handlers'
+import {
+  FALLBACK_NOTIFICATION,
+  handleNotificationClick,
+  handlePush,
+  type SwClient,
+  type SwMessage,
+} from './handlers'
 
 const payload = {
   type: 'alert-received',
@@ -23,7 +29,10 @@ describe('handlePush', () => {
     const b = fakeClient('https://app.test/guardian')
     const showNotification = vi.fn().mockResolvedValue(undefined)
 
-    await handlePush(payload, { showNotification, matchAll: async () => [a, b] })
+    await handlePush(payload, {
+      showNotification,
+      matchAll: async () => [a, b],
+    })
 
     expect(showNotification).toHaveBeenCalledWith(
       '재난 알림이 왔어요',
@@ -37,7 +46,11 @@ describe('handlePush', () => {
       }),
     )
     for (const c of [a, b]) {
-      expect(c.postMessage).toHaveBeenCalledWith({ kind: 'ddori:push', type: 'alert-received', alertId: 12 })
+      expect(c.postMessage).toHaveBeenCalledWith({
+        kind: 'ddori:push',
+        type: 'alert-received',
+        alertId: 12,
+      })
     }
   })
 
@@ -49,13 +62,18 @@ describe('handlePush', () => {
 
     expect(showNotification).toHaveBeenCalledWith(
       FALLBACK_NOTIFICATION.title,
-      expect.objectContaining({ body: FALLBACK_NOTIFICATION.body, data: { url: '/' } }),
+      expect.objectContaining({
+        body: FALLBACK_NOTIFICATION.body,
+        data: { url: '/' },
+      }),
     )
     expect(a.postMessage).not.toHaveBeenCalled()
   })
 
   it('대신하는 알림 문구에 중간점과 em-dash 가 없다', () => {
-    expect(`${FALLBACK_NOTIFICATION.title}${FALLBACK_NOTIFICATION.body}`).not.toMatch(/[·—]/)
+    expect(
+      `${FALLBACK_NOTIFICATION.title}${FALLBACK_NOTIFICATION.body}`,
+    ).not.toMatch(/[·—]/)
   })
 })
 
@@ -67,23 +85,35 @@ describe('handleNotificationClick', () => {
     const mine = fakeClient('https://app.test/guardian')
     const openWindow = vi.fn()
 
-    await handleNotificationClick({ url: '/child' }, { origin, matchAll: async () => [other, mine], openWindow })
+    await handleNotificationClick(
+      { url: '/child' },
+      { origin, matchAll: async () => [other, mine], openWindow },
+    )
 
     expect(mine.focus).toHaveBeenCalled()
-    expect(mine.postMessage).toHaveBeenCalledWith({ kind: 'ddori:navigate', url: '/child' })
+    expect(mine.postMessage).toHaveBeenCalledWith({
+      kind: 'ddori:navigate',
+      url: '/child',
+    })
     expect(other.focus).not.toHaveBeenCalled()
     expect(openWindow).not.toHaveBeenCalled()
   })
 
   it('열린 창이 없으면 url 로 새 창을 연다', async () => {
     const openWindow = vi.fn().mockResolvedValue(undefined)
-    await handleNotificationClick({ url: '/child' }, { origin, matchAll: async () => [], openWindow })
+    await handleNotificationClick(
+      { url: '/child' },
+      { origin, matchAll: async () => [], openWindow },
+    )
     expect(openWindow).toHaveBeenCalledWith('/child')
   })
 
   it('data.url 이 허용 밖이면 / 로 연다', async () => {
     const openWindow = vi.fn().mockResolvedValue(undefined)
-    await handleNotificationClick({ url: 'https://evil' }, { origin, matchAll: async () => [], openWindow })
+    await handleNotificationClick(
+      { url: 'https://evil' },
+      { origin, matchAll: async () => [], openWindow },
+    )
     expect(openWindow).toHaveBeenCalledWith('/')
   })
 })

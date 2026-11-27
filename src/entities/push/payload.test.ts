@@ -27,7 +27,9 @@ describe('parsePushPayload', () => {
   })
 
   it('허용 밖 url 은 / 로 바꾼다', () => {
-    expect(parsePushPayload({ ...valid, url: 'https://evil.example' })?.url).toBe('/')
+    expect(
+      parsePushPayload({ ...valid, url: 'https://evil.example' })?.url,
+    ).toBe('/')
   })
 })
 

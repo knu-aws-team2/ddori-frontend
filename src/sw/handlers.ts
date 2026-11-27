@@ -1,4 +1,8 @@
-import { parsePushPayload, safePushUrl, type PushType } from '../entities/push/payload'
+import {
+  parsePushPayload,
+  safePushUrl,
+  type PushType,
+} from '../entities/push/payload'
 
 export type SwMessage =
   | { kind: 'ddori:push'; type: PushType; alertId: number }
@@ -10,7 +14,11 @@ export type SwClient = {
   postMessage(message: SwMessage): void
 }
 
-export const FALLBACK_NOTIFICATION = { title: '또리', body: '새 알림이 왔어요.', url: '/' }
+export const FALLBACK_NOTIFICATION = {
+  title: '또리',
+  body: '새 알림이 왔어요.',
+  url: '/',
+}
 
 const ICON = '/icons/icon-192.png'
 
@@ -42,7 +50,11 @@ export async function handlePush(
   })
   const clients = await deps.matchAll()
   for (const client of clients) {
-    client.postMessage({ kind: 'ddori:push', type: payload.type, alertId: payload.alertId })
+    client.postMessage({
+      kind: 'ddori:push',
+      type: payload.type,
+      alertId: payload.alertId,
+    })
   }
 }
 
@@ -54,7 +66,10 @@ export async function handleNotificationClick(
     openWindow(url: string): Promise<unknown>
   },
 ): Promise<void> {
-  const rawUrl = typeof data === 'object' && data !== null ? (data as { url?: unknown }).url : undefined
+  const rawUrl =
+    typeof data === 'object' && data !== null
+      ? (data as { url?: unknown }).url
+      : undefined
   const url = safePushUrl(rawUrl)
   const clients = await deps.matchAll()
   const sameOrigin = clients.find((c) => new URL(c.url).origin === deps.origin)
