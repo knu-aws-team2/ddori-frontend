@@ -78,7 +78,7 @@ export function PushOptInCard({ role, placement }: Props) {
     }
   const textClass =
     placement === 'settings'
-      ? 'text-meta text-ink-muted'
+      ? 'text-meta text-ink' // ink-muted 는 분홍 배경에서 4.38:1 이라 본문 기준 미달
       : 'text-body-sm text-ink'
   const color = child ? 'green' : 'pink'
   let action = null
@@ -130,7 +130,7 @@ export function PushOptInCard({ role, placement }: Props) {
             ref={statusRef}
             role="status"
             tabIndex={-1}
-            className={`${textClass} outline-none empty:sr-only`}
+            className={`${textClass} empty:sr-only focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink`}
           >
             {live ? text : null}
           </p>
