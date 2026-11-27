@@ -77,7 +77,7 @@ describe('ShelterCard', () => {
     )
     const button = screen.getByRole('button', { name: '푸른체육관' })
     expect(button).toHaveAttribute('aria-pressed', 'true')
-    expect(button).toHaveClass('ring-2', 'ring-primary-strong')
+    expect(button).toHaveClass('ring-2', 'ring-ink')
 
     rerender(
       <ShelterCard name="푸른체육관" onClick={() => {}} selected={false} />,

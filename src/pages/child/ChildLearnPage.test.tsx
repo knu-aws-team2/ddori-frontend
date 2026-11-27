@@ -497,6 +497,16 @@ describe('재난 중 잠금', () => {
     },
   )
 
+  it('재난 중 잠긴 학습 탭 헤더에는 이름만 있고 등급 배지는 없다', async () => {
+    server.resetHandlers()
+    renderWithProviders(routes, { initialEntries: ['/child/learn'] })
+
+    await screen.findByText('재난이 끝나면 훈련을 다시 할 수 있어요.')
+    const header = within(document.querySelector('header') as HTMLElement)
+    expect(await header.findByText('김아이')).toBeInTheDocument()
+    expect(header.queryByText(/LV\./)).not.toBeInTheDocument()
+  })
+
   it.each([
     ['/child/learn', '재난별 훈련'],
     ['/child/learn/lessons/2', '번째 레슨'],

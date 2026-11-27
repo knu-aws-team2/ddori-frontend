@@ -3,6 +3,7 @@ import { useChildMe } from '@/entities/child/api'
 import { useChildShelters } from '@/entities/shelter/api'
 import {
   formatShelterDetail,
+  formatShelterPlace,
   shelterPinPosition,
   sortSheltersByDistance,
 } from '@/features/shelters/distance'
@@ -161,6 +162,9 @@ export function ChildShelterPage() {
           offline={isApiError(error) && error.kind === 'network'}
           onRetry={() => void refetch()}
         />
+      ) : sorted.length === 0 && isPaused ? (
+        // 빈 목록을 다시 찾으려는데 인터넷이 끊겨 조회가 멈춘 경우
+        <ShelterLoadError offline onRetry={() => void refetch()} />
       ) : sorted.length === 0 ? (
         <section className="mt-2 rounded-hero bg-surface-muted px-6 py-10 text-center">
           <p className="font-display text-section text-ink">
@@ -177,6 +181,11 @@ export function ChildShelterPage() {
           >
             다시 찾기
           </Button>
+          {isFetching ? (
+            <p role="status" className="mt-2 text-body-sm text-ink-muted">
+              다시 찾고 있어요
+            </p>
+          ) : null}
         </section>
       ) : (
         <>
@@ -208,6 +217,12 @@ export function ChildShelterPage() {
                     // 위치를 찾았으면 걸리는 시간을 크게, 아니면 주소를 한 줄로 줄여 보여 준다.
                     detailVariant={
                       distanceMeters !== null ? 'distance' : 'address'
+                    }
+                    // 거리를 보여 줄 때도 어떤 곳인지 알 수 있게 종류와 주소를 한 줄로 남긴다.
+                    subDetail={
+                      distanceMeters !== null
+                        ? formatShelterPlace(shelter)
+                        : undefined
                     }
                     onClick={() => setSelectedId(shelter.id ?? null)}
                     selected={isSelected}
