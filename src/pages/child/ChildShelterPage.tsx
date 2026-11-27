@@ -95,13 +95,22 @@ function locationButtonLabel(status: DeviceLocationStatus): string {
   return '내 위치로 찾기'
 }
 
-function RouteGuidePanel({ guide }: { guide: RouteGuide }) {
+function RouteGuidePanel({
+  guide,
+  locationStatus,
+}: {
+  guide: RouteGuide
+  locationStatus: DeviceLocationStatus
+}) {
   if (guide.kind === 'none') return null
   const box = 'rounded-md bg-surface-muted px-4 py-3 text-center'
   if (guide.kind === 'need-location') {
+    // 권한이 꺼져 있으면 버튼을 다시 눌러도 바로 실패한다. 그때 쓸 수 있는 길(아래 카카오맵 링크)을 알려 준다.
     return (
       <p className={`${box} text-body-sm text-ink-muted`}>
-        내 위치로 찾기를 누르면 가는 길을 보여 줘요
+        {locationStatus === 'denied'
+          ? '위치를 켜지 않아서 길을 그리지 못해요. 카카오맵에서 길을 볼 수 있어요'
+          : '내 위치로 찾기를 누르면 가는 길을 보여 줘요'}
       </p>
     )
   }
@@ -273,7 +282,10 @@ export function ChildShelterPage() {
 
           {/* 가는 길 안내(#86). 내 위치를 찾은 뒤에만 TMAP 보행자 경로를 부르고, 키가 없거나 실패하면 직선으로 어림한다.
               카카오맵 링크에는 대피소 이름과 좌표만 넣고 아이의 현재 위치는 넣지 않는다. 출발지는 지도 앱이 정한다. */}
-          <RouteGuidePanel guide={route.guide} />
+          <RouteGuidePanel
+            guide={route.guide}
+            locationStatus={location.status}
+          />
           {directionsUrl && selectedShelter ? (
             <a
               href={directionsUrl}

@@ -131,11 +131,21 @@ export type WalkingRouteRequest = {
   destinationName: string
   appKey: string
   signal?: AbortSignal
+  /** 이 시간 안에 답이 없으면 끊는다. 기본 WALKING_ROUTE_TIMEOUT_MS */
+  timeoutMs?: number
 }
+
+/**
+ * 약한 모바일망에서 TMAP 이 답하지 않아도 "길을 찾고 있어요"에 머물지 않고 직선 안내로 넘어가게 하는 한도.
+ * 다시 부르기까지 해도 아이가 기다리는 시간이 10초 남짓이 되게 잡는다.
+ */
+export const WALKING_ROUTE_TIMEOUT_MS = 5_000
 
 /**
  * TMAP 보행자 경로를 한 번 부른다. 키는 인자로 받는다(테스트에서 바꿔 넣는다).
  * 좌표는 소수 5자리로 반올림해 보낸다. 이름은 공식 문서대로 UTF-8 URL 인코딩해 보낸다.
+ * timeoutMs 안에 답(본문까지)이 없으면 끊고 WalkingRouteError('network') 로 알린다.
+ * 밖에서 넘긴 signal 로 취소된 것은 그대로 던진다(TanStack Query 가 취소로 다룬다).
  */
 export async function fetchWalkingRoute({
   from,
@@ -143,7 +153,44 @@ export async function fetchWalkingRoute({
   destinationName,
   appKey,
   signal,
+  timeoutMs = WALKING_ROUTE_TIMEOUT_MS,
 }: WalkingRouteRequest): Promise<WalkingRoute> {
+  // AbortSignal.any 는 iOS 17.4 전 Safari 에 없어서 직접 묶는다.
+  const controller = new AbortController()
+  const abortFromOutside = () => controller.abort(signal?.reason)
+  if (signal?.aborted) abortFromOutside()
+  signal?.addEventListener('abort', abortFromOutside, { once: true })
+  let timedOut = false
+  const timer = setTimeout(() => {
+    timedOut = true
+    controller.abort()
+  }, timeoutMs)
+
+  try {
+    return await requestWalkingRoute({
+      from,
+      to,
+      destinationName,
+      appKey,
+      signal: controller.signal,
+    })
+  } catch (error) {
+    if (signal?.aborted) throw error
+    if (timedOut) throw new WalkingRouteError('network')
+    throw error
+  } finally {
+    clearTimeout(timer)
+    signal?.removeEventListener('abort', abortFromOutside)
+  }
+}
+
+async function requestWalkingRoute({
+  from,
+  to,
+  destinationName,
+  appKey,
+  signal,
+}: Omit<WalkingRouteRequest, 'timeoutMs'>): Promise<WalkingRoute> {
   const body = {
     startX: String(roundCoord(from.longitude)),
     startY: String(roundCoord(from.latitude)),
@@ -176,10 +223,26 @@ export async function fetchWalkingRoute({
   let json: unknown
   try {
     json = await response.json()
-  } catch {
+  } catch (error) {
+    // 본문을 받다가 끊긴 것은 응답 모양 문제가 아니다. 위(fetchWalkingRoute)에서 취소나 시간 초과로 바꾼다.
+    if (signal?.aborted) throw error
     throw new WalkingRouteError('invalid')
   }
   return parseWalkingRoute(json)
+}
+
+/**
+ * 한 번만 다시 부르되, 다시 불러도 결과가 같은 오류(잘못된 키 401, 잘못된 요청 400, 응답 모양)는 다시 부르지 않는다.
+ * 그만큼 아이 위치를 한 번 덜 보내고 직선 안내가 빨리 나온다.
+ */
+export function shouldRetryWalkingRoute(
+  failureCount: number,
+  error: unknown,
+): boolean {
+  if (failureCount >= 1) return false
+  if (!(error instanceof WalkingRouteError)) return false
+  if (error.kind === 'network') return true
+  return error.kind === 'http' && error.status !== null && error.status >= 500
 }
 
 export const walkingRouteKeys = {
@@ -203,7 +266,7 @@ export type UseWalkingRouteParams = {
 
 /**
  * 내 위치(from)와 고른 대피소(to)가 있고 키가 있을 때만 TMAP 보행자 경로를 부른다.
- * 대피소를 바꾸면 queryKey 가 바뀌어 새로 부른다. 실패하면 한 번만 다시 부른다.
+ * 대피소를 바꾸면 queryKey 가 바뀌어 새로 부른다. 네트워크 오류와 5xx 만 한 번 다시 부른다.
  */
 export function useWalkingRoute({
   from,
@@ -220,7 +283,7 @@ export function useWalkingRoute({
         ? ({ signal }) =>
             fetchWalkingRoute({ from, to, destinationName, appKey, signal })
         : skipToken,
-    retry: 1,
+    retry: shouldRetryWalkingRoute,
     // 길은 바뀌지 않는다. 창을 다시 볼 때마다 위치를 또 보내지 않게 한 번 받은 값을 계속 쓴다.
     staleTime: Infinity,
     // 오프라인이면 기다리지 않고 바로 실패해 직선 안내를 보여 준다.

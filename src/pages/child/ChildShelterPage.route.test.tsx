@@ -178,6 +178,59 @@ describe('K-08 대피소 탭 가는 길', () => {
     expect(seen).toHaveLength(2)
   })
 
+  it('키가 잘못되었으면(401) 다시 부르지 않고 바로 직선으로 대신한다', async () => {
+    const user = userEvent.setup()
+    mockGeolocation()
+    const seen = watchTmap(() =>
+      HttpResponse.json(
+        { error: { code: 'INVALID_API_KEY' } },
+        { status: 401 },
+      ),
+    )
+    renderWithProviders(routes, { initialEntries: ['/child/shelter'] })
+
+    await findMyLocation(user)
+
+    expect(
+      await screen.findByText(/^남서쪽으로 약 [\d.]+k?m, 걸어서 약 \d+분$/),
+    ).toBeInTheDocument()
+    expect(seen).toHaveLength(1)
+  })
+
+  it('위치 권한이 꺼져 있으면 경로를 부르지 않고 카카오맵에서 길을 보라고 알려 준다', async () => {
+    const user = userEvent.setup()
+    Object.defineProperty(navigator, 'geolocation', {
+      configurable: true,
+      value: {
+        getCurrentPosition: (
+          _success: PositionCallback,
+          failure: PositionErrorCallback,
+        ) => failure({ code: 1 } as GeolocationPositionError),
+        watchPosition: vi.fn(),
+        clearWatch: vi.fn(),
+      },
+    })
+    const seen = watchTmap()
+    renderWithProviders(routes, { initialEntries: ['/child/shelter'] })
+
+    await user.click(
+      await screen.findByRole('button', { name: '내 위치로 찾기' }),
+    )
+
+    expect(
+      await screen.findByText(
+        '위치를 켜지 않아서 길을 그리지 못해요. 카카오맵에서 길을 볼 수 있어요',
+      ),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByText('내 위치로 찾기를 누르면 가는 길을 보여 줘요'),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.getByRole('link', { name: /카카오맵에서 자세히 보기/ }),
+    ).toBeInTheDocument()
+    expect(seen).toHaveLength(0)
+  })
+
   it('다른 대피소를 고르면 그 대피소까지 경로를 다시 부른다', async () => {
     const user = userEvent.setup()
     mockGeolocation()

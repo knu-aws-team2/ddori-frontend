@@ -1,9 +1,10 @@
-import { http, HttpResponse } from 'msw'
+import { delay, http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
 import {
   fetchWalkingRoute,
   parseWalkingRoute,
   roundCoord,
+  shouldRetryWalkingRoute,
   TMAP_PEDESTRIAN_ENDPOINT,
   walkingRouteKeys,
   WalkingRouteError,
@@ -196,6 +197,43 @@ describe('fetchWalkingRoute', () => {
     ).rejects.toMatchObject({ kind: 'network' })
   })
 
+  it('정해진 시간 안에 답이 없으면 끊고 network 오류로 알린다', async () => {
+    server.use(
+      http.post(TMAP_PEDESTRIAN_ENDPOINT, async () => {
+        await delay('infinite')
+        return HttpResponse.json({})
+      }),
+    )
+    await expect(
+      fetchWalkingRoute({
+        from: FROM,
+        to: TO,
+        destinationName: '',
+        appKey: 'k',
+        timeoutMs: 20,
+      }),
+    ).rejects.toMatchObject({ kind: 'network' })
+  })
+
+  it('밖에서 취소하면 WalkingRouteError 로 바꾸지 않고 취소 오류를 그대로 던진다', async () => {
+    server.use(
+      http.post(TMAP_PEDESTRIAN_ENDPOINT, async () => {
+        await delay('infinite')
+        return HttpResponse.json({})
+      }),
+    )
+    const controller = new AbortController()
+    const pending = fetchWalkingRoute({
+      from: FROM,
+      to: TO,
+      destinationName: '',
+      appKey: 'k',
+      signal: controller.signal,
+    })
+    controller.abort()
+    await expect(pending).rejects.not.toBeInstanceOf(WalkingRouteError)
+  })
+
   it('MSW 기본 핸들러는 실제 응답 모양의 GeoJSON 을 돌려준다', async () => {
     const route = await fetchWalkingRoute({
       from: FROM,
@@ -226,5 +264,29 @@ describe('walkingRouteKeys', () => {
         TO,
       ),
     ).toEqual(walkingRouteKeys.between(FROM, TO))
+  })
+})
+
+describe('shouldRetryWalkingRoute', () => {
+  it('네트워크 오류와 5xx 만 한 번 다시 부르고, 다시 불러도 같은 오류는 바로 직선 안내로 넘긴다', () => {
+    expect(shouldRetryWalkingRoute(0, new WalkingRouteError('network'))).toBe(
+      true,
+    )
+    expect(shouldRetryWalkingRoute(0, new WalkingRouteError('http', 503))).toBe(
+      true,
+    )
+    expect(shouldRetryWalkingRoute(1, new WalkingRouteError('network'))).toBe(
+      false,
+    )
+    expect(shouldRetryWalkingRoute(0, new WalkingRouteError('http', 401))).toBe(
+      false,
+    )
+    expect(shouldRetryWalkingRoute(0, new WalkingRouteError('http', 400))).toBe(
+      false,
+    )
+    expect(shouldRetryWalkingRoute(0, new WalkingRouteError('invalid'))).toBe(
+      false,
+    )
+    expect(shouldRetryWalkingRoute(0, new Error('other'))).toBe(false)
   })
 })
