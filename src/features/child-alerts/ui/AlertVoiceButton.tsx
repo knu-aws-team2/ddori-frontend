@@ -25,15 +25,17 @@ export function AlertVoiceButton({
       type="button"
       aria-label={labels[state]}
       onClick={press}
-      className="flex size-11 items-center justify-start pl-2 text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+      className="relative flex size-11 items-center justify-start pl-2 text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
     >
-      <Icon
-        name="speaker"
-        size={24}
-        className={
-          busy ? 'animate-pulse motion-reduce:animate-none' : undefined
-        }
-      />
+      {/* 평소에는 Figma 처럼 바탕 없는 아이콘. 읽거나 준비하는 동안만 흰 원을 깔아 눌렸다는 것이 보이게 한다. */}
+      {busy && (
+        <span
+          aria-hidden
+          data-voice-busy
+          className="absolute top-0.5 left-0 size-10 animate-pulse rounded-full bg-surface motion-reduce:animate-none"
+        />
+      )}
+      <Icon name="speaker" size={24} className="relative" />
     </button>
   )
 }
