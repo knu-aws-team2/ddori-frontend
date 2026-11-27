@@ -10,16 +10,20 @@ const tabs: Record<TabBarRole, Tab[]> = {
   child: [
     { label: '학습', to: '/child/learn', icon: 'learn' },
     { label: '홈', to: '/child', icon: 'home', end: true },
-    { label: '대피처', to: '/child/shelter', icon: 'pin' },
+    { label: '대피소', to: '/child/shelter', icon: 'pin' },
   ],
   guardian: [
     // Figma는 학습과 같은 책 아이콘이지만, 기록에 맞는 history 아이콘을 쓴다
     { label: '기록', to: '/guardian/history', icon: 'history' },
     { label: '홈', to: '/guardian', icon: 'home', end: true },
-    { label: '대피처', to: '/guardian/shelter', icon: 'pin' },
+    { label: '대피소', to: '/guardian/shelter', icon: 'pin' },
   ],
 }
 
+// 글자와 아이콘은 두 역할 모두 ink(#1a1a1a)를 쓴다. WCAG 상대 휘도로 계산한 대비:
+// 아이 탭바 primary(#87dc78) 10.39:1, 선택된 탭 primary-strong(#66b957) 7.16:1
+// 보호자 탭바 guardian(#fc93bb) 8.31:1, 선택된 탭 guardian-strong(#e8719e) 6.04:1
+// (전에 쓰던 흰 글자는 각각 1.67, 2.43, 2.09, 2.88:1 로 4.5:1 에 못 미쳤다)
 const theme = {
   child: { bar: 'bg-primary', active: 'bg-primary-strong', label: '아이 메뉴' },
   guardian: {
@@ -30,7 +34,7 @@ const theme = {
 } as const
 
 type TabBarProps = {
-  /** 아이(학습, 홈, 대피처, 초록) 또는 보호자(기록, 홈, 대피처, 분홍) */
+  /** 아이(학습, 홈, 대피소, 초록) 또는 보호자(기록, 홈, 대피소, 분홍) */
   role: TabBarRole
 }
 
@@ -59,8 +63,9 @@ export function TabBar({ role }: TabBarProps) {
             end={tab.end}
             className={({ isActive }) =>
               [
-                'flex h-18 w-22 flex-col items-center justify-center gap-1 rounded-card text-caption text-surface',
-                'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-surface',
+                'flex h-18 w-22 flex-col items-center justify-center gap-1 rounded-card text-caption text-ink',
+                // 포커스 테두리도 ink 라서 연한 탭바 배경 위에서 3:1 을 넘는다
+                'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink',
                 isActive ? `${t.active} font-bold` : 'font-normal',
               ].join(' ')
             }

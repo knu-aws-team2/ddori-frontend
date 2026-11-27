@@ -116,7 +116,14 @@ export function ChildLearnPage() {
 
   return (
     <main className="pt-7.5 pb-4">
-      <Header role="child" name={name} badge={badge}>
+      {/* 재난 중 잠긴 화면에는 등급 배지를 두지 않는다(#88). 잠금을 확인하는 동안은 글자 없이 자리만 둔다. */}
+      <Header
+        role="child"
+        name={name}
+        badge={
+          lock === 'locked' ? undefined : lock === 'loading' ? BLANK : badge
+        }
+      >
         <AskLink />
       </Header>
       <h1 className="sr-only">학습</h1>

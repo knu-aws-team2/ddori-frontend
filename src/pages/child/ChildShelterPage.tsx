@@ -3,6 +3,7 @@ import { useChildMe } from '@/entities/child/api'
 import { useChildShelters } from '@/entities/shelter/api'
 import {
   formatShelterDetail,
+  formatShelterPlace,
   shelterPinPosition,
   sortSheltersByDistance,
 } from '@/features/shelters/distance'
@@ -91,16 +92,12 @@ function locationButtonLabel(status: DeviceLocationStatus): string {
  */
 export function ChildShelterPage() {
   const { data: me } = useChildMe()
-  const { data, isPending, isError, isPaused, error, refetch } =
+  const { data, isPending, isError, isPaused, isFetching, error, refetch } =
     useChildShelters()
   const location = useDeviceLocation()
   const [selectedId, setSelectedId] = useState<number | null>(null)
 
   const name = me?.name ?? BLANK
-  const badge =
-    me?.level !== undefined && me?.levelTitle
-      ? `LV.${me.level} ${me.levelTitle}`
-      : BLANK
 
   const shelters = data ?? []
   const sorted = sortSheltersByDistance(shelters, location.coords)
@@ -116,7 +113,8 @@ export function ChildShelterPage() {
 
   return (
     <main className="flex flex-col gap-3 pt-7.5 pb-4">
-      <Header role="child" name={name} badge={badge} />
+      {/* 대피소 탭은 길 찾기에 집중하게 등급 배지를 빼고 이름만 둔다(#88). */}
+      <Header role="child" name={name} />
       <h1 className="sr-only">대피소</h1>
 
       <div className="flex items-center justify-between gap-2 px-2 pt-3 pb-1">
@@ -164,6 +162,9 @@ export function ChildShelterPage() {
           offline={isApiError(error) && error.kind === 'network'}
           onRetry={() => void refetch()}
         />
+      ) : sorted.length === 0 && isPaused ? (
+        // 빈 목록을 다시 찾으려는데 인터넷이 끊겨 조회가 멈춘 경우
+        <ShelterLoadError offline onRetry={() => void refetch()} />
       ) : sorted.length === 0 ? (
         <section className="mt-2 rounded-hero bg-surface-muted px-6 py-10 text-center">
           <p className="font-display text-section text-ink">
@@ -172,6 +173,19 @@ export function ChildShelterPage() {
           <p className="mt-1 text-body-sm text-ink-muted">
             보호자와 함께 가까운 넓은 곳을 미리 알아 둬요.
           </p>
+          <Button
+            className="mt-5"
+            icon="retry"
+            onClick={() => void refetch()}
+            disabled={isFetching}
+          >
+            다시 찾기
+          </Button>
+          {isFetching ? (
+            <p role="status" className="mt-2 text-body-sm text-ink-muted">
+              다시 찾고 있어요
+            </p>
+          ) : null}
         </section>
       ) : (
         <>
@@ -190,25 +204,6 @@ export function ChildShelterPage() {
                 selectedShelter,
               )}
             />
-            {selectedShelter ? (
-              <div className="px-2 pt-2.5 pb-1">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <p className="font-display text-card-title text-ink">
-                    {selectedShelter.name}
-                  </p>
-                  {selectedShelter.type ? (
-                    <span className="rounded-full bg-primary-soft px-2 py-0.5 text-caption font-bold text-ink">
-                      {selectedShelter.type}
-                    </span>
-                  ) : null}
-                </div>
-                {selectedShelter.address ? (
-                  <p className="mt-0.5 text-meta text-ink-muted">
-                    {selectedShelter.address}
-                  </p>
-                ) : null}
-              </div>
-            ) : null}
           </section>
 
           <ul aria-label="대피소 목록" className="flex flex-col gap-3">
@@ -219,10 +214,18 @@ export function ChildShelterPage() {
                   <ShelterCard
                     name={shelter.name ?? '대피소'}
                     detail={formatShelterDetail(shelter, distanceMeters)}
-                    onClick={() => setSelectedId(shelter.id ?? null)}
-                    className={
-                      isSelected ? 'ring-2 ring-primary-strong' : undefined
+                    // 위치를 찾았으면 걸리는 시간을 크게, 아니면 주소를 한 줄로 줄여 보여 준다.
+                    detailVariant={
+                      distanceMeters !== null ? 'distance' : 'address'
                     }
+                    // 거리를 보여 줄 때도 어떤 곳인지 알 수 있게 종류와 주소를 한 줄로 남긴다.
+                    subDetail={
+                      distanceMeters !== null
+                        ? formatShelterPlace(shelter)
+                        : undefined
+                    }
+                    onClick={() => setSelectedId(shelter.id ?? null)}
+                    selected={isSelected}
                   />
                 </li>
               )
