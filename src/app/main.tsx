@@ -20,6 +20,11 @@ async function enableMocking(): Promise<void> {
   const { setPushEnvironment } = await import('@/features/push/environment')
   const { pushEnvironmentFor } = await import('@/mocks/push-environment')
   setPushEnvironment(pushEnvironmentFor(scenario))
+  // 소리로 듣기도 시나리오에 맞는 음성 환경으로 확인한다. voice-unsupported 만 가짜이고 나머지는 실제 브라우저다.
+  const { setVoiceEnvironment } =
+    await import('@/features/child-alerts/voice-environment')
+  const { voiceEnvironmentFor } = await import('@/mocks/voice-environment')
+  setVoiceEnvironment(voiceEnvironmentFor(scenario))
 }
 
 // MSW 를 켜지 못해도(예: 폰에서 http://192.168.x.x 로 열어 Service Worker 를 못 쓸 때) 화면은 그린다.
