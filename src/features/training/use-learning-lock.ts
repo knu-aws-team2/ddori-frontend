@@ -42,6 +42,8 @@ export function useLearningLock(): LearningLock {
     refetchInterval: (query) =>
       isAuthError(query.state.error) ? false : ALERT_LOCK_REFETCH_MS,
     refetchIntervalInBackground: false,
+    // 아이 화면을 감싸는 ChildLayout 이 같은 목록을 10초마다 부르므로, 탭을 옮겨 들어올 때 다시 부르지 않는다.
+    staleTime: ALERT_LOCK_REFETCH_MS,
     refetchOnWindowFocus: (query) =>
       isAuthError(query.state.error) ? false : 'always',
   })
@@ -69,9 +71,10 @@ export function useLearningLock(): LearningLock {
 
   if (override !== null) return override ? 'locked' : 'unlocked'
   if (!list.data) {
-    // 첫 조회가 한 번이라도 실패했으면 다시 시도하거나 10초마다 다시 부르는 중에도 기다리지 않는다.
+    // 첫 조회가 재시도까지 모두 실패했으면 10초마다 다시 부르는 중에도 기다리지 않는다.
     // 훈련 API 도 같은 이유로 실패해 화면의 오류, 오프라인 안내가 보인다.
-    const failedBefore = list.failureCount > 0 || list.errorUpdateCount > 0
+    // 재시도 중에는 기다린다. 재시도가 응답 전 알림을 받아 오면 훈련이 잠깐 보였다 홈으로 튀기 때문이다.
+    const failedBefore = list.errorUpdateCount > 0
     return list.isPending && list.fetchStatus === 'fetching' && !failedBefore
       ? 'loading'
       : 'unlocked'

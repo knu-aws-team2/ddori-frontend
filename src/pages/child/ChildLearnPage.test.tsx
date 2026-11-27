@@ -688,7 +688,7 @@ describe('재난 중 학습 잠금: 홈으로 보냄', () => {
     }
   }
 
-  it('알림 목록이 500 이면 다시 시도하는 동안에도 잠금 확인에 머물지 않고 훈련을 보여 준다', async () => {
+  it('알림 목록이 500 이면 다시 시도하는 동안은 잠금 확인을 보여 주고, 다 실패한 뒤에는 머물지 않고 훈련을 보여 준다', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     server.resetHandlers()
     server.use(
@@ -698,14 +698,15 @@ describe('재난 중 학습 잠금: 홈으로 보냄', () => {
     )
     const { cleanup } = renderWithRetries('/child/learn')
     try {
-      // 첫 조회가 실패하고 다시 시도를 기다리는 동안.
+      // 첫 조회가 실패하고 다시 시도를 기다리는 동안. 재시도가 알림을 받아 오면 홈으로 가야 하므로 훈련을 먼저 그리지 않는다.
+      await act(() => vi.advanceTimersByTimeAsync(500))
       expect(
-        await screen.findByRole('list', { name: '재난별 훈련' }),
+        screen.getByText('훈련을 열 수 있는지 보고 있어요'),
       ).toBeInTheDocument()
       expect(
-        screen.queryByText('훈련을 열 수 있는지 보고 있어요'),
+        screen.queryByRole('list', { name: '재난별 훈련' }),
       ).not.toBeInTheDocument()
-      // 재시도가 끝나고 10초 재조회가 지난 뒤에도 같다.
+      // 재시도를 다 쓰고 10초 재조회가 지난 뒤에는 확인 화면에 머물지 않는다.
       await act(() => vi.advanceTimersByTimeAsync(15_000))
       expect(
         screen.getByRole('list', { name: '재난별 훈련' }),
