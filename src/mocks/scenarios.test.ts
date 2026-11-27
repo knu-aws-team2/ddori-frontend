@@ -104,6 +104,7 @@ describe('MSW 시나리오', () => {
     'push-denied',
     'push-ios-browser',
     'push-unsupported',
+    'push-samsung',
     'push-unavailable',
     'push-error',
   ] as const)(

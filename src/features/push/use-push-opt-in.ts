@@ -16,6 +16,21 @@ export type PushOptInState =
   | 'unavailable'
   | 'error'
 
+// 삼성 인터넷으로 설치한 PWA 처럼 subscribe 가 끝나지 않는 기기가 있다.
+// 이 시간이 지나면 실패로 보고 다시 해 보기를 보여 준다.
+export const SUBSCRIBE_TIMEOUT_MS = 15_000
+
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(
+      () => reject(new Error('푸시 구독이 끝나지 않아요.')),
+      ms,
+    )
+  })
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer))
+}
+
 function initialState(env: PushEnvironment): PushOptInState {
   const support = env.support()
   if (support !== 'supported') return support
@@ -31,6 +46,8 @@ function initialState(env: PushEnvironment): PushOptInState {
  */
 export function usePushOptIn(): {
   state: PushOptInState
+  /** 삼성 인터넷이면 크롬으로 설치하라고 안내한다. */
+  samsungBrowser: boolean
   enable(): void
   retry(): void
 } {
@@ -69,7 +86,10 @@ export function usePushOptIn(): {
         setOverride('error')
         return
       }
-      const subscription = await ensureSubscription(registration, publicKey)
+      const subscription = await withTimeout(
+        ensureSubscription(registration, publicKey),
+        SUBSCRIBE_TIMEOUT_MS,
+      )
       await savePushSubscription(toSubscriptionBody(subscription))
       setOverride('done')
     } catch (error) {
@@ -99,5 +119,5 @@ export function usePushOptIn(): {
     } else if (state === 'error') enable()
   }
 
-  return { state, enable, retry }
+  return { state, samsungBrowser: env.samsungBrowser(), enable, retry }
 }
