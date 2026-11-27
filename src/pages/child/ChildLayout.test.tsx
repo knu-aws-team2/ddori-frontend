@@ -307,3 +307,52 @@ describe('ChildLayout: 새 재난 알림이 오면 홈으로', () => {
     })
   })
 })
+
+describe('ChildLayout: 알림 흐름 그림 미리 받기 (#146)', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  // React 는 <img> 의 src 를 setAttribute 로 넣으므로, 이 setter 에는 new Image().src 로 넣은 값만 잡힌다.
+  function spyImageSrc() {
+    return vi.spyOn(HTMLImageElement.prototype, 'src', 'set')
+  }
+
+  const warmed = (spy: ReturnType<typeof spyImageSrc>) =>
+    spy.mock.calls.map(([src]) => String(src))
+
+  const ALERT_IMAGES = ['toto-evacuate', 'toto-cheer', 'siren', 'check']
+
+  it.each(['/child', '/child/learn'])(
+    '%s 에 들어오면 알림 화면 그림을 미리 받기 시작한다',
+    async (path) => {
+      startQuiet()
+      const spy = spyImageSrc()
+      renderWithProviders(routes, { initialEntries: [path] })
+
+      await waitFor(() => {
+        for (const name of ALERT_IMAGES) {
+          expect(warmed(spy)).toContainEqual(expect.stringContaining(name))
+        }
+      })
+    },
+  )
+
+  it('다시 그려져도 그림마다 한 번만 받는다', async () => {
+    startQuiet()
+    const spy = spyImageSrc()
+    const { router } = renderWithProviders(routes, {
+      initialEntries: ['/child'],
+    })
+    await waitFor(() =>
+      expect(warmed(spy)).toContainEqual(
+        expect.stringContaining('toto-evacuate'),
+      ),
+    )
+    await act(() => router.navigate('/child/learn'))
+    await act(() => router.navigate('/child/shelter'))
+
+    const evacuate = warmed(spy).filter((src) => src.includes('toto-evacuate'))
+    expect(evacuate).toHaveLength(1)
+  })
+})

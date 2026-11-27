@@ -1,5 +1,5 @@
-import { render, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { HeroCard, type HeroCharacter } from '@/shared/ui/HeroCard'
 
 describe('HeroCard', () => {
@@ -77,6 +77,77 @@ describe('HeroCard', () => {
       return src
     })
     expect(new Set(sources).size).toBe(names.length)
+  })
+
+  describe('그림은 다 받은 뒤에 보인다 (#146)', () => {
+    afterEach(() => {
+      vi.restoreAllMocks()
+    })
+
+    const characterOf = (container: HTMLElement) =>
+      container.querySelector('img[data-character]') as HTMLImageElement
+
+    it('받기 전에는 투명하고, 다 받으면 나타난다', () => {
+      const { container } = render(
+        <HeroCard character="toto-evacuate" tone="red" title="제목" />,
+      )
+      const img = characterOf(container)
+      expect(img).toHaveAttribute('data-loaded', 'false')
+      expect(img).toHaveClass('opacity-0')
+
+      fireEvent.load(img)
+
+      expect(img).toHaveAttribute('data-loaded', 'true')
+      expect(img).toHaveClass('opacity-100')
+      expect(img).toHaveClass(
+        'transition-opacity',
+        'motion-reduce:transition-none',
+      )
+    })
+
+    it('이미 받아 둔 그림은 처음부터 보인다', () => {
+      vi.spyOn(HTMLImageElement.prototype, 'complete', 'get').mockReturnValue(
+        true,
+      )
+      vi.spyOn(
+        HTMLImageElement.prototype,
+        'naturalWidth',
+        'get',
+      ).mockReturnValue(470)
+      const { container } = render(
+        <HeroCard character="toto-evacuate" tone="red" title="제목" />,
+      )
+      expect(characterOf(container)).toHaveAttribute('data-loaded', 'true')
+    })
+
+    it('캐릭터가 바뀌면 새 그림을 받을 때까지 다시 투명하다', () => {
+      const { container, rerender } = render(
+        <HeroCard character="toto" tone="green" title="제목" />,
+      )
+      fireEvent.load(characterOf(container))
+      expect(characterOf(container)).toHaveAttribute('data-loaded', 'true')
+
+      rerender(<HeroCard character="toto-cheer" tone="green" title="제목" />)
+
+      expect(characterOf(container)).toHaveAttribute(
+        'data-character',
+        'toto-cheer',
+      )
+      expect(characterOf(container)).toHaveAttribute('data-loaded', 'false')
+    })
+
+    it('그림을 못 받아도 제목과 원은 그대로 두고 그림만 숨긴다', () => {
+      const { container } = render(
+        <HeroCard character="riri" tone="pink" title="제목" />,
+      )
+      fireEvent.error(characterOf(container))
+
+      expect(characterOf(container)).toHaveAttribute('data-loaded', 'false')
+      expect(
+        screen.getByRole('heading', { level: 2, name: '제목' }),
+      ).toBeInTheDocument()
+      expect(container.querySelector('[data-hero-circle]')).toBeInTheDocument()
+    })
   })
 
   it('badge가 있으면 오른쪽 위에 이름 있는 아이콘 배지를 보여 준다', () => {
@@ -263,7 +334,12 @@ describe('HeroCard', () => {
       />,
     )
     const button = screen.getByRole('button', { name: '소리로 듣기' })
-    expect(button.parentElement).toHaveClass('absolute', 'top-11', 'left-0', 'z-10')
+    expect(button.parentElement).toHaveClass(
+      'absolute',
+      'top-11',
+      'left-0',
+      'z-10',
+    )
   })
 
   it('corner 가 없으면 왼쪽 위 자리를 그리지 않는다', () => {

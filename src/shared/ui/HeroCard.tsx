@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { type ReactNode, useCallback, useState } from 'react'
 import riri from '@/shared/assets/characters/riri.png'
 import toto from '@/shared/assets/characters/toto.png'
 import totoCheer from '@/shared/assets/characters/toto-cheer.png'
@@ -102,6 +102,17 @@ export function HeroCard({
   const c = characters[character]
   const t = tones[tone]
   const ripple = motion ? ripples[motion] : null
+  // 그림을 다 받은 뒤에 보인다(#146). 받는 중에는 위쪽부터 그려져 잘린 것처럼 보이기 때문이다.
+  // 받은 그림의 src 를 기억해서, 캐릭터가 바뀌면 새 그림을 받을 때까지 다시 숨긴다.
+  const [loadedSrc, setLoadedSrc] = useState<string | null>(null)
+  const loaded = loadedSrc === c.src
+  // 캐시에 있던 그림은 load 이벤트보다 먼저 다 받아져 있을 수 있다. 붙는 순간 확인해 처음부터 보이게 한다.
+  const checkLoaded = useCallback(
+    (img: HTMLImageElement | null) => {
+      if (img?.complete && img.naturalWidth > 0) setLoadedSrc(c.src)
+    },
+    [c.src],
+  )
   return (
     <section
       data-tone={tone}
@@ -139,10 +150,18 @@ export function HeroCard({
             className={`absolute top-0 left-3.75 size-59.25 rounded-full ${t.circle} ${toneTransition}`}
           />
           <img
+            ref={checkLoaded}
             src={c.src}
             alt=""
             data-character={character}
+            data-loaded={loaded}
+            // 캐릭터가 바뀐 직후 앞 그림의 load 가 늦게 와도 새 그림으로 치지 않도록, 이벤트가 난 그림의 src 를 쓴다.
+            onLoad={(event) =>
+              setLoadedSrc(event.currentTarget.getAttribute('src'))
+            }
             className={`absolute max-w-none object-contain ${c.className} ${
+              loaded ? 'opacity-100' : 'opacity-0'
+            } transition-opacity duration-300 ease-[ease] motion-reduce:transition-none ${
               motion === 'cheer'
                 ? 'animate-toto-hop motion-reduce:animate-none'
                 : ''

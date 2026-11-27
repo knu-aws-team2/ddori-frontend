@@ -1,4 +1,10 @@
-import { delay, http, HttpResponse, type RequestHandler } from 'msw'
+import {
+  delay,
+  http,
+  HttpResponse,
+  passthrough,
+  type RequestHandler,
+} from 'msw'
 import { ensureLatestAlert, type MockAlert } from '@/mocks/alerts'
 import { authenticateAdmin } from '@/mocks/admin'
 import {
@@ -199,6 +205,15 @@ export const scenarios = {
     childVoiceHandler(async () => {
       await delay(3000)
       return mp3Response()
+    }),
+  ]),
+  // 재난 알림 그림(toto-evacuate)이 3초 뒤에 온다(#146). 그림을 다 받기 전에는 원만 보이고, 받으면 또또가 나타난다.
+  // 아이 화면에 들어오면 그림을 미리 받기 시작하므로, 첫 화면부터 알림인 이 시나리오에서만 늦게 보인다.
+  // 개발 서버는 /src/shared/assets/..., 빌드는 /assets/toto-evacuate-<hash>.png 로 요청해서 이름으로 잡는다.
+  'hero-image-slow': withLatestAlert(VOICE_ALERT, [
+    http.get(/toto-evacuate[^/]*\.png$/, async () => {
+      await delay(3000)
+      return passthrough()
     }),
   ]),
   // 서버 음성이 503(기본)이고 브라우저 음성도 없다. 버튼이 숨는다. 브라우저 환경은 가짜 환경이 정한다.
