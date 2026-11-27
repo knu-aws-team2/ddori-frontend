@@ -48,6 +48,8 @@ export function useNewAlertRedirect(): void {
     detailState = detail.data.myReply ? 'replied' : 'open'
   } else if (detail.isPending && detail.fetchStatus === 'fetching') {
     detailState = 'loading'
+  } else if (detail.fetchStatus === 'paused' && !detail.isError) {
+    detailState = 'paused'
   }
 
   const action = skip
