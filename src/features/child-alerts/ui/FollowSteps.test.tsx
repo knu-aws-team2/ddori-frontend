@@ -1,5 +1,6 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { useState } from 'react'
 import { describe, expect, it } from 'vitest'
 import type { ActionCardStep } from '@/entities/alert/action-cards'
 import { FollowSteps } from '@/features/child-alerts/ui/FollowSteps'
@@ -59,7 +60,7 @@ describe('FollowSteps: 한 번에 한 단계씩 (#157, ALERT-03)', () => {
       await user.click(cardButtons()[index]!)
     }
     expect(cardButtons()).toHaveLength(4)
-    expect(status()).toHaveTextContent('')
+    expect(status()).toBeEmptyDOMElement()
 
     await user.click(cardButtons()[3]!)
     for (const button of cardButtons()) {
@@ -88,7 +89,41 @@ describe('FollowSteps: 한 번에 한 단계씩 (#157, ALERT-03)', () => {
   it('카드가 한 장이면 남은 수 없이 그 카드만 보인다', () => {
     const { cardButtons, status } = setup(CARDS.slice(0, 1))
     expect(cardButtons()).toHaveLength(1)
-    expect(status()).toHaveTextContent('')
+    expect(status()).toBeEmptyDOMElement()
+  })
+
+  it('칸이 다시 그려지면 이미 나온 카드는 다시 올라오지 않는다', async () => {
+    // K-04(괜찮아요 완료)에 갔다가 돌아오면 칸은 새로 그려지지만 진행은 부모에 남는다
+    function Toggle() {
+      const progress = useActionCards(31, CARDS)
+      const [open, setOpen] = useState(true)
+      return (
+        <>
+          <button type="button" onClick={() => setOpen((v) => !v)}>
+            칸 다시 그리기
+          </button>
+          {open && <FollowSteps progress={progress} />}
+        </>
+      )
+    }
+    const user = userEvent.setup()
+    render(<Toggle />)
+    const follow = () =>
+      within(screen.getByRole('region', { name: '따라 해요' }))
+    await user.click(follow().getByRole('button', { name: CARDS[0]!.text }))
+    await user.click(follow().getByRole('button', { name: CARDS[1]!.text }))
+
+    const toggle = screen.getByRole('button', { name: '칸 다시 그리기' })
+    await user.click(toggle)
+    await user.click(toggle)
+    for (const item of follow().getAllByRole('listitem')) {
+      expect(item).not.toHaveClass('animate-help-in')
+    }
+    // 그 뒤에 새로 나온 카드는 올라온다
+    await user.click(follow().getByRole('button', { name: CARDS[2]!.text }))
+    expect(
+      follow().getByRole('button', { name: CARDS[3]!.text }).closest('li'),
+    ).toHaveClass('animate-help-in')
   })
 
   it('카드가 없으면 따라 해요 칸을 그리지 않는다', () => {

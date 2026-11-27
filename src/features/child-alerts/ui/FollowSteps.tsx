@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { alertMessages } from '@/features/child-alerts/messages'
 import type { useActionCards } from '@/features/child-alerts/use-action-cards'
 import { StepCard } from '@/shared/ui/StepCard'
@@ -9,14 +10,18 @@ type Props = {
 
 /**
  * "따라 해요" 행동 카드(K-02, K-03). ALERT-03 처럼 한 번에 한 단계씩 보여 준다(#157).
- * 한 카드는 완료 모양으로 남고, 지금 할 카드 하나만 기본 모양으로 그린다. 뒤 카드는 남은 수로만 알린다.
+ * 한 카드들은 완료 모양으로 남고, 지금 할 카드 하나만 기본 모양으로 그린다. 뒤 카드는 남은 수로만 알린다.
  * 체크하면 바로 아래에 다음 카드가 올라오고, 한 카드를 다시 누르면 그 카드부터 뒤를 모두 되돌린다.
  */
 export function FollowSteps({ progress }: Props) {
-  if (progress.total === 0) return null
   // 완료는 늘 앞에서부터 이어지므로(지금 카드만 누를 수 있음) 지금 카드까지 보이면 된다. 다 했으면 전부
   const shown =
     progress.current === null ? progress.total : progress.current + 1
+  // 이 칸을 그린 뒤 새로 나온 카드만 올라오게 한다. 괜찮아요 완료(K-04)에 갔다 돌아와 칸이 다시 그려져도
+  // 이미 나온 카드는 가만히 있다. 되돌리거나 알림이 바뀌어 보이는 카드가 줄면 기준도 같이 내려간다
+  const [settled, setSettled] = useState(shown)
+  if (shown < settled) setSettled(shown)
+  if (progress.total === 0) return null
   const remaining = progress.total - shown
   const undoFrom = (index: number) => {
     for (let i = index; i < progress.total; i += 1) progress.setDone(i, false)
@@ -33,9 +38,8 @@ export function FollowSteps({ progress }: Props) {
         {progress.items.slice(0, shown).map((item, index) => (
           <li
             key={`${item.number}-${item.text}`}
-            // 처음 그릴 때의 첫 카드는 그대로 두고, 체크해서 새로 올라온 카드만 움직인다
             className={
-              index > 0
+              index >= settled
                 ? 'animate-help-in motion-reduce:animate-none'
                 : undefined
             }
