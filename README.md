@@ -113,9 +113,10 @@ TypeScript는 typescript-eslint가 7을 아직 지원하지 않아 6.x에 맞춘
 | `admin-generate-failed` | 관리자 문제 후보 만들기(`POST /api/admin/training/question-candidates`)가 `502`(`QUESTION_GENERATION_FAILED`)다. 나머지는 `default`와 같다. |
 | `admin-save-rejected`   | 관리자 레슨 저장(`POST /api/admin/training/lessons`)이 `422`(`INVALID_QUESTION`)다. 두 번째 문제의 근거 원문을 찾지 못했다고 답한다. |
 | `push-granted` | 알림 목록이 비어 두 홈이 평상시(카드가 보이는 상태)이고, 브라우저는 알림 권한을 이미 허락했고 구독도 되어 있다. 카드가 켜진 상태로 열린다. |
-| `push-denied` | 알림 목록이 비어 두 홈이 평상시(카드가 보이는 상태)이고, 브라우저가 알림 권한을 막은 상태다. 아이 카드는 "어른에게 설정에서 켜 달라고" 하라고, 보호자 카드는 "휴대폰 설정에서 또리 알림을 켜 주세요"라고 안내한다. |
+| `push-denied` | 알림 목록이 비어 두 홈이 평상시(카드가 보이는 상태)이고, 브라우저 탭에서 알림 권한을 막은 상태다. 아이 카드는 "어른에게 이 화면을 보여 주고 켜 달라고" 하라고, 보호자 카드는 "브라우저 주소창 옆 사이트 설정에서 알림을 허용해 주세요"라고 안내한다. |
+| `push-denied-app` | `push-denied` 와 같지만 홈 화면에 추가한 앱에서 막은 상태다. 보호자 카드는 "휴대폰 설정에서 또리 알림을 켜 주세요"라고 안내하고, 아이 카드는 `push-denied` 와 같다. |
 | `push-ios-browser` | 알림 목록이 비어 두 홈이 평상시(카드가 보이는 상태)이고, iOS Safari 탭처럼 푸시를 받을 수 없는 환경이다. 카드가 홈 화면에 추가하라고 안내한다. |
-| `push-unsupported` | 알림 목록이 비어 두 홈이 평상시(카드가 보이는 상태)이고, 푸시를 지원하지 않는 브라우저다. |
+| `push-unsupported` | 알림 목록이 비어 두 홈이 평상시(카드가 보이는 상태)이고, 푸시를 지원하지 않는 브라우저다. 아이 카드도 "이 휴대폰에서는 알림이 오지 않아요"라는 경고로 보인다. |
 | `push-unavailable` | 푸시 공개키 조회(`GET /api/push/public-key`)가 `503`(`PUSH_UNAVAILABLE`)이다. 알림 목록이 비어 두 홈이 평상시이고, 나머지는 `default`와 같다. |
 | `push-error` | 푸시 구독 저장(`PUT /api/push/subscriptions`)이 `500`(`INTERNAL_ERROR`)이다. 알림 목록이 비어 두 홈이 평상시이고, 나머지는 `default`와 같다. |
 | `error`                 | 모든 `/api` 요청이 `500`(`INTERNAL_ERROR`)이다.                                                                                                                                                                                                                                                                                     |
@@ -123,7 +124,7 @@ TypeScript는 typescript-eslint가 7을 아직 지원하지 않아 6.x에 맞춘
 
 예: http://localhost:5173/child?scenario=loading
 
-- `push-*` 시나리오는 `?scenario=`로 열면 `src/mocks/push-environment.ts`의 가짜 브라우저 환경(권한, 구독, iOS 여부)도 함께 쓴다. 푸시 화면은 `/child`, `/guardian`, `/guardian/settings`에서 본다.
+- `push-*` 시나리오는 `?scenario=`로 열면 `src/mocks/push-environment.ts`의 가짜 브라우저 환경(권한, 구독, iOS 여부)도 함께 쓴다. 푸시 화면은 `/child`, `/child/settings`, `/guardian`, `/guardian/settings`에서 본다.
 - 시나리오는 `src/mocks/scenarios.ts`, 기본 핸들러는 `src/mocks/handlers.ts`에 둔다. 시나리오를 더하면 이 표도 고친다.
 - 목데이터는 `src/mocks/db.ts`의 메모리에 있고 새로고침하면 처음으로 돌아간다. 보호자 로그인은 가짜 계정 `guardian1`(비밀번호는 `db.ts`의 `mockGuardian`), 아이 로그인은 처음부터 발급해 둔 연결 코드 `024680`(10분, 한 번)으로 해 본다. 새로 가입하거나 아이를 등록해도 된다.
 - 아이 재난 알림 목데이터는 `src/mocks/alerts.ts`에 있다. 김아이(`대구광역시 북구`)의 가장 최근 알림은 5번 지진 알림으로, 상세를 두 번 읽으면 변환 중(`PENDING`)에서 `DONE`이 되고 행동 카드 4장이 있다. 행동 카드는 backend와 같이 재난 종류로 묶음을 고른다(지진 4장, 호우, 홍수, 태풍, 산사태 4장, 화재 4장, 폭염 4장, 그 밖은 0장). 그 밖에 `DONE`(3번 호우), `FAILED`(2번 폭염), 단어 풀이 없는 `DONE`(7번 미세먼지), 받지 않는 다른 지역 알림(1번)과 7일 지난 알림(6번)이 있다.
