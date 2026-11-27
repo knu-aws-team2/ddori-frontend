@@ -42,6 +42,8 @@ export const alertMessages = {
   alertFallbackTitle: '알림이 왔어요!',
   followHeading: '따라 해요',
   followAllDone: '다 따라 했어요. 잘했어요!',
+  /** 아직 나오지 않은 행동 카드 수(#157). 한 번에 한 단계씩 보여 준다 */
+  followRemaining: (count: number) => `${count}개 남았어요`,
   helpSent: '보호자에게 알렸어요!\n조금만 기다려요!',
   helpLocating: '보호자에게 알렸어요!\n내 위치를 보내고 있어요.',
   nowSafe: '이제 괜찮아요',
