@@ -227,6 +227,22 @@ describe('PushOptInCard', () => {
     ).toBeVisible()
   })
 
+  it('아이는 홈이든 설정이든 text-body-sm, 보호자 설정은 text-meta 로 쓴다', () => {
+    const text = '앱을 닫아도 재난 알림이 오면 바로 알려 줘요.'
+    const home = renderCard('CHILD', 'home')
+    expect(screen.getByText(text)).toHaveClass('text-body-sm')
+    home.unmount()
+    const settings = renderCard('CHILD', 'settings')
+    expect(screen.getByText(text)).toHaveClass('text-body-sm')
+    settings.unmount()
+    renderCard('GUARDIAN', 'settings')
+    expect(
+      screen.getByText(
+        '앱을 닫아도 아이에게 재난 알림이 가거나 아이가 응답하면 알려 드려요.',
+      ),
+    ).toHaveClass('text-meta')
+  })
+
   it('설정은 이미 켠 상태를 알림을 받고 있어요 로 보여 준다', () => {
     renderCard('GUARDIAN', 'settings', { permission: 'granted' })
     expect(region()).toHaveTextContent('알림을 받고 있어요.')

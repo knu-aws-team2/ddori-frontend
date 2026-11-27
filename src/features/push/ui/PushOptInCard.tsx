@@ -75,8 +75,9 @@ export function PushOptInCard({ role, placement }: Props) {
       buttonFocused.current = document.activeElement === event.currentTarget
       handler()
     }
+  // 아이는 어디서든 text-body-sm. 보호자는 설정에서만 text-meta 로 줄인다.
   const textClass =
-    placement === 'settings'
+    placement === 'settings' && !child
       ? 'text-meta text-ink' // ink-muted 는 분홍 배경에서 4.38:1 이라 본문 기준 미달
       : 'text-body-sm text-ink'
   const color = child ? 'green' : 'pink'

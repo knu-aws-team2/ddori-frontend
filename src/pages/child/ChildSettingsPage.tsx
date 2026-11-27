@@ -3,6 +3,7 @@ import { flushSync } from 'react-dom'
 import { useNavigate } from 'react-router'
 import { useChildMe } from '@/entities/child/api'
 import { useLogout } from '@/features/auth/use-logout'
+import { PushOptInCard } from '@/features/push/ui/PushOptInCard'
 import { ChildBadges } from '@/pages/child/ChildBadges'
 import { childSettingsMessages as m } from '@/pages/child/settings-messages'
 import { isApiError } from '@/shared/api/api-error'
@@ -23,6 +24,7 @@ function levelText(me: { level?: number; levelTitle?: string } | undefined) {
 /**
  * 아이 설정(/child/settings). Figma에 없는 화면이라 보호자 설정(P-06)의 카드 구조를 따른다(#90).
  * - 내 정보: 이름, 레벨, 우리 동네(GET /api/children/me)
+ * - 재난 알림 받기: 재난 중에도 보이고, 이미 받고 있으면 그렇다고 알려 준다(#103)
  * - 배지 현황: K-01 "내 배지" 칸을 그대로 쓴다(GET /api/children/me/badges)
  * - 로그아웃: 연결 코드는 한 번만 쓸 수 있어서, 실수로 나가지 않게 화면 안에서 한 번 더 묻는다.
  * - 보호자 연락처는 backend에 데이터와 API가 없어 두지 않는다.
@@ -40,6 +42,7 @@ export function ChildSettingsPage() {
       <h1 className="sr-only">{m.pageTitle}</h1>
 
       <MeCard query={me} />
+      <PushOptInCard role="CHILD" placement="settings" />
       <div className="rounded-card bg-primary-subtle px-2 pb-4">
         <ChildBadges />
       </div>

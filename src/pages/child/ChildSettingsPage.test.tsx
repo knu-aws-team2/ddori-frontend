@@ -3,7 +3,9 @@ import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { routes } from '@/app/routes'
+import { setPushEnvironment } from '@/features/push/environment'
 import { server } from '@/mocks/node'
+import { createFakePushEnvironment } from '@/mocks/push-environment'
 import { childToken } from '@/mocks/token'
 import {
   clearAccessToken,
@@ -68,6 +70,60 @@ describe('아이 설정 (#90)', () => {
       )
     },
   )
+
+  it('재난 알림 받기 카드는 내 정보 뒤, 내 배지 앞에 있다', async () => {
+    setPushEnvironment(createFakePushEnvironment())
+    renderSettings()
+
+    const push = await screen.findByRole(
+      'region',
+      { name: '재난 알림 받기' },
+      FIRST_SCREEN,
+    )
+    const me = screen.getByRole('region', { name: '내 정보' })
+    const badges = screen.getByRole('region', { name: '내 배지' })
+    expect(
+      me.compareDocumentPosition(push) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    expect(
+      push.compareDocumentPosition(badges) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    expect(
+      within(push).getByRole('button', { name: '알림 켜기' }),
+    ).toBeVisible()
+  })
+
+  it('알림을 이미 받고 있으면 설정에서도 카드가 남아 그렇다고 알려 준다', async () => {
+    setPushEnvironment(
+      createFakePushEnvironment({ permission: 'granted', subscribed: true }),
+    )
+    renderSettings()
+
+    const push = await screen.findByRole(
+      'region',
+      { name: '재난 알림 받기' },
+      FIRST_SCREEN,
+    )
+    expect(push).toHaveTextContent('알림을 받고 있어요.')
+    expect(push.querySelector('[data-icon]')).toHaveAttribute(
+      'data-icon',
+      'check',
+    )
+  })
+
+  it('알림이 오지 않는 휴대폰이면 설정에서도 경고를 보여 주고 버튼은 없다', async () => {
+    renderSettings()
+
+    const push = await screen.findByRole(
+      'region',
+      { name: '재난 알림 받기' },
+      FIRST_SCREEN,
+    )
+    expect(push).toHaveTextContent(
+      '이 휴대폰에서는 알림이 오지 않아요. 어른에게 보여 줘요.',
+    )
+    expect(within(push).queryByRole('button')).not.toBeInTheDocument()
+  })
 
   it('동네가 없으면 "아직 없어요"로 보여 준다', async () => {
     server.use(
