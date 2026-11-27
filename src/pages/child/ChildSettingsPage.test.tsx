@@ -80,6 +80,8 @@ describe('아이 설정 (#90)', () => {
   it.each(['/child', '/child/learn', '/child/shelter'])(
     '%s 의 Header 오른쪽 설정 링크로 설정 화면에 간다',
     async (path) => {
+      // 학습 탭이 잠겨 홈으로 이동하면 클릭할 헤더가 도중에 교체된다.
+      calm()
       const user = userEvent.setup()
       const { router } = renderWithProviders(routes, {
         initialEntries: [path],

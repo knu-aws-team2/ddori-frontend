@@ -99,7 +99,10 @@ function LessonPlay({
   // 아직 끝내지 않은 레슨에 들어올 때만 인트로를 띄운다(#153). 다시 하는 레슨은 바로 문제로 간다.
   // show: 인트로만 보인다 → leaving: 인트로가 걷히며 문제가 들어온다 → gone
   const [intro, setIntro] = useState<'show' | 'leaving' | 'gone'>(() =>
-    lesson.status === 'AVAILABLE' ? 'show' : 'gone',
+    lesson.status === 'AVAILABLE' &&
+    !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+      ? 'show'
+      : 'gone',
   )
   const tagTitleRef = useRef<HTMLSpanElement>(null)
 
@@ -141,42 +144,44 @@ function LessonPlay({
 
   return (
     <>
-      <TopBar
-        backTo={backTo}
-        done={session.correctIds.length}
-        total={session.total}
-      />
-      <LessonTag
-        sectionCode={sectionCode}
-        group={group}
-        step={step}
-        title={title}
-        titleRef={tagTitleRef}
-        hideTitle={intro !== 'gone'}
-        playIcon={intro !== 'show'}
-      />
-      {/* 인트로가 걷히기 시작할 때 문제를 그려서, 문제가 옆에서 들어오는 움직임이 그때 보이게 한다 */}
-      {intro === 'show' ? null : (
-        // 같은 문제를 다시 풀 때도 보기 상태가 비워지게 index를 key에 넣는다
-        <div className={`pt-4 ${answered ? 'pb-72' : 'pb-10'}`}>
-          <QuestionCard
-            key={`${question.id}-${session.index}`}
-            question={question}
-            picked={session.picked}
-            retry={isRetry(session)}
-            onAnswer={(picked) => dispatch({ type: 'answer', picked })}
-          />
-        </div>
-      )}
-      {answered ? (
-        <AnswerFeedback
-          key={session.index}
-          correct={correct}
-          explanation={question.explanation ?? ''}
-          willRetry={!correct}
-          onNext={() => dispatch({ type: 'next' })}
+      <div inert={intro !== 'gone'}>
+        <TopBar
+          backTo={backTo}
+          done={session.correctIds.length}
+          total={session.total}
         />
-      ) : null}
+        <LessonTag
+          sectionCode={sectionCode}
+          group={group}
+          step={step}
+          title={title}
+          titleRef={tagTitleRef}
+          hideTitle={intro !== 'gone'}
+          playIcon={intro !== 'show'}
+        />
+        {/* 인트로가 걷히기 시작할 때 문제를 그려서, 문제가 옆에서 들어오는 움직임이 그때 보이게 한다 */}
+        {intro === 'show' ? null : (
+          // 같은 문제를 다시 풀 때도 보기 상태가 비워지게 index를 key에 넣는다
+          <div className={`pt-4 ${answered ? 'pb-72' : 'pb-10'}`}>
+            <QuestionCard
+              key={`${question.id}-${session.index}`}
+              question={question}
+              picked={session.picked}
+              retry={isRetry(session)}
+              onAnswer={(picked) => dispatch({ type: 'answer', picked })}
+            />
+          </div>
+        )}
+        {answered ? (
+          <AnswerFeedback
+            key={session.index}
+            correct={correct}
+            explanation={question.explanation ?? ''}
+            willRetry={!correct}
+            onNext={() => dispatch({ type: 'next' })}
+          />
+        ) : null}
+      </div>
       {intro === 'gone' ? null : (
         <LessonIntro
           sectionCode={sectionCode}

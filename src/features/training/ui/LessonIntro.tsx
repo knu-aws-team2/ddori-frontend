@@ -52,8 +52,11 @@ export function LessonIntro({
 }: LessonIntroProps) {
   const meta = getSectionMeta(sectionCode)
   const label = `${group ? `${group} ` : ''}${step}번째 레슨`
-  const [animated] = useState(canAnimate)
+  const [animated] = useState(
+    () => canAnimate() && typeof Element.prototype.animate === 'function',
+  )
   const leaving = useRef(false)
+  const stopFx = useRef<() => void>(() => {})
   const backdropRef = useRef<HTMLSpanElement>(null)
   const badgeRef = useRef<HTMLSpanElement>(null)
   const fxLayerRef = useRef<HTMLSpanElement>(null)
@@ -64,6 +67,7 @@ export function LessonIntro({
   function leave(fast: boolean) {
     if (leaving.current) return
     leaving.current = true
+    stopFx.current()
     onLeave()
 
     const title = titleRef.current
@@ -132,10 +136,13 @@ export function LessonIntro({
         ],
       })
     }, FX_AT)
-    return () => {
+    const cancel = () => {
       clearTimeout(timer)
       stop()
+      stop = () => {}
     }
+    stopFx.current = cancel
+    return cancel
   }, [animated, sectionCode])
 
   // 화면 전체가 하나의 버튼이다. 읽어 주는 이름에 레슨 이름이 들어 있어서 안의 그림과 글자는 숨긴다.

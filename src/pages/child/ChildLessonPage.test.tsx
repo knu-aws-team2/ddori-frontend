@@ -1,7 +1,7 @@
 import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { routes } from '@/app/routes'
 import { server } from '@/mocks/node'
 import { childToken } from '@/mocks/token'
@@ -44,7 +44,10 @@ describe('레슨 인트로와 이름표 (TRAIN-02, #153)', () => {
     expect(screen.queryByRole('button', { name: /시작하기/ })).toBeNull()
     expect(screen.queryByText(NEW_FIRST_QUESTION)).toBeNull()
 
+    const back = screen.getByLabelText('그만하고 레슨 목록으로 돌아가기')
+    expect(back.closest('[inert]')).toBeTruthy()
     await user.click(intro)
+    expect(back.closest('[inert]')).toBeNull()
 
     expect(screen.getByText(NEW_FIRST_QUESTION)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: ANY_INTRO })).toBeNull()
@@ -73,6 +76,17 @@ describe('레슨 인트로와 이름표 (TRAIN-02, #153)', () => {
         name: '비와 물 1번째 레슨 비가 많이 올 때',
       }),
     ).toBeVisible()
+  })
+
+  it('움직임 줄이기를 켜면 첫 화면부터 인트로 없이 문제를 풀 수 있다', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query === '(prefers-reduced-motion: reduce)',
+    }))
+    openLesson(NEW_LESSON)
+
+    await screen.findByLabelText('그만하고 레슨 목록으로 돌아가기')
+    expect(screen.queryByRole('button', { name: ANY_INTRO })).toBeNull()
+    expect(screen.getByText(NEW_FIRST_QUESTION)).toBeVisible()
   })
 
   it('이미 끝낸 레슨을 다시 하면 인트로 없이 바로 문제가 나온다', async () => {
