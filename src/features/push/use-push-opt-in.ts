@@ -54,8 +54,11 @@ export function usePushOptIn(): {
   async function run(): Promise<void> {
     try {
       // 사용자 동작이 끝나기 전에, 어떤 await 보다 먼저 권한 창을 띄운다.
-      if ((await env.requestPermission()) === 'denied') {
-        setOverride('denied')
+      const permission = await env.requestPermission()
+      // 거절했으면 denied, 창을 닫았으면 다시 누를 수 있게 prompt 로 둔다.
+      // 클릭 밖에서 subscribe 를 부르면 브라우저가 막으므로 여기서 멈춘다.
+      if (permission !== 'granted') {
+        setOverride(permission === 'denied' ? 'denied' : 'prompt')
         return
       }
       const publicKey =

@@ -83,16 +83,19 @@ describe('usePushOptIn', () => {
   it('권한 요청은 클릭과 같은 호출 안에서 다른 대기보다 먼저 나간다', () => {
     const { env, result } = setup()
     const ask = vi.spyOn(env, 'requestPermission')
-    act(() => result.current.enable())
-    expect(ask).toHaveBeenCalledTimes(1)
+    act(() => {
+      result.current.enable()
+      // act 가 마이크로태스크를 비우기 전에 이미 불려 있어야 한다.
+      expect(ask).toHaveBeenCalledTimes(1)
+    })
   })
 
-  it('권한 창을 닫으면(default 로 남으면) error 가 아니라 prompt 로 돌아간다', async () => {
+  it('권한 창을 닫으면(default 로 남으면) 구독하지 않고 prompt 로 돌아간다', async () => {
     const { env, queryClient, result } = setup({ requestResult: 'default' })
     await keyLoaded(queryClient)
     act(() => result.current.enable())
-    await waitFor(() => expect(env.subscribeCalls).toBe(1))
     await waitFor(() => expect(result.current.state).toBe('prompt'))
+    expect(env.subscribeCalls).toBe(0)
     expect(mockPushSubscriptions().size).toBe(0)
   })
 
