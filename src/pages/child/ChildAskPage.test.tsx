@@ -5,11 +5,16 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { routes } from '@/app/routes'
 import { server } from '@/mocks/node'
 import { childToken } from '@/mocks/token'
+import { markAlertRedirected } from '@/entities/alert/redirected'
 import { clearAccessToken, setAccessToken } from '@/shared/api/access-token'
 import { renderWithProviders } from '@/shared/test/render-with-providers'
 
 // /child 아래는 아이만 들어올 수 있어서(RequireRole) 테스트마다 아이 토큰을 넣는다.
-beforeEach(() => setAccessToken(childToken()))
+// 이 파일은 알림이 아니라 화면을 확인한다. 기본 목데이터의 응답 전 지진 알림(5번)이 홈으로 보내지 않도록 이미 보낸 기록을 남긴다.
+beforeEach(() => {
+  setAccessToken(childToken())
+  markAlertRedirected(5)
+})
 afterEach(() => clearAccessToken())
 
 const QA_URL = '/api/children/me/qa'

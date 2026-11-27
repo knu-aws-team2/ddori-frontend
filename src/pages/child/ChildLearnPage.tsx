@@ -1,4 +1,4 @@
-import { Link } from 'react-router'
+import { Link, Navigate } from 'react-router'
 import { useChildMe } from '@/entities/child/api'
 import { useChildBadges } from '@/entities/badge/api'
 import { useTrainingSections } from '@/features/training/api'
@@ -8,9 +8,9 @@ import {
 } from '@/features/training/section-progress'
 import { LoadError } from '@/features/training/ui/LoadError'
 import { LockChecking } from '@/features/training/ui/LockChecking'
-import { LockedCard } from '@/features/training/ui/LockedCard'
 import { SectionCard } from '@/features/training/ui/SectionCard'
 import { useLearningLock } from '@/features/training/use-learning-lock'
+import { paths } from '@/shared/lib/paths'
 import { isApiError } from '@/shared/api/api-error'
 import { Bubble } from '@/shared/ui/Bubble'
 import { Header } from '@/shared/ui/Header'
@@ -116,13 +116,11 @@ export function ChildLearnPage() {
 
   return (
     <main className="pt-7.5 pb-4">
-      {/* 재난 중 잠긴 화면에는 등급 배지를 두지 않는다(#88). 잠금을 확인하는 동안은 글자 없이 자리만 둔다. */}
+      {/* 잠금을 확인하는 동안은 글자 없이 자리만 둔다. 재난 중이면 홈으로 보낸다. */}
       <Header
         role="child"
         name={name}
-        badge={
-          lock === 'locked' ? undefined : lock === 'loading' ? BLANK : badge
-        }
+        badge={lock === 'loading' ? BLANK : badge}
       >
         <AskLink />
       </Header>
@@ -130,7 +128,7 @@ export function ChildLearnPage() {
       {lock === 'loading' ? (
         <LockChecking />
       ) : lock === 'locked' ? (
-        <LockedCard />
+        <Navigate to={paths.childHome} replace />
       ) : (
         <SectionBoard />
       )}

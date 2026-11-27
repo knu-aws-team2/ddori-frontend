@@ -1,5 +1,11 @@
 import { useEffect, useState } from 'react'
-import { Link, useLocation, useNavigate, useParams } from 'react-router'
+import {
+  Link,
+  Navigate,
+  useLocation,
+  useNavigate,
+  useParams,
+} from 'react-router'
 import type { LessonSummary, TrainingSection } from '@/entities/training/api'
 import { useChildBadges } from '@/entities/badge/api'
 import { useTrainingSections } from '@/features/training/api'
@@ -16,9 +22,9 @@ import {
 import { BadgeArt } from '@/features/training/ui/BadgeArt'
 import { LoadError } from '@/features/training/ui/LoadError'
 import { LockChecking } from '@/features/training/ui/LockChecking'
-import { LockedCard } from '@/features/training/ui/LockedCard'
 import { Stamps } from '@/features/training/ui/Stamps'
 import { useLearningLock } from '@/features/training/use-learning-lock'
+import { paths } from '@/shared/lib/paths'
 import { isApiError } from '@/shared/api/api-error'
 import { Icon } from '@/shared/ui/Icon'
 
@@ -301,14 +307,15 @@ export function ChildLearnSectionPage() {
   const [stamp] = useState(() => readStampState(location.state))
 
   // 새로고침, 뒤로 가기로 다시 왔을 때 또 찍히지 않게 기록의 state 를 비운다.
+  // 잠겨 있으면 아래 <Navigate> 가 홈으로 보내므로 겹치지 않게 비우지 않는다.
   useEffect(() => {
-    if (readStampState(location.state)) {
+    if (lock !== 'locked' && readStampState(location.state)) {
       void navigate(location.pathname + location.search, {
         replace: true,
         state: null,
       })
     }
-  }, [location, navigate])
+  }, [lock, location, navigate])
 
   return (
     <main className="pt-6 pb-4">
@@ -318,10 +325,7 @@ export function ChildLearnSectionPage() {
           <LockChecking />
         </>
       ) : lock === 'locked' ? (
-        <>
-          <TopBar title="훈련" />
-          <LockedCard />
-        </>
+        <Navigate to={paths.childHome} replace />
       ) : (
         <SectionDetail code={sectionCode} stamp={stamp} />
       )}

@@ -9,14 +9,20 @@ const make = (...texts: string[]): ActionCardStep[] =>
 type Props = { alertId: number | null; cards: ActionCardStep[] }
 
 function setup(initial: Props) {
-  return renderHook(({ alertId, cards }: Props) => useActionCards(alertId, cards), {
-    initialProps: initial,
-  })
+  return renderHook(
+    ({ alertId, cards }: Props) => useActionCards(alertId, cards),
+    {
+      initialProps: initial,
+    },
+  )
 }
 
 describe('useActionCards', () => {
   it('같은 알림과 같은 글이면 새 배열로 다시 그려도 체크가 남는다', () => {
-    const { result, rerender } = setup({ alertId: 1, cards: make('a', 'b', 'c') })
+    const { result, rerender } = setup({
+      alertId: 1,
+      cards: make('a', 'b', 'c'),
+    })
     act(() => result.current.setDone(0, true))
     rerender({ alertId: 1, cards: make('a', 'b', 'c') })
     expect(result.current.doneCount).toBe(1)

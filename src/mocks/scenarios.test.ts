@@ -1,7 +1,8 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { resetMockDb } from '@/mocks/db'
 import { server } from '@/mocks/node'
 import { childToken, guardianToken } from '@/mocks/token'
-import { isScenarioName, scenarios } from '@/mocks/scenarios'
+import { isScenarioName, resetAlertArrives, scenarios } from '@/mocks/scenarios'
 
 // 실제 API 핸들러가 아직 없어, 테스트 전용 경로로 시나리오가 응답을 바꾸는지만 확인한다.
 const url = () => new URL('/api/example', window.location.origin)
@@ -66,6 +67,7 @@ describe('MSW 시나리오', () => {
     'alert-fire',
     'alert-heat',
     'alert-no-cards',
+    'alert-arrives',
     'reply-not-found',
     'guardian-live',
     'guardian-unauthorized',
@@ -98,6 +100,58 @@ describe('MSW 시나리오', () => {
       expect(detail.actionCards).toHaveLength(cards)
     },
   )
+
+  it('alert-arrives 는 아이 알림 목록이 처음 12초 동안 비어 있다가 응답 전 새 알림이 생긴다', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    server.use(...scenarios['alert-arrives'])
+    const origin = window.location.origin
+    const headers = { Authorization: `Bearer ${childToken(10)}` }
+    const list = async () =>
+      (await (
+        await fetch(new URL('/api/children/me/alerts', origin), { headers })
+      ).json()) as { id: number }[]
+
+    await expect(list()).resolves.toEqual([])
+    vi.advanceTimersByTime(11_000)
+    await expect(list()).resolves.toEqual([])
+    vi.advanceTimersByTime(1_500)
+    const arrived = await list()
+    expect(arrived[0]).toBeDefined()
+    const detail = (await (
+      await fetch(
+        new URL(`/api/children/me/alerts/${arrived[0]?.id}`, origin),
+        {
+          headers,
+        },
+      )
+    ).json()) as { myReply: unknown }
+    expect(detail.myReply).toBeNull()
+  })
+
+  it('resetAlertArrives 를 부르면 alert-arrives 의 12초를 처음부터 다시 센다', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    server.use(...scenarios['alert-arrives'])
+    const headers = { Authorization: `Bearer ${childToken(10)}` }
+    const list = async () =>
+      (await (
+        await fetch(
+          new URL('/api/children/me/alerts', window.location.origin),
+          {
+            headers,
+          },
+        )
+      ).json()) as unknown[]
+
+    await list()
+    vi.advanceTimersByTime(13_000)
+    expect((await list()).length).toBeGreaterThan(0)
+
+    resetAlertArrives()
+    resetMockDb()
+    await expect(list()).resolves.toEqual([])
+    vi.advanceTimersByTime(13_000)
+    expect((await list()).length).toBeGreaterThan(0)
+  })
 
   it.each([
     'push-granted',
