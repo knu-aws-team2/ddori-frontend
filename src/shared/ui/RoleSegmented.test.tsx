@@ -22,15 +22,36 @@ describe('RoleSegmented', () => {
       <RoleSegmented value="child" onChange={() => {}} />,
     )
     const thumb = () => container.querySelector('[data-role-thumb]')
-    expect(thumb()).toHaveClass('bg-primary', 'translate-x-0')
-    expect(screen.getByText('아이')).toHaveClass('text-ink')
+    const firstThumb = thumb()
+    expect(firstThumb).toHaveAttribute('data-role-thumb', 'child')
+    expect(firstThumb).toHaveClass('bg-primary', 'translate-x-0')
+    expect(screen.getByText('아이')).toHaveClass(
+      'text-ink',
+      'duration-250',
+      'ease-snappy',
+    )
+    expect(screen.getByText('아이')).not.toHaveClass(
+      'bg-primary',
+      'bg-guardian',
+    )
     expect(screen.getByText('보호자')).toHaveClass('text-ink-subtle')
+
     rerender(<RoleSegmented value="guardian" onChange={() => {}} />)
-    expect(thumb()).toHaveClass('bg-guardian')
+    expect(thumb()).toBe(firstThumb)
+    expect(thumb()).toHaveAttribute('data-role-thumb', 'guardian')
+    expect(thumb()).toHaveClass(
+      'bg-guardian',
+      'translate-x-[calc(100%+0.25rem)]',
+    )
     expect(thumb()).not.toHaveClass('bg-primary', 'translate-x-0')
     expect(screen.getByText('보호자')).toHaveClass('text-ink')
+    expect(screen.getByText('보호자')).not.toHaveClass(
+      'bg-primary',
+      'bg-guardian',
+    )
     expect(screen.getByText('아이')).toHaveClass('text-ink-subtle')
   })
+
   it('선택 칸은 하나만 두고 옆으로 미끄러진다', () => {
     const { container } = render(
       <RoleSegmented value="child" onChange={() => {}} />,
@@ -39,7 +60,10 @@ describe('RoleSegmented', () => {
     expect(thumbs).toHaveLength(1)
     expect(thumbs[0]).toHaveAttribute('aria-hidden')
     expect(thumbs[0]).toHaveClass(
+      'pointer-events-none',
       'transition-[translate,background-color]',
+      'duration-250',
+      'ease-snappy',
       'motion-reduce:transition-[background-color]',
     )
   })

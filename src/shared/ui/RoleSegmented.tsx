@@ -1,5 +1,7 @@
 import { useId } from 'react'
+
 export type Role = 'child' | 'guardian'
+
 type RoleSegmentedProps = {
   value: Role
   onChange: (role: Role) => void
@@ -7,16 +9,19 @@ type RoleSegmentedProps = {
   label?: string
   className?: string
 }
+
 const options: { value: Role; label: string }[] = [
   { value: 'child', label: '아이' },
   { value: 'guardian', label: '보호자' },
 ]
+
 /** 선택 칸 위치와 색. 아이는 왼쪽 초록, 보호자는 오른쪽 분홍. */
 const thumb: Record<Role, string> = {
   child: 'translate-x-0 bg-primary',
   // 칸 폭(100%)에 칸 사이 gap-1(0.25rem)을 더해야 오른쪽 칸에 딱 맞는다.
   guardian: 'translate-x-[calc(100%+0.25rem)] bg-guardian',
 }
+
 /**
  * Figma Segmented/역할(62:437). 아이(초록)와 보호자(분홍) 중 하나를 고른다.
  * 실제 radio 를 써서 방향키로도 바꿀 수 있다. 높이 56px, 폭은 부모 폭 전체.
@@ -62,7 +67,7 @@ export function RoleSegmented({
             key={option.value}
             data-checked={checked}
             className={[
-              'relative flex min-w-0 flex-1 cursor-pointer items-center justify-center rounded-full font-display text-title-sm transition-colors',
+              'relative flex min-w-0 flex-1 cursor-pointer items-center justify-center rounded-full font-display text-title-sm transition-colors duration-250 ease-snappy',
               'has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink',
               checked ? 'text-ink' : 'text-ink-subtle',
             ].join(' ')}
