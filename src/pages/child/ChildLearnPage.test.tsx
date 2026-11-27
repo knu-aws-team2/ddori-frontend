@@ -10,6 +10,7 @@ import { markAlertRedirected } from '@/entities/alert/redirected'
 import { saveReplyFor } from '@/mocks/alerts'
 import { alertNotFound } from '@/mocks/handlers'
 import { server } from '@/mocks/node'
+import { scenarios } from '@/mocks/scenarios'
 import { childToken } from '@/mocks/token'
 import { resetTrainingMock } from '@/mocks/training'
 import { clearAccessToken, setAccessToken } from '@/shared/api/access-token'
@@ -633,4 +634,75 @@ describe('재난 중 학습 잠금: 홈으로 보냄', () => {
       await screen.findByRole('list', { name: '재난별 훈련' }),
     ).toBeInTheDocument()
   })
+
+  // 실제 앱과 같이 다시 시도하는 QueryClient 로 띄운다(테스트 기본은 재시도 없음).
+  function renderWithRetries(path: string) {
+    const queryClient = createQueryClient()
+    const router = createMemoryRouter(routes, { initialEntries: [path] })
+    const view = render(
+      <QueryClientProvider client={queryClient}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>,
+    )
+    return {
+      router,
+      cleanup: () => {
+        view.unmount()
+        queryClient.clear()
+      },
+    }
+  }
+
+  it('알림 목록이 500 이면 다시 시도하는 동안에도 잠금 확인에 머물지 않고 훈련을 보여 준다', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    server.resetHandlers()
+    server.use(
+      http.get(ALERTS, () =>
+        HttpResponse.json({ code: 'INTERNAL_ERROR' }, { status: 500 }),
+      ),
+    )
+    const { cleanup } = renderWithRetries('/child/learn')
+    try {
+      // 첫 조회가 실패하고 다시 시도를 기다리는 동안.
+      expect(
+        await screen.findByRole('list', { name: '재난별 훈련' }),
+      ).toBeInTheDocument()
+      expect(
+        screen.queryByText('훈련을 열 수 있는지 보고 있어요'),
+      ).not.toBeInTheDocument()
+      // 재시도가 끝나고 10초 재조회가 지난 뒤에도 같다.
+      await act(() => vi.advanceTimersByTimeAsync(15_000))
+      expect(
+        screen.getByRole('list', { name: '재난별 훈련' }),
+      ).toBeInTheDocument()
+      expect(
+        screen.queryByText('훈련을 열 수 있는지 보고 있어요'),
+      ).not.toBeInTheDocument()
+    } finally {
+      cleanup()
+    }
+  })
+
+  it.each([
+    ['error', scenarios.error, '다시 불러오기'],
+    ['offline', scenarios.offline, '다시 불러오기'],
+  ])(
+    '%s 시나리오에서는 15초 뒤에도 잠금 확인이 아니라 화면의 오류 안내를 보여 준다',
+    async (_name, handlers, buttonName) => {
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      server.use(...handlers)
+      const { cleanup } = renderWithRetries('/child/learn')
+      try {
+        await act(() => vi.advanceTimersByTimeAsync(15_000))
+        expect(
+          await screen.findByRole('button', { name: buttonName }),
+        ).toBeInTheDocument()
+        expect(
+          screen.queryByText('훈련을 열 수 있는지 보고 있어요'),
+        ).not.toBeInTheDocument()
+      } finally {
+        cleanup()
+      }
+    },
+  )
 })

@@ -69,7 +69,10 @@ export function useLearningLock(): LearningLock {
 
   if (override !== null) return override ? 'locked' : 'unlocked'
   if (!list.data) {
-    return list.isPending && list.fetchStatus === 'fetching'
+    // 첫 조회가 한 번이라도 실패했으면 다시 시도하거나 10초마다 다시 부르는 중에도 기다리지 않는다.
+    // 훈련 API 도 같은 이유로 실패해 화면의 오류, 오프라인 안내가 보인다.
+    const failedBefore = list.failureCount > 0 || list.errorUpdateCount > 0
+    return list.isPending && list.fetchStatus === 'fetching' && !failedBefore
       ? 'loading'
       : 'unlocked'
   }
