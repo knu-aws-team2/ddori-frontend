@@ -81,6 +81,13 @@ export function PushOptInCard({ role, placement }: Props) {
       ? 'text-meta text-ink' // ink-muted 는 분홍 배경에서 4.38:1 이라 본문 기준 미달
       : 'text-body-sm text-ink'
   const color = child ? 'green' : 'pink'
+  // 모양만 봐도 알림이 오는지 알 수 있게 상태마다 아이콘을 바꾼다.
+  // 켬은 역할 색의 체크, 알림이 오지 않으면 응답 대기와 같은 노란 경고. 빨강은 긴급에만 쓴다.
+  const on = state === 'done' || state === 'granted'
+  const off = !on && state !== 'prompt' && state !== 'subscribing'
+  const roleTile = child
+    ? 'bg-primary-soft text-primary-strong'
+    : 'bg-guardian-muted text-guardian-strong'
   let action = null
   if (state === 'prompt' || state === 'subscribing') {
     const busy = state === 'subscribing'
@@ -113,12 +120,10 @@ export function PushOptInCard({ role, placement }: Props) {
       <div className="flex items-center gap-3">
         <span
           className={`flex size-11 shrink-0 items-center justify-center rounded-sm ${
-            child
-              ? 'bg-primary-soft text-primary-strong'
-              : 'bg-guardian-muted text-guardian-strong'
+            off ? 'bg-warning-soft text-ink' : roleTile
           }`}
         >
-          <Icon name="bell" />
+          <Icon name={off ? 'warning' : on ? 'check' : 'bell'} />
         </span>
         <div className="flex min-w-0 flex-col">
           <h2 id={headingId} className="font-display text-card-title text-ink">

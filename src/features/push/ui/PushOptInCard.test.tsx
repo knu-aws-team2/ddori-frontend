@@ -33,7 +33,41 @@ function renderCard(
 
 const region = () => screen.getByRole('region', { name: '재난 알림 받기' })
 
+const cardIcon = () => region().querySelector('[data-icon]')
+
 describe('PushOptInCard', () => {
+  it('켜기 전에는 종, 켠 뒤에는 체크 아이콘을 보여 준다', async () => {
+    const { user } = renderCard('GUARDIAN', 'home')
+    expect(cardIcon()).toHaveAttribute('data-icon', 'bell')
+    await user.click(screen.getByRole('button', { name: '알림 켜기' }))
+    await screen.findByText('알림을 켰어요.')
+    expect(cardIcon()).toHaveAttribute('data-icon', 'check')
+  })
+
+  it('설정에서 이미 켜져 있으면 체크 아이콘을 보여 준다', () => {
+    renderCard('GUARDIAN', 'settings', { permission: 'granted' })
+    expect(cardIcon()).toHaveAttribute('data-icon', 'check')
+  })
+
+  it.each([
+    ['거절', { permission: 'denied' as const }],
+    ['iOS 브라우저', { support: 'ios-browser' as const }],
+  ])(
+    '%s 처럼 알림이 오지 않는 상태는 경고 아이콘을 보여 준다',
+    (_, options) => {
+      renderCard('GUARDIAN', 'settings', options)
+      expect(cardIcon()).toHaveAttribute('data-icon', 'warning')
+    },
+  )
+
+  it('저장에 실패하면 경고 아이콘을 보여 준다', async () => {
+    server.use(...scenarios['push-error'])
+    const { user } = renderCard('CHILD', 'home')
+    await user.click(screen.getByRole('button', { name: '알림 켜기' }))
+    await screen.findByRole('button', { name: '다시 해 보기' })
+    expect(cardIcon()).toHaveAttribute('data-icon', 'warning')
+  })
+
   it('prompt 에서 알림 켜기를 누르면 구독을 등록하고 알림을 켰어요 를 알린다', async () => {
     const { user } = renderCard('CHILD', 'home')
     expect(
