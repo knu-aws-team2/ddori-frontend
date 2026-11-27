@@ -44,6 +44,7 @@ describe('handlePush', () => {
         tag: 'alert-received-12',
         lang: 'ko',
         data: { url: '/child' },
+        renotify: true,
       }),
     )
     for (const c of [a, b]) {
@@ -68,6 +69,7 @@ describe('handlePush', () => {
         data: { url: '/' },
       }),
     )
+    expect(showNotification.mock.calls[0][1]).not.toHaveProperty('renotify')
     expect(a.postMessage).not.toHaveBeenCalled()
   })
 
@@ -98,6 +100,23 @@ describe('handleNotificationClick', () => {
     })
     expect(other.focus).not.toHaveBeenCalled()
     expect(openWindow).not.toHaveBeenCalled()
+  })
+
+  it('focus 가 거절되면 새 창으로 연다', async () => {
+    const mine = fakeClient('https://app.test/guardian')
+    mine.focus.mockRejectedValue(new Error('focus 불가'))
+    const openWindow = vi.fn().mockResolvedValue(undefined)
+
+    await handleNotificationClick(
+      { url: '/child' },
+      { origin, matchAll: async () => [mine], openWindow },
+    )
+
+    expect(mine.postMessage).toHaveBeenCalledWith({
+      kind: 'ddori:navigate',
+      url: '/child',
+    })
+    expect(openWindow).toHaveBeenCalledWith('/child')
   })
 
   it('열린 창이 없으면 url 로 새 창을 연다', async () => {

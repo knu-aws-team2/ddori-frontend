@@ -36,7 +36,10 @@ const ICON = '/icons/icon-192.png'
 export async function handlePush(
   raw: unknown,
   deps: {
-    showNotification(title: string, options: NotificationOptions): Promise<void>
+    showNotification(
+      title: string,
+      options: NotificationOptions & { renotify?: boolean },
+    ): Promise<void>
     matchAll(): Promise<readonly SwClient[]>
   },
 ): Promise<void> {
@@ -56,6 +59,8 @@ export async function handlePush(
     icon: ICON,
     badge: ICON,
     tag: `${payload.type}-${payload.alertId}`,
+    // 같은 tag 로 다시 와도(재알림, 답장 변경) 소리와 진동을 낸다.
+    renotify: true,
     lang: 'ko',
     data: { url: payload.url },
   })
@@ -85,8 +90,13 @@ export async function handleNotificationClick(
   const clients = await deps.matchAll()
   const sameOrigin = clients.find((c) => new URL(c.url).origin === deps.origin)
   if (sameOrigin) {
-    await sameOrigin.focus()
     sameOrigin.postMessage({ kind: 'ddori:navigate', url })
+    try {
+      await sameOrigin.focus()
+    } catch {
+      // focus 가 막히면 새 창으로 연다.
+      await deps.openWindow(url)
+    }
     return
   }
   await deps.openWindow(url)
