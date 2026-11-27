@@ -160,3 +160,95 @@ describe('usePushOptIn', () => {
     )
   })
 })
+
+describe('usePushOptIn: 화면이 다시 보이면 권한을 다시 읽는다 (#121)', () => {
+  /** 다른 앱(휴대폰 설정)에 다녀온 것처럼 화면을 숨겼다가 다시 보이게 한다. */
+  function comeBack() {
+    const visibility = vi.spyOn(document, 'visibilityState', 'get')
+    visibility.mockReturnValue('hidden')
+    act(() => {
+      window.dispatchEvent(new Event('visibilitychange'))
+    })
+    visibility.mockReturnValue('visible')
+    act(() => {
+      window.dispatchEvent(new Event('visibilitychange'))
+    })
+  }
+
+  it('거절했다가 설정에서 허용하고 돌아오면 알림 켜기(prompt)가 되고, 누르면 권한 창 없이 구독한다', async () => {
+    const { env, result } = setup({ permission: 'denied' })
+    expect(result.current.state).toBe('denied')
+
+    env.setPermission('granted')
+    comeBack()
+
+    expect(result.current.state).toBe('prompt')
+    act(() => result.current.enable())
+    await waitFor(() => expect(result.current.state).toBe('done'))
+    expect(env.subscribeCalls).toBe(1)
+    expect(mockPushSubscriptions().size).toBe(1)
+  })
+
+  it('거절을 풀어 다시 묻게(default) 해 두고 돌아오면 prompt 가 된다', () => {
+    const { env, result } = setup({ permission: 'denied' })
+
+    env.setPermission('default')
+    comeBack()
+
+    expect(result.current.state).toBe('prompt')
+  })
+
+  it('허용해 둔 권한을 설정에서 끄고 돌아오면 denied 가 된다', () => {
+    const { env, result } = setup({ permission: 'granted' })
+
+    env.setPermission('denied')
+    comeBack()
+
+    expect(result.current.state).toBe('denied')
+  })
+
+  it('가짜 환경도 실제 브라우저처럼 권한을 끄면 구독을 지운다', async () => {
+    const { env, result } = setup()
+    act(() => result.current.enable())
+    await waitFor(() => expect(result.current.state).toBe('done'))
+    expect(env.current()).not.toBeNull()
+
+    env.setPermission('denied')
+
+    expect(env.current()).toBeNull()
+  })
+
+  it('알림을 켠 뒤 권한이 그대로면 돌아와도 done 이 남는다', async () => {
+    const { result } = setup()
+    act(() => result.current.enable())
+    await waitFor(() => expect(result.current.state).toBe('done'))
+
+    comeBack()
+
+    expect(result.current.state).toBe('done')
+  })
+
+  it('켜는 중에 돌아오면 끼어들지 않고 켜기 흐름의 결과를 따른다', async () => {
+    const { env, result } = setup({ registrationDelayMs: 100 })
+    act(() => result.current.enable())
+    await waitFor(() => expect(env.permission()).toBe('granted'))
+
+    env.setPermission('denied')
+    comeBack()
+
+    expect(result.current.state).toBe('subscribing')
+    // 켜는 사이 권한이 꺼져 구독이 실패하고, 그 흐름이 denied 로 끝낸다.
+    await waitFor(() => expect(result.current.state).toBe('denied'))
+    expect(mockPushSubscriptions().size).toBe(0)
+  })
+
+  it('알림을 지원하지 않는 휴대폰이면 돌아와도 권한을 읽지 않는다', () => {
+    const { env, result } = setup({ support: 'unsupported' })
+    const read = vi.spyOn(env, 'permission')
+
+    comeBack()
+
+    expect(read).not.toHaveBeenCalled()
+    expect(result.current.state).toBe('unsupported')
+  })
+})

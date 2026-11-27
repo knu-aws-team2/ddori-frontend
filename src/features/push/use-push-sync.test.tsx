@@ -3,7 +3,7 @@ import { act, render, waitFor } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { StrictMode } from 'react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createQueryClient } from '@/shared/lib/query-client'
 import { routes } from '@/app/routes'
 import { setPushEnvironment } from '@/features/push/environment'
@@ -169,5 +169,51 @@ describe('usePushSync', () => {
       role: 'CHILD',
       userId: 11,
     })
+  })
+})
+
+describe('usePushSync: 화면이 다시 보일 때 (#121)', () => {
+  /** 휴대폰 설정에 다녀온 것처럼 화면을 숨겼다가 다시 보이게 한다. */
+  function comeBack() {
+    const visibility = vi.spyOn(document, 'visibilityState', 'get')
+    visibility.mockReturnValue('hidden')
+    act(() => {
+      window.dispatchEvent(new Event('visibilitychange'))
+    })
+    visibility.mockReturnValue('visible')
+    act(() => {
+      window.dispatchEvent(new Event('visibilitychange'))
+    })
+  }
+
+  it('거절했다가 밖에서 허용하고 돌아오면, 알림 켜기를 누르지 않아도 구독을 등록한다', async () => {
+    const env = createFakePushEnvironment({ permission: 'denied' })
+    setPushEnvironment(env)
+    setAccessToken(childToken(10))
+    renderWithProviders(routes, { initialEntries: ['/child/learn'] })
+    await act(() => Promise.resolve())
+    expect(mockPushSubscriptions().size).toBe(0)
+
+    env.setPermission('granted')
+    comeBack()
+
+    await waitFor(() => expect(mockPushSubscriptions().size).toBe(1))
+    expect(env.current()).not.toBeNull()
+  })
+
+  it('권한이 그대로면 돌아와도 공개키나 구독을 다시 부르지 않는다', async () => {
+    const env = createFakePushEnvironment({ permission: 'granted' })
+    setPushEnvironment(env)
+    setAccessToken(childToken(10))
+    const puts = putCounter()
+    renderWithProviders(routes, { initialEntries: ['/child/learn'] })
+    await waitFor(() => expect(puts.count).toBe(1))
+    const keyGets = puts.keyGets
+
+    comeBack()
+    await act(() => Promise.resolve())
+
+    expect(puts.count).toBe(1)
+    expect(puts.keyGets).toBe(keyGets)
   })
 })

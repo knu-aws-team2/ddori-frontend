@@ -1,8 +1,9 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { pushPublicKeyQuery, savePushSubscription } from '@/entities/push/api'
 import { ErrorCode, hasErrorCode } from '@/shared/api/api-error'
-import { getPushEnvironment, type PushEnvironment } from './environment'
+import { useDocumentVisible } from '@/shared/lib/use-document-visible'
+import { getPushEnvironment, type PushSupport } from './environment'
 import { ensureSubscription, toSubscriptionBody } from './subscription'
 
 export type PushOptInState =
@@ -31,18 +32,28 @@ function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
   return Promise.race([promise, timeout]).finally(() => clearTimeout(timer))
 }
 
-function initialState(env: PushEnvironment): PushOptInState {
-  const support = env.support()
+type Permission = {
+  value: NotificationPermission
+  /** 화면을 연 뒤에 밖(휴대폰이나 브라우저 설정)에서 허용으로 바뀌었다. 아직 구독하지 않았으니 켜기 버튼을 보여 준다. */
+  regranted: boolean
+}
+
+function baseState(
+  support: PushSupport,
+  permission: Permission | null,
+): PushOptInState {
   if (support !== 'supported') return support
-  const permission = env.permission()
-  if (permission === 'denied') return 'denied'
-  if (permission === 'granted') return 'granted'
+  // 지원하는 브라우저면 권한을 늘 읽어 두므로 null 이 아니다.
+  if (permission === null) return 'unsupported'
+  if (permission.value === 'denied') return 'denied'
+  if (permission.value === 'granted' && !permission.regranted) return 'granted'
   return 'prompt'
 }
 
 /**
  * 재난 알림 켜기 흐름. 권한 창은 사용자가 누른 동작 안에서만 띄운다.
  * 권한은 클릭한 즉시 요청하고, 공개키는 미리 받아 두므로 보통은 기다리지 않는다.
+ * 화면이 다시 보이면(휴대폰 설정에 다녀오면) 권한을 다시 읽어, 바뀌었으면 상태를 고친다(#121).
  */
 export function usePushOptIn(): {
   state: PushOptInState
@@ -55,13 +66,33 @@ export function usePushOptIn(): {
 } {
   const env = getPushEnvironment()
   const queryClient = useQueryClient()
-  const [initial] = useState(() => initialState(env))
+  const [support] = useState(() => env.support())
+  // 지원하지 않는 브라우저는 Notification 이 없어 권한을 읽으면 예외가 난다. 그래서 지원할 때만 읽는다.
+  const [permission, setPermission] = useState<Permission | null>(() =>
+    support === 'supported'
+      ? { value: env.permission(), regranted: false }
+      : null,
+  )
   const [installed] = useState(() => env.displayMode() === 'standalone')
   const [override, setOverride] = useState<PushOptInState | null>(null)
+  // 마지막으로 읽은 권한. 다시 보일 때 이것과 같으면 그대로 둔다(done, error 를 지키려고).
+  const seen = useRef(permission?.value ?? null)
+  const initial = baseState(support, permission)
   const key = useQuery({
     ...pushPublicKeyQuery(),
     enabled: initial === 'prompt',
   })
+
+  const visible = useDocumentVisible()
+  useEffect(() => {
+    if (!visible || seen.current === null) return
+    const next = env.permission()
+    if (next === seen.current) return
+    seen.current = next
+    setPermission({ value: next, regranted: next === 'granted' })
+    // 켜는 중이면 진행 중인 흐름이 결과를 정한다.
+    setOverride((prev) => (prev === 'subscribing' ? prev : null))
+  }, [visible, env])
 
   let state: PushOptInState = override ?? initial
   if (
@@ -107,6 +138,9 @@ export function usePushOptIn(): {
       )
         setOverride('prompt')
       else setOverride('error')
+    } finally {
+      // 누른 동작으로 바뀐 권한은 다시 보일 때 "바뀌었다"고 보지 않는다.
+      seen.current = env.permission()
     }
   }
 

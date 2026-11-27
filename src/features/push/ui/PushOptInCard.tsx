@@ -48,7 +48,9 @@ export function PushOptInCard({ role, placement }: Props) {
   const child = role === 'CHILD'
   const copy = child ? pushMessages.child : pushMessages.guardian
 
-  if (phase === 'gone') return null
+  // 접힌 뒤에 권한이 꺼지는 등 done 이 아니게 되면 다시 보여 준다.
+  const collapsed = state === 'done' ? phase : 'shown'
+  if (collapsed === 'gone') return null
   if (state === 'granted' && placement === 'home') return null
 
   const headingId = `push-opt-in-${placement}`
@@ -140,7 +142,9 @@ export function PushOptInCard({ role, placement }: Props) {
     // 카드가 사라지는 순간 아래 내용이 튀지 않게 한다.
     <div
       className={`grid grid-rows-[1fr] ${
-        phase === 'leaving' ? 'animate-collapse motion-reduce:animate-none' : ''
+        collapsed === 'leaving'
+          ? 'animate-collapse motion-reduce:animate-none'
+          : ''
       }`}
     >
       <div className="min-h-0 overflow-hidden">

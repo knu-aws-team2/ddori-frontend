@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -25,14 +25,30 @@ beforeEach(() => {
 afterEach(() => clearAccessToken())
 
 const ME = '/api/children/me'
+const ALERTS = '/api/children/me/alerts'
+const LEVEL = 'LV.1 새싹 대원'
 const FIRST_SCREEN = { timeout: 5000 }
+
+/**
+ * 헤더 이름 아래 글줄 수. 재난 중(locked)이면 이름만(1), 확인하는 동안(loading)은 글자 없는 배지 자리까지(2) 있다.
+ * 두 상태 모두 레벨 글자는 없어서, 판정이 끝났는지는 이것으로만 가린다.
+ */
+function headerLines() {
+  return document.querySelectorAll('header p').length
+}
+
+/** 알림이 없는 평상시로 둔다. 기본 목데이터는 응답 전 지진 알림(5번)이 있어 재난 중이다. */
+function calm() {
+  server.use(http.get(ALERTS, () => HttpResponse.json([])))
+}
 
 function renderSettings() {
   return renderWithProviders(routes, { initialEntries: ['/child/settings'] })
 }
 
 describe('아이 설정 (#90)', () => {
-  it('내 정보와 배지 현황, 로그아웃을 보여 준다', async () => {
+  it('평상시에는 내 정보와 배지 현황, 로그아웃을 보여 준다', async () => {
+    calm()
     renderSettings()
 
     expect(
@@ -42,10 +58,16 @@ describe('아이 설정 (#90)', () => {
     expect(
       await within(me).findByText('김아이', {}, FIRST_SCREEN),
     ).toBeVisible()
-    expect(within(me).getByText('LV.1 새싹 대원')).toBeInTheDocument()
+    expect(within(me).getByText(LEVEL)).toBeInTheDocument()
     expect(within(me).getByText('대구광역시 북구')).toBeInTheDocument()
+    // 헤더 배지와 내 정보 레벨 행 두 곳에 레벨이 보인다.
+    expect(await screen.findAllByText(LEVEL)).toHaveLength(2)
 
-    const badges = screen.getByRole('region', { name: '내 배지' })
+    const badges = await screen.findByRole(
+      'region',
+      { name: '내 배지' },
+      FIRST_SCREEN,
+    )
     expect(
       await within(badges).findAllByRole('listitem', {}, FIRST_SCREEN),
     ).toHaveLength(5)
@@ -77,6 +99,7 @@ describe('아이 설정 (#90)', () => {
   )
 
   it('재난 알림 받기 카드는 내 정보 뒤, 내 배지 앞에 있다', async () => {
+    calm()
     setPushEnvironment(createFakePushEnvironment())
     renderSettings()
 
@@ -86,7 +109,11 @@ describe('아이 설정 (#90)', () => {
       FIRST_SCREEN,
     )
     const me = screen.getByRole('region', { name: '내 정보' })
-    const badges = screen.getByRole('region', { name: '내 배지' })
+    const badges = await screen.findByRole(
+      'region',
+      { name: '내 배지' },
+      FIRST_SCREEN,
+    )
     expect(
       me.compareDocumentPosition(push) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy()
@@ -118,6 +145,69 @@ describe('아이 설정 (#90)', () => {
     expect(
       within(push).getByRole('button', { name: '알림 켜기' }),
     ).toBeVisible()
+  })
+
+  it('재난 중(응답 전 알림)에는 레벨과 내 배지 칸을 숨기고 내 정보와 알림 받기는 그대로 둔다 (#120)', async () => {
+    // 학습 잠금과 같은 기준으로 재난 중인지 본다. 최근 알림 상세까지 받아야 판단이 끝난다.
+    let detailAnswered = false
+    const onResponse = ({ request }: { request: Request }) => {
+      if (new URL(request.url).pathname === `${ALERTS}/5`) detailAnswered = true
+    }
+    server.events.on('response:mocked', onResponse)
+    try {
+      setPushEnvironment(createFakePushEnvironment())
+      renderSettings()
+
+      const me = screen.getByRole('region', { name: '내 정보' })
+      expect(
+        await within(me).findByText('김아이', {}, FIRST_SCREEN),
+      ).toBeVisible()
+      expect(within(me).getByText('대구광역시 북구')).toBeInTheDocument()
+      await waitFor(() => expect(detailAnswered).toBe(true))
+      // 확인 중(loading)이 아니라 재난 중(locked)으로 판정이 끝났다: 배지 자리도 없다.
+      await waitFor(() => expect(headerLines()).toBe(1))
+      expect(
+        await screen.findByRole(
+          'region',
+          { name: '재난 알림 받기' },
+          FIRST_SCREEN,
+        ),
+      ).toBeInTheDocument()
+
+      expect(screen.queryByText(LEVEL)).not.toBeInTheDocument()
+      expect(within(me).queryByText('레벨')).not.toBeInTheDocument()
+      expect(
+        screen.queryByRole('region', { name: '내 배지' }),
+      ).not.toBeInTheDocument()
+    } finally {
+      server.events.removeListener('response:mocked', onResponse)
+    }
+  })
+
+  it('재난 중인지 확인하는 동안에는 레벨과 내 배지 칸을 보이지 않는다', async () => {
+    server.use(http.get(ALERTS, () => new Promise<never>(() => {})))
+    renderSettings()
+
+    const me = screen.getByRole('region', { name: '내 정보' })
+    expect(
+      await within(me).findByText('김아이', {}, FIRST_SCREEN),
+    ).toBeVisible()
+
+    expect(screen.queryByText(LEVEL)).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('region', { name: '내 배지' }),
+    ).not.toBeInTheDocument()
+    // 헤더 높이가 흔들리지 않게 글자 없는 배지 자리는 남긴다.
+    expect(headerLines()).toBe(2)
+  })
+
+  it('알림 목록을 못 불러오면 학습 탭처럼 재난 중으로 보지 않고 배지를 보여 준다', async () => {
+    server.use(http.get(ALERTS, () => HttpResponse.error()))
+    renderSettings()
+
+    expect(
+      await screen.findByRole('region', { name: '내 배지' }, FIRST_SCREEN),
+    ).toBeInTheDocument()
   })
 
   it('알림을 이미 받고 있으면 설정에서도 카드가 남아 그렇다고 알려 준다', async () => {
