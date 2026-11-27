@@ -4,6 +4,34 @@
  */
 
 export interface paths {
+  '/api/push/subscriptions': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    /**
+     * Web Push 구독 저장
+     * @description 현재 토큰의 아이 또는 보호자에게 기기 구독(endpoint, keys.p256dh, keys.auth)을 저장한다.
+     *     같은 endpoint가 이미 있으면 주인과 키를 덮어쓴다.
+     *     아이 토큰과 보호자 토큰으로 부를 수 있고, 관리자 토큰은 403(FORBIDDEN)이다.
+     */
+    put: operations['saveSubscription']
+    post?: never
+    /**
+     * Web Push 구독 삭제
+     * @description 현재 토큰의 아이 또는 보호자에게 등록된 해당 endpoint 구독을 지운다. 로그아웃할 때 부른다.
+     *     이미 지워졌거나 다른 사용자의 구독이어도 204를 돌려준다.
+     *     아이 토큰과 보호자 토큰으로 부를 수 있고, 관리자 토큰은 403(FORBIDDEN)이다.
+     */
+    delete: operations['deleteSubscription']
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/api/children/me/alerts/{alertId}/reply': {
     parameters: {
       query?: never
@@ -152,9 +180,10 @@ export interface paths {
      * @description 아이 질문(1자에서 200자)에 행동요령 원문을 근거로 또또가 답한다. 아이 토큰이 필요하다. 저장하지 않는다.
      *     근거를 찾으면 grounded=true 와 함께 sources 에 출처(title, fileName, sourceUrl)와 원문 그대로의 인용(quotes, 한 번에 최대 3개, 각 120자 이하)을 담는다.
      *     근거가 없으면 200 에 grounded=false, 고정 안내 문장, 빈 sources 를 돌려준다.
+     *     근거와 맞지 않는 답은 Guardrail이 막아 근거 없음(200)으로 답한다. 검사를 못 하면 502. 답 모델이 안전 이유로 거절해도 502가 아니라 근거 없음(200)으로 답한다.
      *     오류는 빈 질문이나 200자 초과 400(INVALID_INPUT), 깨진 JSON 400(INVALID_REQUEST_BODY),
      *     토큰이 없거나 토큰의 아이가 없으면 401(UNAUTHORIZED), 보호자나 관리자 토큰 403(FORBIDDEN),
-     *     검색이나 생성 실패 502(QA_ANSWER_FAILED), 생성기가 없으면 503(QA_UNAVAILABLE)이다.
+     *     검색이나 생성 실패 502(QA_ANSWER_FAILED), 생성기나 운영 Q&A Guardrail이 없으면 503(QA_UNAVAILABLE)이다.
      */
     post: operations['ask']
     delete?: never
@@ -340,6 +369,28 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/api/push/public-key': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * VAPID 공개키 조회
+     * @description 브라우저가 PushManager.subscribe에 넘길 VAPID 공개키를 돌려준다.
+     *     아이 토큰과 보호자 토큰으로 부를 수 있고, 관리자 토큰은 403(FORBIDDEN)이다.
+     *     서버에 VAPID 키가 설정되지 않았으면 503(PUSH_UNAVAILABLE)이다.
+     */
+    get: operations['publicKey']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/api/guardians/me': {
     parameters: {
       query?: never
@@ -371,7 +422,9 @@ export interface paths {
     /**
      * 보호자 실시간 이벤트 스트림
      * @description SSE(text/event-stream) 스트림을 연다. 보호자 토큰이 필요하고 Authorization 헤더로만 받는다(쿼리 토큰 없음).
-     *     연결 직후 connected 이벤트(data {})를 보낸다. 아이가 응답하면 reply-changed 이벤트를 보낸다.
+     *     연결 직후 connected 이벤트(data {})를 보낸다.
+     *     재난 알림이 새로 생기면 대상 아이의 보호자에게 alert-received 이벤트(alertId, disasterType, issuedAt, childIds)를 보낸다. 받으면 GET /api/guardians/me/alerts 를 다시 불러 화면을 채운다.
+     *     아이가 응답하면 reply-changed 이벤트를 보낸다.
      *     응답 없는 아이를 재알림하면 no-response 이벤트(alertId, childId, remindCount, maxRemindCount, remindedAt, last)를 보낸다. 같은 아이의 reply 가 있으면 응답을 우선한다.
      *     15초마다 연결 유지용 주석(":ping")을 보낸다. ":"로 시작하는 줄은 무시한다. respondedAt 은 문자열이 아니라 날짜와 시각으로 파싱해 비교한다. 서버는 30분이 지나면 연결을 끝낸다.
      *     id 필드와 Last-Event-ID는 쓰지 않는다. 연결이 끊기거나 끝나면 다시 연결하고 GET /api/guardians/me/alerts 를 다시 불러 놓친 응답을 채운다.
@@ -397,7 +450,7 @@ export interface paths {
     /**
      * 내 아이 배지 목록 조회
      * @description 내 아이의 훈련 배지 5종을 아이용 GET /api/children/me/badges 와 같은 형식, 같은 값으로 돌려준다. 보호자 토큰이 필요하다.
-     *     내 아이가 아니거나 없는 아이면 404(CHILD_NOT_FOUND), 토큰이 없으면 401(UNAUTHORIZED), 아이나 관리자 토큰이면 403(FORBIDDEN)이다.
+     *     내 아이가 아니거나 없는 아이면 404(CHILD_NOT_FOUND), 토큰이 없거나 토큰의 보호자가 없으면 401(UNAUTHORIZED), 아이나 관리자 토큰이면 403(FORBIDDEN)이다.
      */
     get: operations['getBadges']
     put?: never
@@ -597,6 +650,32 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/api/children/me/alerts/{alertId}/voice': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * 재난 알림 안내 문장 음성
+     * @description 알림 한 건의 안내 문장을 읽는 MP3 음성을 돌려준다. 아이 토큰이 필요하다.
+     *     읽는 문장은 알림 화면의 easyMessage 와 같다. 변환이 끝났으면 쉬운 말, 아직이거나 실패했으면 재난 종류별 기본 문장이다.
+     *     <audio src> 에는 Authorization 헤더가 붙지 않는다. API 클라이언트로 받아서 blob 으로 재생한다.
+     *     없는 알림, 내 지역이 아닌 알림, 7일이 지난 알림, 지역이 없는 아이는 404(ALERT_NOT_FOUND)이다.
+     *     토큰이 없거나 토큰의 아이가 없으면 401(UNAUTHORIZED), 보호자 토큰이면 403(FORBIDDEN)이다.
+     *     음성을 만들지 못하면 502(VOICE_SYNTHESIS_FAILED), 음성 기능이 꺼져 있으면 503(VOICE_UNAVAILABLE)이다.
+     *     502, 503 이면 브라우저 음성으로 읽는다.
+     */
+    get: operations['voice']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/api/admin/training/sections': {
     parameters: {
       query?: never
@@ -679,6 +758,23 @@ export interface paths {
 export type webhooks = Record<string, never>
 export interface components {
   schemas: {
+    /** @description Web Push 암호화 키 */
+    Keys: {
+      /** @description P-256 공개키(Base64URL) */
+      p256dh: string
+      /** @description 인증 비밀값(Base64URL) */
+      auth: string
+    }
+    /** @description Web Push 구독 등록 요청 */
+    PushSubscriptionRequest: {
+      /**
+       * @description 브라우저 푸시 서비스 endpoint URL (https)
+       * @example https://fcm.googleapis.com/fcm/send/example
+       */
+      endpoint: string
+      /** @description 브라우저가 발급한 암호화 키 */
+      keys: components['schemas']['Keys']
+    }
     AlertReplyRequest: {
       /** @enum {string} */
       status: 'SAFE' | 'HELP'
@@ -743,50 +839,6 @@ export interface components {
       serialNumber?: string
       /** @description 이번 요청으로 새로 만들었으면 true, 같은 일련번호의 알림이 이미 있으면 false */
       created?: boolean
-    }
-    MockDisasterMessageItemResponse: {
-      /**
-       * Format: int64
-       * @description 재난 알림 id
-       * @example 1
-       */
-      alertId?: number
-      /**
-       * @description 일련번호
-       * @example MOCK-demo-1
-       */
-      serialNumber?: string
-      /**
-       * @description 수신 지역명
-       * @example 대구광역시 북구
-       */
-      regionName?: string
-      /**
-       * @description 긴급단계명
-       * @example 긴급재난
-       */
-      emergencyStep?: string
-      /**
-       * @description 재해구분명
-       * @example 지진
-       */
-      disasterType?: string
-      /** @description 원래 재난문자 내용 */
-      originalMessage?: string
-      /**
-       * Format: date-time
-       * @description 발송 시각
-       */
-      issuedAt?: string
-      /**
-       * @description 쉬운 말 변환 상태
-       * @enum {string}
-       */
-      conversionStatus?: 'PENDING' | 'DONE' | 'FAILED'
-      /** @description 아이 눈높이 쉬운 말. 변환 전이나 실패면 재난 종류별 기본 문장 */
-      easyMessage?: string
-      /** @description 어려운 단어 풀이. 변환 완료가 아니면 빈 배열 */
-      terms?: components['schemas']['Term'][]
     }
     ChildCreateRequest: {
       name: string
@@ -1009,6 +1061,59 @@ export interface components {
       sido?: string
       regions?: string[]
     }
+    /** @description VAPID 공개키 응답 */
+    PushPublicKeyResponse: {
+      /** @description URL-safe Base64로 인코딩된 VAPID 공개키 */
+      publicKey?: string
+    }
+    MockDisasterMessageItemResponse: {
+      /**
+       * Format: int64
+       * @description 재난 알림 id
+       * @example 1
+       */
+      alertId?: number
+      /**
+       * @description 일련번호
+       * @example MOCK-demo-1
+       */
+      serialNumber?: string
+      /**
+       * @description 수신 지역명
+       * @example 대구광역시 북구
+       */
+      regionName?: string
+      /**
+       * @description 긴급단계명
+       * @example 긴급재난
+       */
+      emergencyStep?: string
+      /**
+       * @description 재해구분명
+       * @example 지진
+       */
+      disasterType?: string
+      /** @description 원래 재난문자 내용 */
+      originalMessage?: string
+      /**
+       * Format: date-time
+       * @description 발송 시각
+       */
+      issuedAt?: string
+      /**
+       * @description 쉬운 말 변환 상태
+       * @enum {string}
+       */
+      conversionStatus?: 'PENDING' | 'DONE' | 'FAILED'
+      /** @description 아이 눈높이 쉬운 말. 변환 전이나 실패면 재난 종류별 기본 문장 */
+      easyMessage?: string
+      /** @description 어려운 단어 풀이. 변환 완료가 아니면 빈 배열 */
+      terms?: components['schemas']['Term'][]
+    }
+    Term: {
+      word?: string
+      meaning?: string
+    }
     GuardianResponse: {
       /** Format: int64 */
       id?: number
@@ -1151,10 +1256,6 @@ export interface components {
       /** Format: date-time */
       lastRemindedAt?: string
     }
-    Term: {
-      word?: string
-      meaning?: string
-    }
     ActionCardResponse: {
       /** Format: int32 */
       step?: number
@@ -1225,6 +1326,14 @@ export interface components {
       id?: number
       loginId?: string
     }
+    /** @description Web Push 구독 삭제 요청 */
+    PushSubscriptionDeleteRequest: {
+      /**
+       * @description 삭제할 브라우저 푸시 서비스 endpoint URL
+       * @example https://fcm.googleapis.com/fcm/send/example
+       */
+      endpoint: string
+    }
   }
   responses: never
   parameters: never
@@ -1234,6 +1343,50 @@ export interface components {
 }
 export type $defs = Record<string, never>
 export interface operations {
+  saveSubscription: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['PushSubscriptionRequest']
+      }
+    }
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
+      }
+    }
+  }
+  deleteSubscription: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['PushSubscriptionDeleteRequest']
+      }
+    }
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
+      }
+    }
+  }
   reply: {
     parameters: {
       query?: never
@@ -1584,6 +1737,26 @@ export interface operations {
       }
     }
   }
+  publicKey: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          '*/*': components['schemas']['PushPublicKeyResponse']
+        }
+      }
+    }
+  }
   me: {
     parameters: {
       query?: never
@@ -1806,6 +1979,28 @@ export interface operations {
         }
         content: {
           '*/*': components['schemas']['ChildAlertDetailResponse']
+        }
+      }
+    }
+  }
+  voice: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        alertId: number
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description MP3 음성 */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'audio/mpeg': string
         }
       }
     }

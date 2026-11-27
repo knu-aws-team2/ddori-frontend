@@ -23,6 +23,7 @@ import { ChildHomePage } from '@/pages/child/ChildHomePage'
 import { ChildLearnPage } from '@/pages/child/ChildLearnPage'
 import { ChildLearnSectionPage } from '@/pages/child/ChildLearnSectionPage'
 import { ChildLessonPage } from '@/pages/child/ChildLessonPage'
+import { ChildSettingsPage } from '@/pages/child/ChildSettingsPage'
 import { ChildShelterPage } from '@/pages/child/ChildShelterPage'
 import { GuardianHistoryPage } from '@/pages/guardian/GuardianHistoryPage'
 import { GuardianHomePage } from '@/pages/guardian/GuardianHomePage'
@@ -103,6 +104,7 @@ export const routes: RouteObject[] = [
                         element: <ChildLearnSectionPage />,
                       },
                       { path: 'shelter', element: <ChildShelterPage /> },
+                      { path: 'settings', element: <ChildSettingsPage /> },
                       { path: '*', element: <NotFoundPage /> },
                     ],
                   },

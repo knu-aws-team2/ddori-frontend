@@ -22,5 +22,9 @@ export default defineConfig([
       globals: globals.browser,
     },
   },
+  {
+    files: ['src/sw/sw.ts'],
+    languageOptions: { globals: globals.serviceworker },
+  },
   prettier,
 ])
