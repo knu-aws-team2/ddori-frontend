@@ -31,7 +31,7 @@ export function ChildShelterPage() {
   const location = useDeviceLocation()
 
   return (
-    <main className="flex flex-col gap-3 pt-7.5 pb-4">
+    <main className="flex flex-col gap-3 pt-3 pb-4">
       {/* 대피소 탭은 길 찾기에 집중하게 등급 배지를 빼고 이름만 둔다(#88). */}
       <Header role="child" name={me?.name ?? BLANK} />
       <h1 className="sr-only">대피소</h1>

@@ -41,7 +41,7 @@ export function GuardianSettingsPage() {
   const navigate = useNavigate()
 
   return (
-    <main className="flex flex-col gap-3 pt-7.5">
+    <main className="flex flex-col gap-3 pt-3">
       <h1 className="sr-only">{m.pageTitle}</h1>
       <GuardianPageHeader
         childName={children.data?.[0]?.name}
