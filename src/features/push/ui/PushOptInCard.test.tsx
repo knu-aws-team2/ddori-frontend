@@ -1,9 +1,9 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse, delay } from 'msw'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { setPushEnvironment } from '@/features/push/environment'
-import { PushOptInCard } from '@/features/push/ui/PushOptInCard'
+import { DONE_HOLD_MS, PushOptInCard } from '@/features/push/ui/PushOptInCard'
 import { server } from '@/mocks/node'
 import { mockPushSubscriptions } from '@/mocks/push'
 import { createFakePushEnvironment } from '@/mocks/push-environment'
@@ -240,5 +240,63 @@ describe('PushOptInCard', () => {
   it('처음부터 거절 상태인 카드는 포커스를 옮기지 않는다', () => {
     renderCard('GUARDIAN', 'settings', { permission: 'denied' })
     expect(screen.getByRole('status')).not.toHaveFocus()
+  })
+
+  it('홈에서 알림을 켜면 결과 문장을 잠깐 보여 준 뒤 카드가 접혀 사라진다', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    renderCard('CHILD', 'home')
+    fireEvent.click(screen.getByRole('button', { name: '알림 켜기' }))
+    await screen.findByText('알림을 켰어요.')
+    act(() => {
+      vi.advanceTimersByTime(DONE_HOLD_MS)
+    })
+    expect(region().parentElement?.parentElement).toHaveClass(
+      'animate-collapse',
+    )
+    act(() => {
+      vi.advanceTimersByTime(1000)
+    })
+    expect(screen.queryByRole('region')).not.toBeInTheDocument()
+  })
+
+  it('설정에서는 알림을 켠 뒤에도 카드가 남아 있다', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    renderCard('GUARDIAN', 'settings')
+    fireEvent.click(screen.getByRole('button', { name: '알림 켜기' }))
+    await screen.findByText('알림을 켰어요.')
+    act(() => {
+      vi.advanceTimersByTime(DONE_HOLD_MS + 1000)
+    })
+    expect(region()).toHaveTextContent('알림을 켰어요.')
+  })
+
+  it.each([
+    [
+      'CHILD' as const,
+      '삼성 인터넷에서는 알림이 안 올 수 있어요. 어른에게 크롬으로 설치해 달라고 해요.',
+    ],
+    [
+      'GUARDIAN' as const,
+      '삼성 인터넷에서는 알림이 안 올 수 있어요. 크롬에서 열고 메뉴의 앱 설치로 설치해 주세요.',
+    ],
+  ])(
+    '%s 가 삼성 인터넷이면 누르기 전에 크롬 설치를 안내하고 버튼은 남긴다',
+    (role, message) => {
+      renderCard(role, 'home', { samsungBrowser: true })
+      expect(screen.getByText(message)).toBeVisible()
+      expect(screen.getByRole('button', { name: '알림 켜기' })).toBeEnabled()
+    },
+  )
+
+  it('삼성 인터넷에서 켜기에 실패하면 크롬 설치 안내와 다시 해 보기를 보여 준다', async () => {
+    server.use(...scenarios['push-error'])
+    const { user } = renderCard('GUARDIAN', 'home', { samsungBrowser: true })
+    await user.click(screen.getByRole('button', { name: '알림 켜기' }))
+    await waitFor(() =>
+      expect(screen.getByRole('status')).toHaveTextContent(
+        '삼성 인터넷에서는 알림이 안 올 수 있어요. 크롬에서 열고 메뉴의 앱 설치로 설치해 주세요.',
+      ),
+    )
+    expect(screen.getByRole('button', { name: '다시 해 보기' })).toBeVisible()
   })
 })

@@ -37,6 +37,9 @@ export function createFakePushEnvironment(
     registration?: boolean
     // 서비스 워커가 이만큼 늦게 준비되는 상황을 흉내 낸다.
     registrationDelayMs?: number
+    samsungBrowser?: boolean
+    // 삼성 인터넷 PWA 처럼 subscribe 가 끝나지 않는 상황을 흉내 낸다.
+    subscribeHangs?: boolean
   } = {},
 ): FakePushEnvironment {
   const {
@@ -45,6 +48,8 @@ export function createFakePushEnvironment(
     subscribed = false,
     registration = true,
     registrationDelayMs = 0,
+    samsungBrowser = false,
+    subscribeHangs = false,
   } = options
   let permission = options.permission ?? 'default'
   let subscription: PushSubscriptionLike | null = null
@@ -82,6 +87,7 @@ export function createFakePushEnvironment(
         if (permission === 'default') permission = requestResult
         if (permission !== 'granted')
           throw new DOMException('denied', 'NotAllowedError')
+        if (subscribeHangs) return new Promise<PushSubscriptionLike>(() => {})
         subscription = create(applicationServerKey)
         return subscription
       },
@@ -92,6 +98,7 @@ export function createFakePushEnvironment(
     unsubscribeCalls: 0,
     subscribeCalls: 0,
     support: () => support,
+    samsungBrowser: () => samsungBrowser,
     permission: () => permission,
     async requestPermission() {
       // 실제 브라우저는 이미 정해진 권한을 바꾸지 않는다.
@@ -134,6 +141,11 @@ export function pushEnvironmentFor(scenario: string): FakePushEnvironment {
       return createFakePushEnvironment({ support: 'ios-browser' })
     case 'push-unsupported':
       return createFakePushEnvironment({ support: 'unsupported' })
+    case 'push-samsung':
+      return createFakePushEnvironment({
+        samsungBrowser: true,
+        subscribeHangs: true,
+      })
     default:
       return createFakePushEnvironment()
   }

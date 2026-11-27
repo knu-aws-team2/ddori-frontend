@@ -4,7 +4,10 @@ import type { ReactNode } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { pushPublicKeyQuery } from '@/entities/push/api'
 import { setPushEnvironment } from '@/features/push/environment'
-import { usePushOptIn } from '@/features/push/use-push-opt-in'
+import {
+  SUBSCRIBE_TIMEOUT_MS,
+  usePushOptIn,
+} from '@/features/push/use-push-opt-in'
 import { server } from '@/mocks/node'
 import { mockPushSubscriptions } from '@/mocks/push'
 import { createFakePushEnvironment } from '@/mocks/push-environment'
@@ -130,5 +133,23 @@ describe('usePushOptIn', () => {
     act(() => result.current.retry())
     await waitFor(() => expect(result.current.state).toBe('done'))
     expect(mockPushSubscriptions().size).toBe(1)
+  })
+
+  it('구독이 끝나지 않으면(삼성 인터넷 PWA) 기다리다 error 가 된다', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const { env, queryClient, result } = setup({ subscribeHangs: true })
+    await keyLoaded(queryClient)
+    act(() => result.current.enable())
+    await waitFor(() => expect(env.subscribeCalls).toBe(1))
+    expect(result.current.state).toBe('subscribing')
+    await act(() => vi.advanceTimersByTimeAsync(SUBSCRIBE_TIMEOUT_MS))
+    await waitFor(() => expect(result.current.state).toBe('error'))
+    expect(mockPushSubscriptions().size).toBe(0)
+  })
+
+  it('삼성 인터넷인지 알려 준다', () => {
+    expect(setup({ samsungBrowser: true }).result.current.samsungBrowser).toBe(
+      true,
+    )
   })
 })

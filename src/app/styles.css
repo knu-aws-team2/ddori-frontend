@@ -114,6 +114,8 @@
   --animate-question-in: question-in 260ms var(--ease-snappy) both; /* 새 문제가 옆에서 들어온다 */
   --animate-option-pop: option-pop 260ms var(--ease-snappy); /* 맞힌 보기 */
   --animate-option-shake: option-shake 320ms var(--ease-shake); /* 틀린 보기 */
+  /* 알림을 켠 카드가 접혀 사라진다. 길이를 바꾸면 PushOptInCard 의 COLLAPSE_MS 도 바꾼다 */
+  --animate-collapse: collapse 360ms var(--ease-snappy) forwards;
   --animate-toto-hop: toto-hop 420ms var(--ease-snappy); /* 맞혔을 때 또또가 한 번 뛴다 */
   --animate-toto-tilt: toto-tilt 240ms var(--ease-snappy) both; /* 틀렸을 때 또또가 고개를 갸웃한다 */
   --animate-icon-pop: icon-pop 320ms var(--ease-pop) 120ms both; /* 시트가 올라온 뒤 아이콘이 튀어나온다 */
@@ -149,6 +151,15 @@
     to {
       transform: translateY(0);
       opacity: 1;
+    }
+  }
+
+  /* 부모 flex 의 gap-3(0.75rem)만큼 아래 margin 을 줄여 사라진 자리에 빈칸이 남지 않게 한다 */
+  @keyframes collapse {
+    to {
+      grid-template-rows: 0fr;
+      opacity: 0;
+      margin-bottom: -0.75rem;
     }
   }
 
