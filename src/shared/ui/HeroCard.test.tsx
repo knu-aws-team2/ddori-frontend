@@ -351,10 +351,23 @@ describe('HeroCard', () => {
     expect(slot).toHaveClass('absolute', 'bottom-1', 'left-full')
     expect(slot?.previousElementSibling).toHaveAttribute('data-hero-figure')
     // 그림 칸만 zoom 으로 줄이므로 버튼은 줄지 않는다
-    expect(slot?.parentElement).not.toHaveClass('[zoom:0.62]')
+    expect(slot?.closest('[class*="zoom"]')).toBeNull()
     expect(
       screen.getByRole('heading', { level: 2, name: '제목' }),
     ).not.toContainElement(button)
+  })
+
+  it('figureAction 은 그림이 작은(compact) 카드에서만 넘길 수 있다', () => {
+    render(
+      // @ts-expect-error 큰 그림 칸 옆에는 자리가 없어 카드 밖으로 잘린다
+      <HeroCard
+        character="toto"
+        tone="red"
+        title="제목"
+        figureAction={<button type="button">소리</button>}
+      />,
+    )
+    expect(screen.getByRole('button', { name: '소리' })).toBeInTheDocument()
   })
 
   it('figureAction 이 없으면 그 자리를 그리지 않는다', () => {

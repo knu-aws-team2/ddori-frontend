@@ -11,7 +11,7 @@ export type HeroCharacter =
 export type HeroTone = 'green' | 'red' | 'danger' | 'pink' | 'yellow'
 export type HeroMotion = 'alert' | 'urgent' | 'hello' | 'cheer'
 
-type HeroCardProps = {
+type HeroCardBaseProps = {
   /** 캐릭터 그림. 그림마다 Figma 크기와 위치가 달라서 이름으로 고른다 */
   character: HeroCharacter
   /**
@@ -38,19 +38,27 @@ type HeroCardProps = {
    * 같은 motion 을 다시 틀 때 쓴다(예: 보호자 화면에서 응답대기 → 안전).
    */
   replayKey?: number
-  /**
-   * 그림 칸 오른쪽 아래, 제목 문장 바로 위 자리(K-02 스피커, #160).
-   * 문장 오른쪽 끝 위라 "이 문장을 읽어 준다"가 드러나고, 글자를 가리지 않으며 카드 높이도 그대로다.
-   * 그림 칸 옆의 빈 곳을 쓰므로 compact 와 함께 쓴다. Figma 는 카드 왼쪽 위에 두지만 문장과 떨어져 보여서 옮겼다.
-   */
-  figureAction?: ReactNode
-  /**
-   * 그림 칸을 작게(약 0.62배) 그린다. 재난 알림(K-02, K-03)에서 괜찮아요, 도와줘요 버튼이
-   * 첫 화면에 들어오도록 쓴다. 그림 안의 위치와 크기는 그대로 두고 칸 전체를 줄인다.
-   */
-  compact?: boolean
   className?: string
 }
+
+// figureAction 은 그림 칸 옆 빈 곳에 두므로 그림이 작을 때(compact)만 들어간다. 큰 그림 칸 옆에 두면 카드 밖으로 잘린다
+type HeroCardProps = HeroCardBaseProps &
+  (
+    | {
+        /**
+         * 그림 칸을 작게(약 0.62배) 그린다. 재난 알림(K-02, K-03)에서 괜찮아요, 도와줘요 버튼이
+         * 첫 화면에 들어오도록 쓴다. 그림 안의 위치와 크기는 그대로 두고 칸 전체를 줄인다.
+         */
+        compact: true
+        /**
+         * 그림 칸 오른쪽 아래, 제목 문장 바로 위 자리(K-02 스피커, #160).
+         * 문장 오른쪽 끝 위라 "이 문장을 읽어 준다"가 드러나고, 글자를 가리지 않으며 카드 높이도 그대로다.
+         * 그림 칸 옆의 빈 곳을 쓰므로 compact 와 함께 쓴다. Figma 는 카드 왼쪽 위에 두지만 문장과 떨어져 보여서 옮겼다.
+         */
+        figureAction?: ReactNode
+      }
+    | { compact?: false; figureAction?: never }
+  )
 
 /*
  * 그림 칸(266×277) 안에서의 Figma 크기와 위치.
