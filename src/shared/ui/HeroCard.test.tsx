@@ -348,7 +348,7 @@ describe('HeroCard', () => {
     const button = screen.getByRole('button', { name: '소리로 듣기' })
     const slot = button.parentElement
     // 그림 칸 바로 오른쪽 바닥에 붙인다. 문장 위라 글자를 가리지 않고, 카드 높이도 그대로다
-    expect(slot).toHaveClass('absolute', 'bottom-1', 'left-full')
+    expect(slot).toHaveClass('absolute', 'bottom-2.5', 'left-full')
     expect(slot?.previousElementSibling).toHaveAttribute('data-hero-figure')
     // 그림 칸만 zoom 으로 줄이므로 버튼은 줄지 않는다
     expect(slot?.closest('[class*="zoom"]')).toBeNull()

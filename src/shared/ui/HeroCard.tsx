@@ -214,7 +214,7 @@ export function HeroCard({
         {figureAction && (
           <div
             data-hero-figure-action
-            className="absolute bottom-1 left-full z-10 ml-2"
+            className="absolute bottom-2.5 left-full z-10 ml-2"
           >
             {figureAction}
           </div>
