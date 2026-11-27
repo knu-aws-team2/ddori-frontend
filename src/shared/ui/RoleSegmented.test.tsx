@@ -18,14 +18,30 @@ describe('RoleSegmented', () => {
   })
 
   it('선택된 칸은 역할 색(아이 초록, 보호자 분홍)을 쓴다', () => {
-    const { rerender } = render(
+    const { container, rerender } = render(
       <RoleSegmented value="child" onChange={() => {}} />,
     )
-    expect(screen.getByText('아이')).toHaveClass('bg-primary')
+    const thumb = () => container.querySelector('[data-role-thumb]')
+    expect(thumb()).toHaveClass('bg-primary', 'translate-x-0')
+    expect(screen.getByText('아이')).toHaveClass('text-ink')
     expect(screen.getByText('보호자')).toHaveClass('text-ink-subtle')
     rerender(<RoleSegmented value="guardian" onChange={() => {}} />)
-    expect(screen.getByText('보호자')).toHaveClass('bg-guardian')
+    expect(thumb()).toHaveClass('bg-guardian')
+    expect(thumb()).not.toHaveClass('bg-primary', 'translate-x-0')
+    expect(screen.getByText('보호자')).toHaveClass('text-ink')
     expect(screen.getByText('아이')).toHaveClass('text-ink-subtle')
+  })
+  it('선택 칸은 하나만 두고 옆으로 미끄러진다', () => {
+    const { container } = render(
+      <RoleSegmented value="child" onChange={() => {}} />,
+    )
+    const thumbs = container.querySelectorAll('[data-role-thumb]')
+    expect(thumbs).toHaveLength(1)
+    expect(thumbs[0]).toHaveAttribute('aria-hidden')
+    expect(thumbs[0]).toHaveClass(
+      'transition-[translate,background-color]',
+      'motion-reduce:transition-[background-color]',
+    )
   })
 
   it('누르면 onChange로 고른 역할을 알려 준다', async () => {
