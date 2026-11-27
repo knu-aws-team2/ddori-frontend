@@ -79,6 +79,7 @@ function Content({ kind, pressed }: { kind: ResponseKind; pressed: boolean }) {
       </span>
       <span className="flex size-8.5 shrink-0 items-center justify-center rounded-full bg-surface">
         <Icon
+          key={pressed ? 'check' : 'arrow-right'}
           name={pressed ? 'check' : 'arrow-right'}
           size={20}
           className={
