@@ -199,8 +199,11 @@ describe('아이 설정 (#90)', () => {
     expect(
       screen.queryByRole('region', { name: '내 배지' }),
     ).not.toBeInTheDocument()
-    // 헤더 높이가 흔들리지 않게 글자 없는 배지 자리는 남긴다.
-    expect(headerLines()).toBe(2)
+    // 헤더 높이가 흔들리지 않게 배지 자리는 글자 없는 배지가 아니라 회색 막대로 남긴다.
+    expect(headerLines()).toBe(1)
+    expect(
+      document.querySelector('header [data-placeholder="badge"]'),
+    ).toBeInTheDocument()
   })
 
   it('알림 목록을 못 불러오면 학습 탭처럼 재난 중으로 보지 않고 배지를 보여 준다', async () => {

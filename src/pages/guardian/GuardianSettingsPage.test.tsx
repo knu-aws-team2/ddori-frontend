@@ -1,3 +1,4 @@
+import { onlineManager } from '@tanstack/react-query'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http } from 'msw'
@@ -76,6 +77,23 @@ describe('GuardianSettingsPage', () => {
       'href',
       '/signup/done',
     )
+  })
+
+  it('오프라인에서 처음 열면 아이 목록 안내와 재시도 버튼을 보여 준다', async () => {
+    onlineManager.setOnline(false)
+    try {
+      renderSettings()
+      expect(
+        await screen.findByText(
+          '인터넷에 연결되어 있지 않아 아이 목록을 불러오지 못했어요.',
+        ),
+      ).toBeVisible()
+      expect(
+        screen.getByRole('button', { name: '아이 목록 다시 불러오기' }),
+      ).toBeVisible()
+    } finally {
+      onlineManager.setOnline(true)
+    }
   })
 
   it('아이 목록을 불러오지 못하면 다시 불러오기를 보여 준다', async () => {

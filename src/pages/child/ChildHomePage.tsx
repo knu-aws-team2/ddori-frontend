@@ -108,10 +108,21 @@ export function ChildHomePage() {
       <Header role="child" name={name} badge={headerBadge} />
       <h1 className="sr-only">아이 화면</h1>
 
+      {/* 평상시든 재난 알림이든 맨 위는 히어로 카드라 그 자리를 먼저 잡아 둔다. */}
       {current.mode === 'loading' && (
-        <p role="status" className="py-10 text-center text-ink-muted">
-          {alertMessages.loading}
-        </p>
+        <div aria-busy className="flex flex-col gap-3">
+          <p role="status" className="sr-only">
+            {alertMessages.loading}
+          </p>
+          <div
+            aria-hidden
+            className="h-95.5 animate-pulse rounded-hero bg-surface-sunken motion-reduce:animate-none"
+          />
+          <div
+            aria-hidden
+            className="h-26 animate-pulse rounded-card bg-surface-sunken motion-reduce:animate-none"
+          />
+        </div>
       )}
 
       {current.mode === 'error' && (

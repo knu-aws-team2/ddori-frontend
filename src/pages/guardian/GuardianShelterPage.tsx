@@ -174,7 +174,10 @@ export function GuardianShelterPage() {
 
   return (
     <main className="flex flex-col gap-3 pt-7.5 pb-4">
-      <GuardianPageHeader childName={selected?.name} />
+      <GuardianPageHeader
+        childName={selected?.name}
+        childPending={children.isPending && !children.isPaused}
+      />
       {body}
     </main>
   )
