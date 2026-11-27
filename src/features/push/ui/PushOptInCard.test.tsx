@@ -166,12 +166,18 @@ describe('PushOptInCard', () => {
     expect(mockPushSubscriptions().size).toBe(1)
   })
 
-  it('홈은 granted 면 카드를 숨기고 아이의 unsupported 도 숨긴다', () => {
-    const granted = renderCard('CHILD', 'home', { permission: 'granted' })
+  it('홈은 granted 면 카드를 숨긴다', () => {
+    renderCard('CHILD', 'home', { permission: 'granted' })
     expect(screen.queryByRole('region')).not.toBeInTheDocument()
-    granted.unmount()
+  })
+
+  it('알림을 지원하지 않는 휴대폰의 아이에게는 어른에게 보여 주라는 경고 카드를 보여 주고 버튼은 없다', () => {
     renderCard('CHILD', 'home', { support: 'unsupported' })
-    expect(screen.queryByRole('region')).not.toBeInTheDocument()
+    expect(region()).toHaveTextContent(
+      '이 휴대폰에서는 알림이 오지 않아요. 어른에게 보여 줘요.',
+    )
+    expect(cardIcon()).toHaveAttribute('data-icon', 'warning')
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
   })
 
   it('보호자는 unsupported 안내를 본다', () => {

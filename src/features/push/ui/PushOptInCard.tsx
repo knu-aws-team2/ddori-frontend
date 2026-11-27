@@ -33,7 +33,6 @@ export function PushOptInCard({ role, placement }: Props) {
   const copy = child ? pushMessages.child : pushMessages.guardian
 
   if (state === 'granted' && placement === 'home') return null
-  if (state === 'unsupported' && child) return null
 
   const headingId = `push-opt-in-${placement}`
   let text: string
