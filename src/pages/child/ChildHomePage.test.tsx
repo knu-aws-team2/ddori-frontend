@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { delay, http, HttpResponse } from 'msw'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -7,9 +7,11 @@ import {
   formatDistanceWalk,
   sortSheltersByDistance,
 } from '@/features/shelters/distance'
+import { setVoiceEnvironment } from '@/features/child-alerts/voice-environment'
 import { setPushEnvironment } from '@/features/push/environment'
 import { server } from '@/mocks/node'
 import { createFakePushEnvironment } from '@/mocks/push-environment'
+import { createFakeVoiceEnvironment } from '@/mocks/voice-environment'
 import { scenarios } from '@/mocks/scenarios'
 import { mockDaeguBukguShelters } from '@/mocks/shelters'
 import { childToken } from '@/mocks/token'
@@ -753,5 +755,65 @@ describe('평상시 홈 첫 방문 인사 모션', () => {
     expect(
       firstIdle.container.querySelectorAll('[data-hero-ripple]'),
     ).toHaveLength(1)
+  })
+})
+
+describe('K-02 소리로 듣기 버튼', () => {
+  afterEach(() => setVoiceEnvironment(null))
+
+  it('누르면 화면 제목 문장을 읽고, 끝나면 다시 듣기가 된다', async () => {
+    const fake = createFakeVoiceEnvironment()
+    setVoiceEnvironment(fake)
+    const user = userEvent.setup()
+    renderHome()
+
+    await user.click(
+      await screen.findByRole('button', { name: '소리로 듣기' }, FIRST_SCREEN),
+    )
+
+    const title = screen.getByRole('heading', { level: 2, name: /흔들/ })
+    await waitFor(() =>
+      expect(fake.calls).toContainEqual({
+        kind: 'speak',
+        text: title.textContent,
+      }),
+    )
+    expect(
+      await screen.findByRole('button', { name: '읽고 있어요' }),
+    ).toBeInTheDocument()
+
+    act(() => fake.finish())
+    expect(
+      await screen.findByRole('button', { name: '다시 듣기' }),
+    ).toBeInTheDocument()
+  })
+
+  it('괜찮아요를 눌러 K-04 가 되면 버튼이 사라지고 읽기를 멈춘다', async () => {
+    const fake = createFakeVoiceEnvironment()
+    setVoiceEnvironment(fake)
+    const user = userEvent.setup()
+    renderHome()
+
+    await user.click(
+      await screen.findByRole('button', { name: '소리로 듣기' }, FIRST_SCREEN),
+    )
+    await user.click(screen.getByRole('button', { name: '괜찮아요!' }))
+    await screen.findByRole('heading', { level: 2, name: SAFE_TITLE })
+
+    expect(
+      screen.queryByRole('button', { name: /소리로 듣기|다시 듣기/ }),
+    ).not.toBeInTheDocument()
+    expect(fake.calls).toContainEqual({ kind: 'stop' })
+  })
+
+  it('브라우저 음성도 없으면 버튼을 보여 주지 않는다', async () => {
+    setVoiceEnvironment(createFakeVoiceEnvironment({ speechSupported: false }))
+    renderHome()
+
+    await screen.findByRole('button', { name: '괜찮아요!' }, FIRST_SCREEN)
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    expect(
+      screen.queryByRole('button', { name: /소리로 듣기|다시 듣기/ }),
+    ).not.toBeInTheDocument()
   })
 })

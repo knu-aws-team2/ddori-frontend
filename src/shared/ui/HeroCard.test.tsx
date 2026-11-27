@@ -252,4 +252,25 @@ describe('HeroCard', () => {
     )
     expect(character?.parentElement).not.toHaveClass('overflow-hidden')
   })
+
+  it('corner 로 넘긴 것을 왼쪽 위 자리에 그린다', () => {
+    render(
+      <HeroCard
+        character="toto-evacuate"
+        tone="red"
+        title="제목"
+        corner={<button type="button">소리로 듣기</button>}
+      />,
+    )
+    const button = screen.getByRole('button', { name: '소리로 듣기' })
+    expect(button.parentElement).toHaveClass('absolute', 'top-11', 'left-0')
+  })
+
+  it('corner 가 없으면 왼쪽 위 자리를 그리지 않는다', () => {
+    const { container } = render(
+      <HeroCard character="toto" tone="green" title="제목" />,
+    )
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+    expect(container.querySelector('.top-11')).toBeNull()
+  })
 })
