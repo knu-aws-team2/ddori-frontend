@@ -91,6 +91,51 @@ describe('LessonResult 연출', () => {
     expect(screen.getByRole('link', { name: '다음 레슨 하기' })).toHaveFocus()
   })
 
+  it('레벨이 오르면 막대가 찬 뒤에 새 레벨로 바뀐다', () => {
+    renderResult()
+    expect(screen.getByText('LV.1 새싹 대원')).toBeInTheDocument()
+    expect(screen.getByText('내 레벨')).toBeInTheDocument()
+
+    act(() => {
+      vi.advanceTimersByTime(3500)
+    })
+    expect(screen.getByText('LV.2 꼬마 대원')).toBeInTheDocument()
+    expect(screen.getByText('레벨이 올랐어요!')).toBeInTheDocument()
+    expect(screen.getByText('다음 레벨까지 30P')).toBeInTheDocument()
+  })
+
+  it('레벨 막대는 이번 레벨에서 모은 포인트를 보여 준다', () => {
+    renderResult({
+      ...result,
+      pointsEarned: 15,
+      totalPoints: 26,
+      level: 1,
+      levelTitle: '새싹 대원',
+      leveledUp: false,
+    })
+    fireEvent.click(screen.getByRole('heading', { name: '레슨 완료!' }))
+
+    expect(screen.getByText('LV.1 새싹 대원')).toBeInTheDocument()
+    expect(screen.getByText('다음 레벨까지 4P')).toBeInTheDocument()
+    expect(screen.getByText('26/30P')).toBeInTheDocument()
+    const bar = screen.getByRole('progressbar', {
+      name: '다음 레벨까지 모은 포인트',
+    })
+    expect(bar).toHaveAttribute('aria-valuenow', '26')
+    expect(bar).toHaveAttribute('aria-valuetext', 'LV.1, 다음 레벨까지 4P')
+  })
+
+  it('움직임을 줄이는 설정이면 처음부터 새 레벨을 보여 준다', () => {
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn((query: string) => ({ matches: true, media: query })),
+    )
+    renderResult()
+    expect(screen.getByText('+15P')).toBeInTheDocument()
+    expect(screen.getByText('LV.2 꼬마 대원')).toBeInTheDocument()
+    expect(screen.getByText('레벨이 올랐어요!')).toBeInTheDocument()
+  })
+
   it('새 배지가 있으면 연출 뒤 축하 창을 띄우고, 닫으면 버튼이 나온다', () => {
     renderResult({
       ...result,
