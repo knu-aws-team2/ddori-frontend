@@ -6,6 +6,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { routes } from '@/app/routes'
 import { REPLIED_ALERT_HOLD_MS } from '@/entities/alert/latest'
+import { markAlertRedirected } from '@/entities/alert/redirected'
 import { saveReplyFor } from '@/mocks/alerts'
 import { alertNotFound } from '@/mocks/handlers'
 import { server } from '@/mocks/node'
@@ -487,6 +488,9 @@ describe('오프라인 처리', () => {
 })
 
 describe('재난 중 잠금', () => {
+  // 잠금 화면은 응답 전 알림(5번)이 있는 상태를 확인한다. 새 알림 이동(ChildLayout)이 먼저 홈으로 보내지 않도록 이미 보낸 기록을 남긴다.
+  beforeEach(() => markAlertRedirected(5))
+
   it.each([
     '/child/learn',
     '/child/learn/sections/EARTHQUAKE',

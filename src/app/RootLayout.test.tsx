@@ -4,6 +4,10 @@ import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
 import { RootLayout } from '@/app/RootLayout'
+import {
+  getRedirectedAlert,
+  markAlertRedirected,
+} from '@/entities/alert/redirected'
 import { server } from '@/mocks/node'
 import { childToken, guardianToken } from '@/mocks/token'
 import {
@@ -113,6 +117,14 @@ describe('RootLayout', () => {
     expect(queryClient.getQueryData(['guardian', 'me'])).toBeUndefined()
   })
 
+  it('토큰이 바뀌면 홈으로 보낸 알림 기록도 비운다', () => {
+    setAccessToken(childToken(10))
+    renderAt('/child')
+    markAlertRedirected(5)
+    act(() => setAccessToken(childToken(11)))
+    expect(getRedirectedAlert()).toBeNull()
+  })
+
   it('열려 있는 조회는 토큰이 다른 사용자로 바뀌면 새 토큰으로 다시 불러온다', async () => {
     const first = guardianToken(1)
     const second = guardianToken(2)
@@ -151,7 +163,12 @@ describe('RootLayout', () => {
     }
     setAccessToken(guardianToken(1))
     const { queryClient } = renderWithProviders(
-      [{ element: <RootLayout />, children: [{ path: '/', element: <ApiPage /> }] }],
+      [
+        {
+          element: <RootLayout />,
+          children: [{ path: '/', element: <ApiPage /> }],
+        },
+      ],
       { initialEntries: ['/'] },
     )
     expect(

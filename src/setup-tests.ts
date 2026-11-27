@@ -2,6 +2,7 @@ import '@testing-library/jest-dom/vitest'
 import { cleanup, configure } from '@testing-library/react'
 import { afterAll, afterEach, beforeAll, vi } from 'vitest'
 import { clearDismissedAlerts } from '@/entities/alert/dismissed'
+import { clearRedirectedAlert } from '@/entities/alert/redirected'
 import { setPushEnvironment } from '@/features/push/environment'
 import { resetMockAdmin } from '@/mocks/admin'
 import { resetMockAdminTraining } from '@/mocks/admin-training'
@@ -29,6 +30,7 @@ afterEach(() => {
   resetMockAdminTraining()
   resetMockPush()
   clearDismissedAlerts()
+  clearRedirectedAlert()
   resetHomeGreeting()
   localStorage.clear()
   setPushEnvironment(null)
