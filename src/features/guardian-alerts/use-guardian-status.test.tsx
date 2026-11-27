@@ -1,5 +1,5 @@
 import { QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { StrictMode } from 'react'
@@ -12,6 +12,7 @@ import {
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { RequireRole } from '@/app/guards'
 import { RootLayout } from '@/app/RootLayout'
+import { REPLIED_ALERT_HOLD_MS } from '@/entities/alert/latest'
 import { endSession } from '@/entities/session'
 import {
   announcementText,
@@ -90,6 +91,9 @@ function Harness() {
       <p role="status">
         {status.announcement ? announcementText(status.announcement) : ''}
       </p>
+      <button type="button" onClick={status.dismiss}>
+        확인했어요
+      </button>
       <button type="button" onClick={status.retry}>
         다시 불러오기
       </button>
@@ -595,5 +599,78 @@ describe('보호자 실시간 상태', () => {
     await findMode('emergency')
     const open = streamSignals(fetchSpy).filter((signal) => !signal.aborted)
     expect(open).toHaveLength(1)
+  })
+
+  it('안전(P-03) 화면은 마지막 응답 뒤 30분이 지나면 화면을 연 채로 대기로 돌아간다', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    alertsResponse([child(10, '김아이', { reply: reply('SAFE') })])
+    setAccessToken(guardianToken())
+    renderWithProviders(routes, { initialEntries: ['/guardian'] })
+    await findMode('safe')
+
+    await act(() => vi.advanceTimersByTimeAsync(REPLIED_ALERT_HOLD_MS - 60_000))
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('안전')
+
+    await act(() => vi.advanceTimersByTimeAsync(60_000))
+    expect(await findMode('idle')).toBeVisible()
+    expect(
+      within(screen.getByRole('list', { name: '최근 기록' })).queryAllByRole(
+        'listitem',
+      ),
+    ).toEqual([])
+  })
+
+  it('이미 30분이 지난 안전 알림은 처음부터 대기다', async () => {
+    alertsResponse([
+      child(10, '김아이', {
+        reply: {
+          alertId: 5,
+          status: 'SAFE',
+          location: NULL,
+          respondedAt: new Date(
+            Date.now() - REPLIED_ALERT_HOLD_MS - 60_000,
+          ).toISOString(),
+        },
+      }),
+    ])
+    renderGuardian()
+    await findMode('idle')
+  })
+
+  it('안전에서 dismiss 하면 대기가 되고, 아이가 도와줘요로 바꾸거나 다시 괜찮아요로 답하면 현황이 다시 뜬다', async () => {
+    alertsResponse([child(10, '김아이', { reply: reply('SAFE') })])
+    const stream = controlledStream()
+    const { user } = renderGuardian()
+    const sink = await stream.sinkAt(0)
+    sink.send('connected', {})
+    await findMode('safe')
+
+    await user.click(screen.getByRole('button', { name: '확인했어요' }))
+    expect(await findMode('idle')).toBeVisible()
+
+    sink.send('reply-changed', {
+      alertId: 5,
+      childId: 10,
+      status: 'HELP',
+      location: mockHelpLocation,
+      respondedAt: later(1_000),
+      statusChanged: true,
+    })
+    expect(await findMode('emergency')).toBeVisible()
+
+    // 긴급 상태에서는 dismiss 해도 닫히지 않는다.
+    await user.click(screen.getByRole('button', { name: '확인했어요' }))
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('긴급')
+
+    // 다시 괜찮아요로 바뀌면 새 응답 시각이라 안전 화면이 다시 열린다.
+    sink.send('reply-changed', {
+      alertId: 5,
+      childId: 10,
+      status: 'SAFE',
+      location: null,
+      respondedAt: later(2_000),
+      statusChanged: true,
+    })
+    expect(await findMode('safe')).toBeVisible()
   })
 })

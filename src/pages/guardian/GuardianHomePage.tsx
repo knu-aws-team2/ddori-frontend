@@ -1,3 +1,4 @@
+import { useRef } from 'react'
 import { disasterTypeOf } from '@/entities/alert/disaster-type'
 import type { ChildStatus } from '@/features/guardian-alerts/child-state'
 import { guardianAlertMessages as m } from '@/features/guardian-alerts/messages'
@@ -12,6 +13,7 @@ import { GuardianPageHeader } from '@/pages/guardian/GuardianPageHeader'
 import { MapPlaceholder } from '@/pages/guardian/MapPlaceholder'
 import { ProblemBox } from '@/pages/guardian/ProblemBox'
 import { RecordRow } from '@/pages/guardian/RecordRow'
+import { Button } from '@/shared/ui/Button'
 import { HeroCard, type HeroTone } from '@/shared/ui/HeroCard'
 import { Icon } from '@/shared/ui/Icon'
 
@@ -82,14 +84,24 @@ function isCardStatus(status: Status): status is CardStatus {
  * - "119 안내됨", "괜찮아요 배지 지급" 기록: API 에 없어 훅의 records 만 쓴다.
  */
 export function GuardianHomePage() {
+  const mainRef = useRef<HTMLElement>(null)
   const status = useGuardianStatus()
   const firstChild = status.children[0]
   const announcement = status.announcement
   const announced = announcement ? announcementText(announcement) : ''
   const urgent = announcement?.kind === 'help'
+  const handleDismiss = () => {
+    status.dismiss()
+    mainRef.current?.focus()
+    mainRef.current?.scrollIntoView?.({ block: 'start' })
+  }
 
   return (
-    <main className="flex flex-col gap-3 pt-7.5">
+    <main
+      ref={mainRef}
+      tabIndex={-1}
+      className="flex flex-col gap-3 pt-7.5 pb-4 focus:outline-none"
+    >
       <h1 className="sr-only">보호자 화면</h1>
       {/* 설정 링크는 Header 오른쪽에 늘 있다. */}
       <GuardianPageHeader childName={firstChild?.childName} />
@@ -109,12 +121,18 @@ export function GuardianHomePage() {
         </p>
       ) : null}
 
-      <StatusBody status={status} />
+      <StatusBody status={status} onDismiss={handleDismiss} />
     </main>
   )
 }
 
-function StatusBody({ status }: { status: Status }) {
+function StatusBody({
+  status,
+  onDismiss,
+}: {
+  status: Status
+  onDismiss: () => void
+}) {
   if (status.mode === 'loading') {
     return (
       <p aria-busy className="py-10 text-center text-body text-ink-muted">
@@ -235,6 +253,12 @@ function StatusBody({ status }: { status: Status }) {
             })}
           </ol>
         </section>
+      ) : null}
+
+      {status.mode === 'safe' ? (
+        <Button color="pink" size="S" className="mt-2" onClick={onDismiss}>
+          {m.confirmSafe}
+        </Button>
       ) : null}
     </>
   )
