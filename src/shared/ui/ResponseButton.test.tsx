@@ -5,7 +5,7 @@ import { ResponseButton } from '@/shared/ui/ResponseButton'
 
 describe('ResponseButton', () => {
   it.each([
-    ['ok', '괜찮아요!', 'bg-success-soft', 'text-success'],
+    ['ok', '괜찮아요!', 'bg-success-soft', 'text-success-strong'],
     ['help', '도와줘요!', 'bg-danger-soft', 'text-danger-strong'],
   ] as const)(
     '%s 는 "%s" 버튼을 그리고 %s 배경을 쓴다',

@@ -62,9 +62,6 @@ export function AlertView({
   return (
     <>
       <AlertHero alert={alert} />
-      <p role="status" className="text-center text-meta text-ink-muted">
-        {conversionMessage(conversion)}
-      </p>
       {alert.originalMessage && (
         <OriginalMessageCard
           message={alert.originalMessage}
@@ -101,6 +98,17 @@ export function AlertView({
           />
         </>
       )}
+
+      {/*
+       * 쉬운 말 변환 안내. 히어로 바로 아래에 두면 응답 버튼이 한 줄 밀려서 버튼 다음으로 옮겼다.
+       * 스크린 리더가 바뀐 문장을 읽도록 늘 그려 두고, 글이 없을 때는 sr-only 로 자리(gap)를 차지하지 않는다.
+       */}
+      <p
+        role="status"
+        className="text-center text-meta text-ink-muted empty:sr-only"
+      >
+        {conversionMessage(conversion)}
+      </p>
 
       <FollowSteps progress={progress} />
 

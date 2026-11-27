@@ -48,6 +48,7 @@ describe('HeroCard', () => {
   it.each([
     ['green', 'bg-success-status', 'bg-primary'],
     ['red', 'bg-danger-hero', 'bg-danger-muted'],
+    ['danger', 'bg-danger', 'bg-danger-muted'],
     ['pink', 'bg-guardian-muted', 'bg-guardian'],
     ['yellow', 'bg-accent-soft', 'bg-accent'],
   ] as const)('tone %s 는 카드 %s, 원 %s 를 쓴다', (tone, card, circle) => {
@@ -58,6 +59,15 @@ describe('HeroCard', () => {
     expect(container.querySelector('[data-hero-circle]')).toHaveClass(circle)
   })
 
+  it('compact 면 그림 칸만 줄이고, 기본은 원래 크기다', () => {
+    const { container, rerender } = render(
+      <HeroCard character="toto" tone="red" title="제목" />,
+    )
+    const figure = () => container.querySelector('[data-hero-figure]')
+    expect(figure()).not.toHaveClass('[zoom:0.62]')
+    rerender(<HeroCard character="toto" tone="red" title="제목" compact />)
+    expect(figure()).toHaveClass('[zoom:0.62]')
+  })
   it('캐릭터마다 다른 그림을 쓰고, 그림은 장식으로 숨긴다', () => {
     const names: HeroCharacter[] = [
       'toto',
