@@ -11,6 +11,7 @@ import { useLogout } from '@/features/auth/use-logout'
 import { formatRemaining } from '@/features/child-link/link-code'
 import { messages as linkMessages } from '@/features/child-link/messages'
 import { useLinkCode } from '@/features/child-link/use-link-code'
+import { PushOptInCard } from '@/features/push/ui/PushOptInCard'
 import { GuardianPageHeader } from '@/pages/guardian/GuardianPageHeader'
 import { ProblemBox } from '@/pages/guardian/ProblemBox'
 import { settingsMessages as m } from '@/pages/guardian/settings-messages'
@@ -45,6 +46,7 @@ export function GuardianSettingsPage() {
       <ChildrenCard query={children} />
       <BadgesCard query={children} />
       <AccountCard />
+      <PushOptInCard role="GUARDIAN" placement="settings" />
 
       <p className="text-meta text-ink-muted">{m.under14}</p>
 

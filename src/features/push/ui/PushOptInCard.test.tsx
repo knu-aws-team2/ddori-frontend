@@ -1,0 +1,150 @@
+import { screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { http, HttpResponse, delay } from 'msw'
+import { describe, expect, it } from 'vitest'
+import { setPushEnvironment } from '@/features/push/environment'
+import { PushOptInCard } from '@/features/push/ui/PushOptInCard'
+import { server } from '@/mocks/node'
+import { mockPushSubscriptions } from '@/mocks/push'
+import { createFakePushEnvironment } from '@/mocks/push-environment'
+import { scenarios } from '@/mocks/scenarios'
+import { childToken, guardianToken } from '@/mocks/token'
+import { setAccessToken } from '@/shared/api/access-token'
+import { renderWithProviders } from '@/shared/test/render-with-providers'
+
+function renderCard(
+  role: 'CHILD' | 'GUARDIAN',
+  placement: 'home' | 'settings',
+  options: Parameters<typeof createFakePushEnvironment>[0] = {},
+) {
+  setPushEnvironment(createFakePushEnvironment(options))
+  setAccessToken(role === 'CHILD' ? childToken(10) : guardianToken())
+  const user = userEvent.setup()
+  return {
+    user,
+    ...renderWithProviders([
+      {
+        path: '/',
+        element: <PushOptInCard role={role} placement={placement} />,
+      },
+    ]),
+  }
+}
+
+const region = () => screen.getByRole('region', { name: '재난 알림 받기' })
+
+describe('PushOptInCard', () => {
+  it('prompt 에서 알림 켜기를 누르면 구독을 등록하고 알림을 켰어요 를 알린다', async () => {
+    const { user } = renderCard('CHILD', 'home')
+    expect(
+      screen.getByText('앱을 닫아도 재난 알림이 오면 바로 알려 줘요.'),
+    ).toBeVisible()
+    await user.click(screen.getByRole('button', { name: '알림 켜기' }))
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      '알림을 켰어요.',
+    )
+    expect(
+      screen.queryByRole('button', { name: '알림 켜기' }),
+    ).not.toBeInTheDocument()
+    expect(mockPushSubscriptions().size).toBe(1)
+  })
+
+  it('켜는 중에는 버튼이 비활성이고 aria-busy 다', async () => {
+    server.use(
+      http.put('/api/push/subscriptions', async () => {
+        await delay(200)
+        return new HttpResponse(null, { status: 204 })
+      }),
+    )
+    const { user } = renderCard('GUARDIAN', 'home')
+    await user.click(screen.getByRole('button', { name: '알림 켜기' }))
+    const busy = screen.getByRole('button', { name: '켜는 중...' })
+    expect(busy).toBeDisabled()
+    expect(busy).toHaveAttribute('aria-busy', 'true')
+    await screen.findByRole('status')
+  })
+
+  it('보호자 문구는 높임말이다', () => {
+    renderCard('GUARDIAN', 'home')
+    expect(
+      screen.getByText(
+        '앱을 닫아도 아이에게 재난 알림이 가거나 아이가 응답하면 알려 드려요.',
+      ),
+    ).toBeVisible()
+  })
+
+  it('권한을 거절하면 다시 묻지 않고 어른에게 부탁하라고 안내한다', async () => {
+    const { user } = renderCard('CHILD', 'home', { requestResult: 'denied' })
+    await user.click(screen.getByRole('button', { name: '알림 켜기' }))
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      '알림이 꺼져 있어요. 어른에게 설정에서 켜 달라고 해요.',
+    )
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+    expect(mockPushSubscriptions().size).toBe(0)
+  })
+
+  it('이미 거절된 보호자에게는 휴대폰 설정을 안내한다', () => {
+    renderCard('GUARDIAN', 'settings', { permission: 'denied' })
+    expect(screen.getByRole('status')).toHaveTextContent(
+      '알림이 꺼져 있어요. 휴대폰 설정에서 또리 알림을 켜 주세요.',
+    )
+  })
+
+  it('iOS 브라우저면 홈 화면에 추가하라고 안내하고 버튼이 없다', () => {
+    renderCard('CHILD', 'home', { support: 'ios-browser' })
+    expect(screen.getByRole('status')).toHaveTextContent(
+      '홈 화면에 추가하면 알림을 받을 수 있어요. 공유 버튼을 누르고 홈 화면에 추가를 골라요.',
+    )
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+  })
+
+  it('공개키가 503 이면 지금은 알림을 켤 수 없어요 와 다시 해 보기를 보여 준다', async () => {
+    server.use(...scenarios['push-unavailable'])
+    const { user } = renderCard('CHILD', 'home')
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      '지금은 알림을 켤 수 없어요. 잠시 뒤에 다시 해 봐요.',
+    )
+    server.resetHandlers()
+    await user.click(screen.getByRole('button', { name: '다시 해 보기' }))
+    expect(
+      await screen.findByRole('button', { name: '알림 켜기' }),
+    ).toBeVisible()
+  })
+
+  it('등록이 500 이면 다시 해 보기로 다시 시도할 수 있다', async () => {
+    server.use(...scenarios['push-error'])
+    const { user } = renderCard('GUARDIAN', 'home')
+    await user.click(screen.getByRole('button', { name: '알림 켜기' }))
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      '알림을 켜지 못했어요. 인터넷을 확인하고 다시 눌러 주세요.',
+    )
+    server.resetHandlers()
+    await user.click(screen.getByRole('button', { name: '다시 해 보기' }))
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      '알림을 켰어요.',
+    )
+    expect(mockPushSubscriptions().size).toBe(1)
+  })
+
+  it('홈은 granted 면 카드를 숨기고 아이의 unsupported 도 숨긴다', () => {
+    const granted = renderCard('CHILD', 'home', { permission: 'granted' })
+    expect(screen.queryByRole('region')).not.toBeInTheDocument()
+    granted.unmount()
+    renderCard('CHILD', 'home', { support: 'unsupported' })
+    expect(screen.queryByRole('region')).not.toBeInTheDocument()
+  })
+
+  it('보호자는 unsupported 안내를 본다', () => {
+    renderCard('GUARDIAN', 'home', { support: 'unsupported' })
+    expect(
+      screen.getByText(
+        '이 브라우저에서는 알림을 받을 수 없어요. 크롬이나 사파리로 열어 주세요.',
+      ),
+    ).toBeVisible()
+  })
+
+  it('설정은 이미 켠 상태를 알림을 받고 있어요 로 보여 준다', () => {
+    renderCard('GUARDIAN', 'settings', { permission: 'granted' })
+    expect(region()).toHaveTextContent('알림을 받고 있어요.')
+  })
+})

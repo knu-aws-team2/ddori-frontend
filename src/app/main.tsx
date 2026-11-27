@@ -13,6 +13,10 @@ async function enableMocking(): Promise<void> {
   if (!scenario) return
   const { startMockWorker } = await import('@/mocks/browser')
   await startMockWorker(scenario)
+  // 푸시 화면도 시나리오에 맞는 가짜 브라우저 환경으로 확인한다.
+  const { setPushEnvironment } = await import('@/features/push/environment')
+  const { pushEnvironmentFor } = await import('@/mocks/push-environment')
+  setPushEnvironment(pushEnvironmentFor(scenario))
 }
 
 // MSW 를 켜지 못해도(예: 폰에서 http://192.168.x.x 로 열어 Service Worker 를 못 쓸 때) 화면은 그린다.
