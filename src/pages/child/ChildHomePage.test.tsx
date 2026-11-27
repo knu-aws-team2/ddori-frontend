@@ -77,6 +77,28 @@ describe('아이 메인의 재난 알림 흐름', () => {
     ).not.toBeInTheDocument()
   })
 
+  it('응답 버튼이 원래 문자 카드보다 앞에 온다', async () => {
+    renderHome()
+
+    const ok = await screen.findByRole(
+      'button',
+      { name: '괜찮아요!' },
+      FIRST_SCREEN,
+    )
+    const help = screen.getByRole('button', { name: '도와줘요!' })
+    const original = screen.getByRole('heading', {
+      level: 2,
+      name: '원래 문자',
+    })
+    // 원래 문자 카드가 앞에 있으면 낮은 화면에서 응답 버튼이 탭바에 가린다(#154).
+    for (const button of [ok, help]) {
+      expect(
+        button.compareDocumentPosition(original) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy()
+    }
+  })
+
   it('재난 알림 화면 헤더에는 이름만 있고 등급 배지는 없다', async () => {
     renderHome()
 

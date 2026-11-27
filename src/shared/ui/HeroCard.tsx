@@ -145,9 +145,10 @@ export function HeroCard({
       {corner && <div className="absolute top-11 left-0 z-10">{corner}</div>}
       {/* 퍼지는 원은 그림 칸 밖에 둬서 칸(266×277)이 아니라 카드의 둥근 테두리에서 잘린다 */}
       {/* compact 는 zoom 으로 칸의 레이아웃 크기까지 줄인다(transform scale 은 자리를 그대로 차지한다) */}
+      {/* 높이 700px 이하에서는 더 줄여 응답 버튼이 탭바 위에 들어오게 한다(#154) */}
       <div
         data-hero-figure
-        className={`relative h-69.25 w-66.5 shrink-0 ${compact ? '[zoom:0.62]' : ''}`}
+        className={`relative h-69.25 w-66.5 shrink-0 ${compact ? '[zoom:0.62] [@media(max-height:700px)]:[zoom:0.36]' : ''}`}
       >
         {ripple?.delays.map((delay, index) => (
           <span
