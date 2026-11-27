@@ -335,29 +335,33 @@ describe('HeroCard', () => {
     expect(character?.parentElement).not.toHaveClass('overflow-hidden')
   })
 
-  it('corner 로 넘긴 것을 왼쪽 위 자리에 그린다', () => {
+  it('figureAction 으로 넘긴 것을 그림 오른쪽 아래, 문장 바로 위에 그린다 (#160)', () => {
     render(
       <HeroCard
         character="toto-evacuate"
         tone="red"
         title="제목"
-        corner={<button type="button">소리로 듣기</button>}
+        compact
+        figureAction={<button type="button">소리로 듣기</button>}
       />,
     )
     const button = screen.getByRole('button', { name: '소리로 듣기' })
-    expect(button.parentElement).toHaveClass(
-      'absolute',
-      'top-11',
-      'left-0',
-      'z-10',
-    )
+    const slot = button.parentElement
+    // 그림 칸 바로 오른쪽 바닥에 붙인다. 문장 위라 글자를 가리지 않고, 카드 높이도 그대로다
+    expect(slot).toHaveClass('absolute', 'bottom-1', 'left-full')
+    expect(slot?.previousElementSibling).toHaveAttribute('data-hero-figure')
+    // 그림 칸만 zoom 으로 줄이므로 버튼은 줄지 않는다
+    expect(slot?.parentElement).not.toHaveClass('[zoom:0.62]')
+    expect(
+      screen.getByRole('heading', { level: 2, name: '제목' }),
+    ).not.toContainElement(button)
   })
 
-  it('corner 가 없으면 왼쪽 위 자리를 그리지 않는다', () => {
+  it('figureAction 이 없으면 그 자리를 그리지 않는다', () => {
     const { container } = render(
       <HeroCard character="toto" tone="green" title="제목" />,
     )
     expect(screen.queryByRole('button')).not.toBeInTheDocument()
-    expect(container.querySelector('.top-11')).toBeNull()
+    expect(container.querySelector('[data-hero-figure-action]')).toBeNull()
   })
 })
