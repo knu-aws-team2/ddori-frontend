@@ -25,6 +25,7 @@ import { pushHandlers } from '@/mocks/push'
 import { isMockRegion, mockRegions } from '@/mocks/regions'
 import { shelterHandlers } from '@/mocks/shelters'
 import { sseResponse } from '@/mocks/sse'
+import { tmapHandlers } from '@/mocks/tmap'
 import { childToken, guardianToken } from '@/mocks/token'
 import { trainingHandlers } from '@/mocks/training'
 import type { components } from '@/shared/api/schema'
@@ -372,6 +373,8 @@ export const handlers: RequestHandler[] = [
   ...guardianHandlers,
   ...childHandlers,
   ...shelterHandlers,
+  // 외부 서비스(TMAP 보행자 경로)도 흉내 내 개발 서버와 테스트가 밖으로 나가지 않게 한다.
+  ...tmapHandlers,
   ...trainingHandlers,
   ...askHandlers,
   ...pushHandlers,

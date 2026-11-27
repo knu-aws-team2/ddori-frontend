@@ -28,6 +28,7 @@ DDORI(또리) 프론트엔드 레포다. 아이, 보호자 화면을 PWA 하나�
 | React Testing Library | 16.3.3                 |
 | MSW                   | 3.0.7                  |
 | openapi-fetch         | 0.17.0                 |
+| MapLibre GL JS        | 6.17.0                 |
 | openapi-typescript    | 7.13.0                 |
 | ESLint                | 10.15.0                |
 | Prettier              | 3.10.1                 |
@@ -100,7 +101,7 @@ TypeScript는 typescript-eslint가 7을 아직 지원하지 않아 6.x에 맞춘
 | 이름                    | 응답                                                                                                                                                                                                                                                                                                                                                                        |
 | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `default`               | 기본 목데이터. 인증, 아이 등록, 연결 코드, 내 정보, 지역 목록, 아이 재난 알림 목록과 상세, 아이 응답, 보호자 아이 상태와 실시간 스트림 API를 backend 규칙대로 흉내 낸다.                                                                                                                                                                                                    |
-| `loading`               | 모든 `/api` 요청이 끝나지 않는다.                                                                                                                                                                                                                                                                                                                                           |
+| `loading`               | 모든 `/api` 요청과 TMAP 보행자 경로 요청이 끝나지 않는다.                                                                                                                                                                                                                                                                                                                   |
 | `empty`                 | 목록 API가 빈 목록을 돌려준다. 지역 목록(`/api/regions`), 아이 알림 목록(`/api/children/me/alerts`), 학습 섹션(`/api/children/me/training/sections`), 대피소 목록(`/api/children/me/shelters`), 보호자 아이 상태(`/api/guardians/me/alerts`)가 빈 배열이라 `/child`는 평상시(K-01)이고 학습 탭과 대피소 탭은 빈 상태다. `/guardian`은 대기(P-01)다.                         |
 | `alert-failed`          | 아이의 가장 최근 알림이 쉬운 말 변환에 실패한(`FAILED`) 알림이다. 기본 문장만 있고 단어 풀이가 없다. 행동 카드는 `FAILED`여도 backend처럼 호우 묶음 4장이 있다.                                                                                                                                                                                                             |
 | `alert-water`           | 아이의 가장 최근 알림이 변환이 끝난(`DONE`) 호우 알림이다. 행동 카드 4장(WATER 묶음, 호우, 홍수, 태풍, 산사태 공통)이 있다.                                                                                                                                                                                                                                                 |
@@ -121,8 +122,8 @@ TypeScript는 typescript-eslint가 7을 아직 지원하지 않아 6.x에 맞춘
 | `push-samsung`          | 알림 목록이 비어 두 홈이 평상시(카드가 보이는 상태)이고, 삼성 인터넷으로 설치한 PWA처럼 구독이 끝나지 않는 환경이다. 카드가 크롬으로 설치하라고 안내하고, 알림 켜기를 누르면 15초 뒤 다시 해 보기로 넘어간다.                                                                                                                                                               |
 | `push-unavailable`      | 푸시 공개키 조회(`GET /api/push/public-key`)가 `503`(`PUSH_UNAVAILABLE`)이다. 알림 목록이 비어 두 홈이 평상시이고, 나머지는 `default`와 같다.                                                                                                                                                                                                                               |
 | `push-error`            | 푸시 구독 저장(`PUT /api/push/subscriptions`)이 `500`(`INTERNAL_ERROR`)이다. 알림 목록이 비어 두 홈이 평상시이고, 나머지는 `default`와 같다.                                                                                                                                                                                                                                |
-| `error`                 | 모든 `/api` 요청이 `500`(`INTERNAL_ERROR`)이다.                                                                                                                                                                                                                                                                                                                             |
-| `offline`               | 모든 `/api` 요청이 네트워크 오류다.                                                                                                                                                                                                                                                                                                                                         |
+| `error`                 | 모든 `/api` 요청이 `500`(`INTERNAL_ERROR`)이다. TMAP 보행자 경로 요청도 `500`이다.                                                                                                                                                                                                                                                                                          |
+| `offline`               | 모든 `/api` 요청과 TMAP 보행자 경로 요청이 네트워크 오류다.                                                                                                                                                                                                                                                                                                                 |
 
 예: http://localhost:5173/child?scenario=loading
 
@@ -135,6 +136,44 @@ TypeScript는 typescript-eslint가 7을 아직 지원하지 않아 6.x에 맞춘
 - 테스트도 같은 핸들러로 시작하고, `server.use(...scenarios.error)`처럼 시나리오를 고른다. 처리하지 않은 요청은 오류로 본다(`onUnhandledFrame: 'error'`).
 - `public/mockServiceWorker.js`는 `npx msw init public`이 만든 파일이라 손으로 고치지 않는다. `package.json`의 `msw.workerDirectory`가 있어 msw를 설치하거나 올리면 다시 만들어진다.
 - 운영 빌드에는 MSW가 들어가지 않는다. MSW 코드는 개발 서버에서만 불러오고(`import.meta.env.DEV`), `dist`에 복사된 `mockServiceWorker.js`는 빌드 끝에 지운다(`vite.config.ts`).
+
+### 대피소 지도
+
+대피소 탭(`/child/shelter`)의 지도는 MapLibre GL JS(`maplibre-gl`)로 그린다(`src/features/shelters/ui/ShelterMap.tsx`).
+
+- 스타일은 `VITE_MAP_STYLE_URL`로 바꾼다. 값이 있으면 그 스타일 URL을 그대로 쓴다(나중에 Amazon Location 스타일 URL과 키). 값이 없으면 오픈스트리트맵 래스터 타일(`https://tile.openstreetmap.org/{z}/{x}/{y}.png`) 스타일을 코드로 만든다(`src/features/shelters/map-style.ts`). `.env`는 커밋하지 않으니 필요하면 각자 `.env.local`에 둔다.
+  ```
+  VITE_MAP_STYLE_URL=https://maps.geo.<리전>.amazonaws.com/v2/styles/Standard/descriptor?key=<API 키>
+  ```
+- 오픈스트리트맵 타일은 키가 없는 동안 쓰는 개발, 데모용이다. 지도 오른쪽 아래에 출처(© OpenStreetMap contributors)를 꼭 보여 준다. 운영에서는 Amazon Location 스타일로 바꾼다.
+- 고른 대피소 핀은 크고 빨갛게, 나머지는 초록 핀으로 그린다. 내 위치를 찾았으면 파란 점을 더한다. 처음과 내 위치를 찾은 뒤에는 5곳(과 내 위치)이 다 보이게 맞추고, 카드를 고르면 그 대피소로 부드럽게 옮겨 간다. 핀을 누르면 카드를 고른 것과 같다.
+- 지도는 보조 수단이다. 같은 정보와 고르기는 목록에 늘 있고, 지도 아래에 가는 길 안내 글과 카카오맵 링크가 있다.
+- `maplibre-gl`과 그 CSS는 대피소 탭에서만 늦게 불러온다(`React.lazy`, 별도 청크). 불러오는 동안과 지도를 못 쓸 때(WebGL2 없음, 첫 화면을 그리기 전 스타일이나 타일 실패, 지도 코드 받기 실패, WebGL 끊김)는 지도 자리 그림(`MapPlaceholder`)을 그대로 보여 준다.
+- 개인정보: 내 위치는 화면 안 지도에만 그리고 URL, 로그, 저장소에 남기지 않는다. 타일 요청에는 화면에 보이는 지도 범위의 타일 번호(z/x/y)만 들어가고 내 위치 좌표는 들어가지 않는다. 다만 내 위치를 켜면 그 주변이 화면에 들어오므로 타일 서버는 대략 어느 동네 지도를 봤는지 알 수 있다. 같은 이유로 지도 오류는 콘솔에 남기지 않는다.
+- 테스트는 jsdom에 WebGL이 없어 `maplibre-gl`을 `vi.mock`으로 흉내 내고(`src/pages/child/ChildShelterPage.map.test.tsx`), 타일 서버에는 요청하지 않는다.
+
+### 대피소 가는 길 (TMAP 보행자 경로)
+
+대피소 탭은 내 위치에서 고른 대피소까지 걸어가는 길을 지도에 그리고, 지도 아래에 걸리는 시간과 거리를 보여 준다(#86).
+
+- 길은 TMAP(SK open API) 보행자 경로(`POST https://apis.openapi.sk.com/tmap/routes/pedestrian?version=1&format=json`)로 받는다. 백엔드 API가 아니라 `src/shared/api` 클라이언트를 쓰지 않고 `src/features/shelters/walking-route.ts`의 `fetchWalkingRoute`가 부른다. 응답(GeoJSON)은 모양을 검사하고 `LineString` 좌표를 이어 길을 만든다. 거리와 시간은 첫 feature의 `totalDistance`(m), `totalTime`(초)이다.
+- TanStack Query로 부르고(queryKey는 `walkingRouteKeys`, 좌표는 소수 5자리로 반올림), 5초 안에 답이 없으면 끊는다. 네트워크 오류와 5xx만 한 번 다시 부르고, 401, 400 같은 오류는 다시 부르지 않는다. 아이가 "내 위치로 찾기"로 위치를 얻은 뒤, 대피소를 골랐을 때만 부른다. 다른 대피소를 고르면 새로 부른다.
+- 길을 받으면 흰 테두리를 두른 초록 선(`primary-strong`, 굵기 5)으로 그리고, 내 위치와 대피소와 길이 다 보이게 맞춘다. 지도 아래에는 "걸어서 N분, N m"를 크게 쓴다.
+- 키가 없거나 요청이 실패하거나 시간이 지나면 내 위치와 대피소를 잇는 점선 직선을 그리고 `<방향>쪽으로 약 N m, 걸어서 약 N분`(8방향, 분당 67m 어림)과 "실제 길은 다를 수 있어요"를 쓴다. 내 위치가 없으면 선을 그리지 않고 "내 위치로 찾기를 누르면 가는 길을 보여 줘요"를 쓰고, 위치 권한이 꺼져 있으면 카카오맵에서 길을 볼 수 있다고 쓴다.
+- 카카오맵 링크("카카오맵에서 자세히 보기", 새 창)는 지도 아래 작은 보조 링크로 둔다. 링크에는 대피소 이름과 좌표만 넣는다.
+
+키는 `VITE_TMAP_APP_KEY`로 받는다. SK open API(https://openapi.sk.com)에서 TMAP 앱 키를 받아 넣는다. `.env`는 커밋하지 않는다.
+
+- 개발: 각자 `.env.local`에 둔다. 키가 없으면 경로를 부르지 않고 직선 안내만 보여 준다.
+  ```
+  VITE_TMAP_APP_KEY=<TMAP 앱 키>
+  ```
+- 배포: 빌드할 때 환경 변수로 넘긴다(예: CI나 배포 환경의 `VITE_TMAP_APP_KEY`). `VITE_*` 값은 빌드 결과(JS)에 그대로 들어가 누구나 볼 수 있으므로, 키의 사용량 한도와 허용 설정은 SK open API 콘솔에서 관리한다. 키를 정말 숨기려면 backend가 대신 TMAP을 부르게 바꿔야 한다. backend 작업이 생기므로 시연 뒤에 한다.
+- `?scenario=`로 MSW를 켜면 TMAP 요청도 MSW가 받는다(`src/mocks/tmap.ts`, 작은 ㄱ자 길). 이때는 아무 값이나 키로 넣어도 된다(예: `VITE_TMAP_APP_KEY=mock`). `loading`은 끝나지 않고, `error`는 500, `offline`은 네트워크 오류라 직선 안내가 된다.
+- 실제 TMAP 길을 보려면 `?scenario=default&tmap=real`로 연다. 로그인과 대피소 목록은 MSW가 흉내 내고, TMAP 보행자 경로 요청만 실제 TMAP 서버로 간다(`.env.local`에 실제 키가 있어야 한다). 개발 서버에서만 쓰고, 요청마다 키 사용량이 쌓이므로 짧게 시험한다.
+- 테스트는 키를 `vi.stubEnv`로 넣고 MSW 핸들러로 받으며, 실제 TMAP 서버에는 요청하지 않는다.
+
+개인정보: 경로 요청 본문에는 아이의 현재 위치(출발지 좌표)가 들어가 TMAP(SK) 서버로 간다. 그래서 위치 권한을 미리 묻지 않고, 아이가 "내 위치로 찾기"를 눌러 위치를 켠 뒤에만 보낸다. 좌표는 요청 본문에만 담고 URL, 로그, 저장소에 남기지 않는다. 앱 키도 헤더에만 담고 로그나 오류 글에 넣지 않는다.
 
 ### PWA와 Web Push
 
