@@ -48,12 +48,7 @@ const SPARKLES = [
  */
 export function BadgeCelebration({ badge, onClose }: BadgeCelebrationProps) {
   const ref = useRef<HTMLDialogElement>(null)
-  const onCloseRef = useRef(onClose)
   const image = badge.code ? badgeImageByCode[badge.code] : undefined
-
-  useEffect(() => {
-    onCloseRef.current = onClose
-  }, [onClose])
 
   useEffect(() => {
     const dialog = ref.current
@@ -75,11 +70,10 @@ export function BadgeCelebration({ badge, onClose }: BadgeCelebrationProps) {
       aria-modal="true"
       onCancel={(event) => {
         event.preventDefault()
-        onCloseRef.current()
+        onClose()
       }}
       className={[
         'fixed inset-0 m-auto w-[calc(100vw-32px)] max-w-89.5 overflow-visible rounded-hero bg-surface p-0 text-ink shadow-raised',
-        'animate-dialog-in motion-reduce:animate-none',
         'backdrop:bg-ink/60 backdrop:animate-fade-in motion-reduce:backdrop:animate-none',
       ].join(' ')}
     >
@@ -149,11 +143,8 @@ export function BadgeCelebration({ badge, onClose }: BadgeCelebrationProps) {
         >
           홈의 &lsquo;내 배지&rsquo;에서 다시 볼 수 있어요.
         </p>
-        <div
-          style={{ animationDelay: '1050ms' }}
-          className="mt-6 w-full animate-rise-in motion-reduce:animate-none"
-        >
-          <Button autoFocus onClick={() => onCloseRef.current()}>
+        <div className="mt-6 w-full">
+          <Button autoFocus onClick={onClose}>
             좋아요
           </Button>
         </div>

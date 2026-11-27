@@ -29,7 +29,7 @@ const linkButton = [
  * 결과는 한 번에 뜨지 않고 박자를 나눠 나온다(ms). 하나가 나오고 잠깐 쉰 뒤 다음이 나온다.
  * 1) 히어로(또또, 제목, 만점) → 2) 포인트 카드 → 숫자가 올라가고 앉는다 → 3) 레벨 카드(레벨업이면 한 번 커진다)
  * → 4) 새 배지가 있으면 축하 창 → 5) 배지 카드와 버튼
- * 화면을 누르면 바로 끝 상태로 건너뛴다. 버튼은 연출이 끝난 뒤에 나와서, 누르려던 순간 창이 뜨는 일이 없다.
+ * 화면이나 건너뛰기 버튼을 누르면 바로 끝 상태로 건너뛴다. 레슨 이동 버튼은 연출이 끝난 뒤에 나온다.
  */
 const at = {
   toto: 120,
@@ -78,21 +78,31 @@ export function LessonResult({
   const [skipped, setSkipped] = useState(false)
   const counted = useCountUp(earned, { delay: at.countUp, duration: COUNT_MS })
   const points = skipped ? earned : counted
+  const skipButtonRef = useRef<HTMLButtonElement>(null)
   const actionsRef = useRef<HTMLDivElement>(null)
-  const closedBadge = useRef(false)
+  const focusActions = useRef(false)
 
   useEffect(() => {
     if (phase !== 'playing') return
-    const timer = setTimeout(() => setPhase(afterPlay), playMs)
+    const timer = setTimeout(() => {
+      focusActions.current = document.activeElement === skipButtonRef.current
+      setPhase(afterPlay)
+    }, playMs)
     return () => clearTimeout(timer)
   }, [phase, afterPlay, playMs])
 
-  // 축하 창을 닫으면 포커스가 갈 곳이 없어지므로 첫 버튼으로 옮긴다.
+  // 건너뛰기 버튼이나 축하 창이 사라지면 첫 이동 링크로 포커스를 이어 준다.
   useEffect(() => {
-    if (phase === 'done' && closedBadge.current) {
+    if (phase === 'done' && focusActions.current) {
       actionsRef.current?.querySelector('a')?.focus()
     }
   }, [phase])
+
+  function skipAnimation() {
+    focusActions.current = true
+    setSkipped(true)
+    setPhase(afterPlay)
+  }
 
   /** 건너뛰면 애니메이션 클래스를 빼서 바로 끝 모습이 된다. */
   const play = (className: string) =>
@@ -102,14 +112,7 @@ export function LessonResult({
     <section
       aria-labelledby="result-title"
       className="flex flex-col gap-4 pt-6"
-      onClick={
-        phase === 'playing'
-          ? () => {
-              setSkipped(true)
-              setPhase(afterPlay)
-            }
-          : undefined
-      }
+      onClick={phase === 'playing' ? skipAnimation : undefined}
     >
       <div
         className={`flex flex-col items-center rounded-hero bg-success-status px-6 pt-6 pb-7 text-center ${play('animate-result-in')}`}
@@ -193,11 +196,26 @@ export function LessonResult({
         </div>
       </dl>
 
+      {phase === 'playing' ? (
+        <Button
+          ref={skipButtonRef}
+          color="white"
+          size="S"
+          className="mt-2"
+          onClick={(event) => {
+            event.stopPropagation()
+            skipAnimation()
+          }}
+        >
+          연출 건너뛰기
+        </Button>
+      ) : null}
+
       {phase === 'badge' && badge ? (
         <BadgeCelebration
           badge={badge}
           onClose={() => {
-            closedBadge.current = true
+            focusActions.current = true
             setPhase('done')
           }}
         />
@@ -225,11 +243,7 @@ export function LessonResult({
             </div>
           ) : null}
 
-          <div
-            ref={actionsRef}
-            style={badge ? delay(200) : undefined}
-            className={`mt-2 flex flex-col gap-3 ${play('animate-rise-in')}`}
-          >
+          <div ref={actionsRef} className="mt-2 flex flex-col gap-3">
             {result.nextLessonId ? (
               <Link
                 to={`/child/learn/lessons/${result.nextLessonId}`}
