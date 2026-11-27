@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import riri from '@/shared/assets/characters/riri.png'
 import toto from '@/shared/assets/characters/toto.png'
 import totoCheer from '@/shared/assets/characters/toto-cheer.png'
@@ -35,6 +36,8 @@ type HeroCardProps = {
    * 같은 motion 을 다시 틀 때 쓴다(예: 보호자 화면에서 응답대기 → 안전).
    */
   replayKey?: number
+  /** 왼쪽 위 자리(K-02 스피커, Figma 화면 기준 left 32 top 164). 카드 기준 top 44, left 0 */
+  corner?: ReactNode
   className?: string
 }
 
@@ -93,6 +96,7 @@ export function HeroCard({
   badge,
   motion,
   replayKey = 0,
+  corner,
   className,
 }: HeroCardProps) {
   const c = characters[character]
@@ -102,7 +106,7 @@ export function HeroCard({
     <section
       data-tone={tone}
       className={[
-        'flex w-full flex-col items-center overflow-hidden rounded-hero px-9.5 py-6 text-center text-ink',
+        'relative flex w-full flex-col items-center overflow-hidden rounded-hero px-9.5 py-6 text-center text-ink',
         t.card,
         toneTransition,
         motion === 'alert' && 'animate-result-in motion-reduce:animate-none',
@@ -111,6 +115,7 @@ export function HeroCard({
         .filter(Boolean)
         .join(' ')}
     >
+      {corner && <div className="absolute top-11 left-0 z-10">{corner}</div>}
       {/* 퍼지는 원은 그림 칸 밖에 둬서 칸(266×277)이 아니라 카드의 둥근 테두리에서 잘린다 */}
       <div className="relative h-69.25 w-66.5 shrink-0">
         {ripple?.delays.map((delay, index) => (

@@ -9,8 +9,19 @@ import {
   unauthorized,
 } from '@/mocks/auth'
 import { prepareLiveScenario, runLiveTimeline } from '@/mocks/guardian-alerts'
-import { alertNotFound, emptyListHandlers, handlers } from '@/mocks/handlers'
+import {
+  alertNotFound,
+  childVoiceHandler,
+  emptyListHandlers,
+  handlers,
+} from '@/mocks/handlers'
 import { sseResponse } from '@/mocks/sse'
+import {
+  tmapErrorHandlers,
+  tmapLoadingHandlers,
+  tmapOfflineHandlers,
+} from '@/mocks/tmap'
+import { mp3Response } from '@/mocks/voice'
 
 // 개발 서버에서 ?scenario=<이름> 으로 고르는 MSW 응답 묶음. 테스트에서는 server.use(...scenarios.<이름>) 로 고른다.
 // 이름별 동작은 README 의 "MSW 시나리오" 표에 적는다.
@@ -19,11 +30,15 @@ type LatestAlert = Parameters<typeof ensureLatestAlert>[0]
 const NO_TERMS = { easyMessage: '', terms: [] } satisfies MockAlert['converted']
 
 // 요청이 올 때마다 가장 최근 알림을 (한 번만) 더하고, 응답은 default 핸들러에 맡긴다.
-function withLatestAlert(alert: LatestAlert): RequestHandler[] {
+function withLatestAlert(
+  alert: LatestAlert,
+  overrides: RequestHandler[] = [],
+): RequestHandler[] {
   return [
     http.all('/api/*', () => {
       ensureLatestAlert(alert)
     }),
+    ...overrides,
     ...handlers,
   ]
 }
@@ -42,6 +57,14 @@ const doneAlert = (
   converted: { easyMessage, terms: [] },
   pendingReadsLeft: null,
 })
+
+// 음성 시나리오가 쓰는 알림이다. 30번은 alert-arrives 가 쓰므로 겹치지 않게 31번이다.
+const VOICE_ALERT = doneAlert(
+  31,
+  '지진',
+  '[대구광역시] 북구 일대 지진 발생. 낙하물에 유의하고 넓은 곳으로 대피하세요.',
+  '땅이 흔들려요. 머리를 가리고 넓은 곳으로 가요.',
+)
 
 // 아이와 보호자의 알림 목록만 비운다. 두 홈이 평상시가 된다.
 const noAlertHandlers: RequestHandler[] = [
@@ -93,8 +116,9 @@ function alertArrivesHandlers(): RequestHandler[] {
 
 export const scenarios = {
   default: handlers,
-  // 모든 /api 요청이 끝나지 않는다.
+  // 모든 /api 요청과 TMAP 보행자 경로 요청이 끝나지 않는다.
   loading: [
+    ...tmapLoadingHandlers,
     http.all('/api/*', async () => {
       await delay('infinite')
       return HttpResponse.json(null)
@@ -159,6 +183,26 @@ export const scenarios = {
     }),
     ...handlers,
   ],
+  // 소리로 듣기(음성) 시나리오. 아이의 가장 최근 알림이 지진 알림(31번)이다. 음성 API 만 다르고 나머지는 default 와 같다.
+  // 서버 음성(Polly)이 정상이다. 소리 없는 MP3 를 돌려준다.
+  'voice-polly': withLatestAlert(VOICE_ALERT, [
+    childVoiceHandler(() => mp3Response()),
+  ]),
+  // 서버 음성이 502(VOICE_SYNTHESIS_FAILED)로 실패한다. 브라우저 음성으로 읽는다.
+  'voice-failed': withLatestAlert(VOICE_ALERT, [
+    childVoiceHandler(() =>
+      problem(502, 'VOICE_SYNTHESIS_FAILED', '음성을 만들지 못했어요.'),
+    ),
+  ]),
+  // 서버 음성이 3초 뒤에 온다. 버튼의 만드는 중 상태를 본다.
+  'voice-slow': withLatestAlert(VOICE_ALERT, [
+    childVoiceHandler(async () => {
+      await delay(3000)
+      return mp3Response()
+    }),
+  ]),
+  // 서버 음성이 503(기본)이고 브라우저 음성도 없다. 버튼이 숨는다. 브라우저 환경은 가짜 환경이 정한다.
+  'voice-unsupported': withLatestAlert(VOICE_ALERT),
   // 보호자 아이 상태가 비어 있는 대기(P-01)에서 시작한다. 스트림을 열면 3초마다
   // 새 지진 알림(alert-received, 응답대기 P-02로 바뀜), 응답 없음(재알림 1번), 괜찮아요, 도와줘요(위치 있음), 위치만 바뀜 이벤트가 온다.
   'guardian-live': [
@@ -251,8 +295,9 @@ export const scenarios = {
     ...noAlertHandlers,
     ...handlers,
   ],
-  // 모든 /api 요청이 500(INTERNAL_ERROR)이다. 모양은 backend 의 ProblemDetail + code 와 같다.
+  // 모든 /api 요청이 500(INTERNAL_ERROR)이다. 모양은 backend 의 ProblemDetail + code 와 같다. TMAP 보행자 경로도 500 이다.
   error: [
+    ...tmapErrorHandlers,
     http.all('/api/*', () =>
       HttpResponse.json(
         {
@@ -268,8 +313,11 @@ export const scenarios = {
       ),
     ),
   ],
-  // 모든 /api 요청이 네트워크 오류로 끝난다.
-  offline: [http.all('/api/*', () => HttpResponse.error())],
+  // 모든 /api 요청과 TMAP 보행자 경로 요청이 네트워크 오류로 끝난다.
+  offline: [
+    ...tmapOfflineHandlers,
+    http.all('/api/*', () => HttpResponse.error()),
+  ],
 } satisfies Record<string, RequestHandler[]>
 
 export type ScenarioName = keyof typeof scenarios

@@ -2,6 +2,7 @@ import {
   alertScreenOf,
   savedReplyOf,
 } from '@/features/child-alerts/alert-screen'
+import { useHelpEntered } from '@/features/child-alerts/help-motion'
 import { alertMessages } from '@/features/child-alerts/messages'
 import { AlertHero } from '@/features/child-alerts/ui/AlertHero'
 import { FollowSteps } from '@/features/child-alerts/ui/FollowSteps'
@@ -13,6 +14,8 @@ import { useActionCards } from '@/features/child-alerts/use-action-cards'
 import type { useCurrentChildAlert } from '@/features/child-alerts/use-current-child-alert'
 import { Button } from '@/shared/ui/Button'
 import { ResponseButton } from '@/shared/ui/ResponseButton'
+
+const HELP_IN = 'animate-help-in motion-reduce:animate-none'
 
 type Current = ReturnType<typeof useCurrentChildAlert>
 
@@ -41,10 +44,10 @@ export function AlertView({
 }: Props) {
   const alertId = alert?.id ?? null
   const progress = useActionCards(alertId, actionCards)
-  if (!alert) return null
-
   const { view } = reply
-  const screen = alertScreenOf(view, savedReplyOf(alert))
+  const screen = alert ? alertScreenOf(view, savedReplyOf(alert)) : null
+  const helpEntered = useHelpEntered(alertId, screen, view)
+  if (!alert) return null
 
   if (screen === 'safe') {
     return (
@@ -85,8 +88,17 @@ export function AlertView({
         </div>
       ) : (
         <>
-          <ResponseButton kind="call119" />
-          <HelpLocationCard view={view} onRetryLocation={reply.retryLocation} />
+          {/* 도와줘요를 보낸 순간에만 바뀐 두 칸이 차례로 올라온다(#127). opacity, transform 만 움직여 바로 누를 수 있다 */}
+          <ResponseButton
+            kind="call119"
+            className={helpEntered ? HELP_IN : undefined}
+          />
+          <HelpLocationCard
+            view={view}
+            onRetryLocation={reply.retryLocation}
+            className={helpEntered ? HELP_IN : undefined}
+            style={helpEntered ? { animationDelay: '60ms' } : undefined}
+          />
         </>
       )}
 

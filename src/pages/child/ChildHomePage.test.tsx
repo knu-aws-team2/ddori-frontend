@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { delay, http, HttpResponse } from 'msw'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -7,9 +7,11 @@ import {
   formatDistanceWalk,
   sortSheltersByDistance,
 } from '@/features/shelters/distance'
+import { setVoiceEnvironment } from '@/features/child-alerts/voice-environment'
 import { setPushEnvironment } from '@/features/push/environment'
 import { server } from '@/mocks/node'
 import { createFakePushEnvironment } from '@/mocks/push-environment'
+import { createFakeVoiceEnvironment } from '@/mocks/voice-environment'
 import { scenarios } from '@/mocks/scenarios'
 import { mockDaeguBukguShelters } from '@/mocks/shelters'
 import { childToken } from '@/mocks/token'
@@ -242,6 +244,39 @@ describe('아이 메인의 재난 알림 흐름', () => {
     ).toBeInTheDocument()
   })
 
+  it('도와줘요를 보낸 순간에만 119 버튼과 위치 카드가 차례로 올라오고, 다시 열면 움직이지 않는다', async () => {
+    allowLocation()
+    const user = userEvent.setup()
+    const first = renderHome()
+    await user.click(
+      await screen.findByRole('button', { name: '도와줘요!' }, FIRST_SCREEN),
+    )
+    await screen.findByText('보호자에게 알렸어요! 조금만 기다려요!')
+    const call = screen.getByRole('link', { name: '119 전화하기' })
+    const card = screen
+      .getByText('보호자에게 알렸어요! 조금만 기다려요!')
+      .closest('section')
+    expect(call).toHaveClass('animate-help-in', 'motion-reduce:animate-none')
+    expect(call.style.animationDelay).toBe('')
+    expect(card).toHaveClass('animate-help-in', 'motion-reduce:animate-none')
+    expect(card?.style.animationDelay).toBe('60ms')
+    first.unmount()
+
+    // 저장된 도와줘요로 다시 열면 바로 K-03 이라 움직이지 않는다.
+    renderHome()
+    const reopened = await screen.findByRole(
+      'link',
+      { name: '119 전화하기' },
+      FIRST_SCREEN,
+    )
+    expect(reopened).not.toHaveClass('animate-help-in')
+    expect(
+      screen
+        .getByText('보호자에게 알렸어요! 조금만 기다려요!')
+        .closest('section'),
+    ).not.toHaveClass('animate-help-in')
+  })
+
   it('위치를 못 찾으면 도와줘요는 저장하고 위치 다시 보내기를 준다', async () => {
     // jsdom 에는 navigator.geolocation 이 없다.
     const user = userEvent.setup()
@@ -398,8 +433,7 @@ describe('아이 메인 평상시 (K-01)', () => {
       '튼튼 거북이, 받음',
       '우산 지킴이, 아직 못 받음',
       '불조심 소방관, 아직 못 받음',
-      // 그림이 없는 배지는 보이는 이름(aria-hidden)과 읽는 글이 함께 있다.
-      '더위 지킴이더위 지킴이, 아직 못 받음',
+      '더위 지킴이, 아직 못 받음',
     ])
     expect(items[0].querySelector('img')).not.toHaveClass('opacity-50')
     expect(items[2].querySelector('img')).toHaveClass('opacity-50')
@@ -753,5 +787,85 @@ describe('평상시 홈 첫 방문 인사 모션', () => {
     expect(
       firstIdle.container.querySelectorAll('[data-hero-ripple]'),
     ).toHaveLength(1)
+  })
+})
+
+describe('K-02 소리로 듣기 버튼', () => {
+  afterEach(() => setVoiceEnvironment(null))
+
+  it('누르면 화면 제목 문장을 읽고, 끝나면 다시 듣기가 된다', async () => {
+    const fake = createFakeVoiceEnvironment()
+    setVoiceEnvironment(fake)
+    const user = userEvent.setup()
+    renderHome()
+
+    await user.click(
+      await screen.findByRole('button', { name: '소리로 듣기' }, FIRST_SCREEN),
+    )
+
+    const title = screen.getByRole('heading', { level: 2, name: /흔들/ })
+    await waitFor(() =>
+      expect(fake.calls).toContainEqual({
+        kind: 'speak',
+        text: title.textContent,
+      }),
+    )
+    expect(
+      await screen.findByRole('button', { name: '읽고 있어요' }),
+    ).toBeInTheDocument()
+
+    act(() => fake.finish())
+    expect(
+      await screen.findByRole('button', { name: '다시 듣기' }),
+    ).toBeInTheDocument()
+  })
+
+  it('괜찮아요를 눌러 K-04 가 되면 버튼이 사라지고 읽기를 멈춘다', async () => {
+    const fake = createFakeVoiceEnvironment()
+    setVoiceEnvironment(fake)
+    const user = userEvent.setup()
+    renderHome()
+
+    await user.click(
+      await screen.findByRole('button', { name: '소리로 듣기' }, FIRST_SCREEN),
+    )
+    const beforeSafe = fake.calls.length
+    await user.click(screen.getByRole('button', { name: '괜찮아요!' }))
+    await screen.findByRole('heading', { level: 2, name: SAFE_TITLE })
+
+    expect(
+      screen.queryByRole('button', { name: /소리로 듣기|다시 듣기/ }),
+    ).not.toBeInTheDocument()
+    // 괜찮아요를 누른 뒤에 멈췄는지 본다(앞의 문장 바뀜 때 부른 stop 은 세지 않는다).
+    expect(fake.calls.slice(beforeSafe)).toContainEqual({ kind: 'stop' })
+  })
+
+  it('음성 응답이 실패했는데 브라우저 음성도 없으면 버튼이 사라진다', async () => {
+    setVoiceEnvironment(createFakeVoiceEnvironment({ speechSupported: false }))
+    let voiceResponded = false
+    const onResponse = ({ request }: { request: Request }) => {
+      if (new URL(request.url).pathname.endsWith('/voice')) {
+        voiceResponded = true
+      }
+    }
+    server.events.on('response:mocked', onResponse)
+    try {
+      renderHome()
+
+      // 응답이 오기 전에는 아직 읽어 줄 수 있어 보여서 버튼이 있다.
+      const button = await screen.findByRole(
+        'button',
+        { name: '소리로 듣기' },
+        FIRST_SCREEN,
+      )
+      await waitFor(() => expect(voiceResponded).toBe(true))
+      // 응답(503)이 오고 읽을 방법이 없다고 정해지면 사라진다.
+      await waitFor(() => expect(button).not.toBeInTheDocument())
+      expect(
+        screen.queryByRole('button', { name: /소리로 듣기|다시 듣기/ }),
+      ).not.toBeInTheDocument()
+    } finally {
+      server.events.removeListener('response:mocked', onResponse)
+    }
   })
 })

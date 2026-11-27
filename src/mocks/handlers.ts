@@ -1,7 +1,12 @@
 import { http, HttpResponse, type RequestHandler } from 'msw'
 import { adminEmptyListHandlers, adminHandlers } from '@/mocks/admin'
 import { adminTrainingHandlers } from '@/mocks/admin-training'
-import { listAlertsFor, readAlertFor, saveReplyFor } from '@/mocks/alerts'
+import {
+  hasReceivedAlert,
+  listAlertsFor,
+  readAlertFor,
+  saveReplyFor,
+} from '@/mocks/alerts'
 import { askHandlers } from '@/mocks/ask'
 import {
   authenticate,
@@ -25,6 +30,7 @@ import { pushHandlers } from '@/mocks/push'
 import { isMockRegion, mockRegions } from '@/mocks/regions'
 import { shelterHandlers } from '@/mocks/shelters'
 import { sseResponse } from '@/mocks/sse'
+import { tmapHandlers } from '@/mocks/tmap'
 import { childToken, guardianToken } from '@/mocks/token'
 import { trainingHandlers } from '@/mocks/training'
 import type { components } from '@/shared/api/schema'
@@ -282,6 +288,30 @@ function validateReplyLocation(location: Partial<ReplyLocation>): FieldError[] {
   return errors
 }
 
+/**
+ * 알림 음성(GET /api/children/me/alerts/:alertId/voice). 받지 않은 알림이면 404, 아니면 reply 로 답한다.
+ * 읽어도 PENDING 변환 진행을 줄이지 않는다.
+ */
+export function childVoiceHandler(
+  reply: () => Response | Promise<Response>,
+): RequestHandler {
+  return http.get(
+    '/api/children/me/alerts/:alertId/voice',
+    ({ request, params }) => {
+      const auth = authenticateChild(request)
+      if ('error' in auth) return auth.error
+      const alertId = Number(params.alertId)
+      if (
+        !Number.isSafeInteger(alertId) ||
+        !hasReceivedAlert(auth.child, alertId)
+      ) {
+        return alertNotFound()
+      }
+      return reply()
+    },
+  )
+}
+
 const childHandlers: RequestHandler[] = [
   http.get('/api/children/me', ({ request }) => {
     const auth = authenticateChild(request)
@@ -318,6 +348,10 @@ const childHandlers: RequestHandler[] = [
     if (!alert) return alertNotFound()
     return HttpResponse.json(alert)
   }),
+
+  childVoiceHandler(() =>
+    problem(503, 'VOICE_UNAVAILABLE', '지금은 음성을 만들 수 없어요.'),
+  ),
 
   http.put(
     '/api/children/me/alerts/:alertId/reply',
@@ -372,6 +406,8 @@ export const handlers: RequestHandler[] = [
   ...guardianHandlers,
   ...childHandlers,
   ...shelterHandlers,
+  // 외부 서비스(TMAP 보행자 경로)도 흉내 내 개발 서버와 테스트가 밖으로 나가지 않게 한다.
+  ...tmapHandlers,
   ...trainingHandlers,
   ...askHandlers,
   ...pushHandlers,

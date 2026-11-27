@@ -34,6 +34,9 @@ export const alertKeys = {
   childList: () => [...alertKeys.all, 'child-list'] as const,
   childDetail: (alertId: number) =>
     [...alertKeys.all, 'child-detail', alertId] as const,
+  /** text 는 key 에만 쓴다. backend 가 같은 문장을 읽으므로 문장이 바뀌면 음성도 새로 받는다. */
+  childVoice: (alertId: number, text: string) =>
+    [...alertKeys.all, 'child-voice', alertId, text] as const,
   guardianList: () => [...alertKeys.all, 'guardian-list'] as const,
 }
 
@@ -68,6 +71,20 @@ export function fetchChildAlert(
   return callApi(() =>
     apiClient.GET('/api/children/me/alerts/{alertId}', {
       params: { path: { alertId } },
+      signal,
+    }),
+  )
+}
+
+/** 아이 토큰. 알림의 쉬운 말을 읽어 주는 MP3. 만들지 못하면 502 VOICE_SYNTHESIS_FAILED, 지금 못 만들면 503 VOICE_UNAVAILABLE 이다. */
+export function fetchChildAlertVoice(
+  alertId: number,
+  signal?: AbortSignal,
+): Promise<Blob> {
+  return callApi(() =>
+    apiClient.GET('/api/children/me/alerts/{alertId}/voice', {
+      params: { path: { alertId } },
+      parseAs: 'blob',
       signal,
     }),
   )
@@ -120,5 +137,18 @@ export function childAlertQuery(alertId: number) {
     queryKey: alertKeys.childDetail(alertId),
     queryFn: async ({ signal }) =>
       withoutReplyLocation(await fetchChildAlert(alertId, signal)),
+  })
+}
+
+/** 알림 음성. 같은 문장이면 다시 받지 않고, 실패하면 자동으로 다시 시도하지 않는다. */
+export function childAlertVoiceQuery(alertId: number, text: string) {
+  return queryOptions({
+    queryKey: alertKeys.childVoice(alertId, text),
+    queryFn: ({ signal }) => fetchChildAlertVoice(alertId, signal),
+    retry: false,
+    staleTime: Infinity,
+    networkMode: 'always',
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
   })
 }

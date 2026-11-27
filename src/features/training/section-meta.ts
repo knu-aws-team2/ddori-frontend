@@ -9,7 +9,6 @@ export type SectionMeta = {
   badge: { name: string; image: string | null }
 }
 
-// 더위 지킴이 배지 그림은 Figma에 아직 없어서 배지 아이콘으로 대신한다.
 export const sectionMeta: Record<KnownSectionCode, SectionMeta> = {
   EARTHQUAKE: {
     icon: 'earthquake',
@@ -32,7 +31,13 @@ export const sectionMeta: Record<KnownSectionCode, SectionMeta> = {
       image: badgeImageByCode.FIRE_MASTER ?? null,
     },
   },
-  HEAT: { icon: 'sun', badge: { name: '더위 지킴이', image: null } },
+  HEAT: {
+    icon: 'sun',
+    badge: {
+      name: '더위 지킴이',
+      image: badgeImageByCode.HEAT_MASTER ?? null,
+    },
+  },
 }
 
 /**
