@@ -1,4 +1,5 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { onlineManager } from '@tanstack/react-query'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -41,6 +42,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  onlineManager.setOnline(true)
   clearAccessToken()
   vi.unstubAllEnvs()
   Object.defineProperty(navigator, 'geolocation', {
@@ -89,7 +91,10 @@ describe('보호자 대피소 탭 (/guardian/shelter)', () => {
     )
     await shelterList()
 
-    await user.click(picker.getByRole('button', { name: '김둘째' }))
+    const second = picker.getByRole('button', { name: '김둘째' })
+    second.focus()
+    await user.keyboard('{Enter}')
+    expect(second).toHaveFocus()
 
     expect(
       await screen.findByRole('heading', {
@@ -269,6 +274,21 @@ describe('보호자 대피소 탭 (/guardian/shelter)', () => {
     await waitFor(() =>
       expect(list.getByRole('button')).toHaveAccessibleName(/^하늘초등학교/),
     )
+  })
+
+  it('오프라인 첫 진입에서 연결 안내를 보여 주고 재연결하면 목록을 표시한다', async () => {
+    onlineManager.setOnline(false)
+    renderShelter()
+    expect(
+      await screen.findByText(
+        '인터넷에 연결되어 있지 않아 아이 목록을 불러오지 못했어요.',
+      ),
+    ).toBeVisible()
+    expect(
+      screen.getByRole('button', { name: '아이 목록 다시 불러오기' }),
+    ).toBeVisible()
+    act(() => onlineManager.setOnline(true))
+    expect(await shelterList()).toBeVisible()
   })
 
   it('아이 목록을 불러오지 못하면 다시 불러오기를 보여 준다', async () => {

@@ -1,5 +1,5 @@
 import type { UseQueryResult } from '@tanstack/react-query'
-import { type ReactNode, useId, useState } from 'react'
+import { useId, useState } from 'react'
 import type { Shelter } from '@/entities/shelter/api'
 import { kakaoDirectionsUrl } from '@/features/shelters/directions'
 import {
@@ -186,11 +186,7 @@ type ShelterFinderProps = {
   query: UseQueryResult<Shelter[]>
   /** 기기 위치. 화면이 들고 있어야 보호자가 아이를 바꿔도 찾은 위치가 남는다 */
   location: ReturnType<typeof useDeviceLocation>
-  title: string
-  /** 제목 수준. 아이 화면은 숨긴 h1 아래 h2, 보호자 화면은 보이는 h1 이다 */
-  headingLevel?: 'h1' | 'h2'
-  /** 제목 줄 아래에 둘 것. 예: 보호자 화면의 지역 이름과 아이 고르기 */
-  subheader?: ReactNode
+  title?: string
   tone?: ShelterFinderTone
   copy: ShelterFinderCopy
   /** 켜면 처음 5곳 아래에 나머지를 펼치는 더 보기 버튼을 둔다 */
@@ -207,8 +203,6 @@ export function ShelterFinder({
   query,
   location,
   title,
-  headingLevel = 'h2',
-  subheader,
   tone = 'child',
   copy,
   expandable = false,
@@ -220,7 +214,6 @@ export function ShelterFinder({
   const [expanded, setExpanded] = useState(false)
   const listId = useId()
   const colors = toneClass[tone]
-  const Heading = headingLevel
 
   const shelters = data ?? []
   const sorted = sortSheltersByDistance(shelters, location.coords)
@@ -247,33 +240,35 @@ export function ShelterFinder({
 
   return (
     <>
-      <div
-        className={`flex items-center justify-between gap-2 ${colors.headingRow}`}
-      >
-        <Heading className={`min-w-0 ${colors.heading}`}>{title}</Heading>
-        {hasShelters ? (
-          <button
-            type="button"
-            onClick={() => {
-              // 위치로 다시 정렬하면 전에 고른 곳 대신 가장 가까운 곳을 보여 준다.
-              setSelectedId(null)
-              location.requestLocation()
-            }}
-            disabled={location.status === 'locating'}
-            className={[
-              'inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-meta font-bold text-ink transition-transform focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink active:translate-y-px disabled:cursor-wait disabled:opacity-60',
-              location.status === 'ready'
-                ? colors.locationReady
-                : colors.locationIdle,
-            ].join(' ')}
-          >
-            <Icon name="pin" size={16} className={colors.locationIcon} />
-            {locationButtonLabel(location.status)}
-          </button>
-        ) : null}
-      </div>
-
-      {subheader}
+      {title || hasShelters ? (
+        <div
+          className={`flex items-center gap-2 ${title ? colors.headingRow : 'justify-end'}`}
+        >
+          {title ? (
+            <h2 className={`min-w-0 flex-1 ${colors.heading}`}>{title}</h2>
+          ) : null}
+          {hasShelters ? (
+            <button
+              type="button"
+              onClick={() => {
+                // 위치로 다시 정렬하면 전에 고른 곳 대신 가장 가까운 곳을 보여 준다.
+                setSelectedId(null)
+                location.requestLocation()
+              }}
+              disabled={location.status === 'locating'}
+              className={[
+                'inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-meta font-bold text-ink transition-transform focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink active:translate-y-px disabled:cursor-wait disabled:opacity-60',
+                location.status === 'ready'
+                  ? colors.locationReady
+                  : colors.locationIdle,
+              ].join(' ')}
+            >
+              <Icon name="pin" size={16} className={colors.locationIcon} />
+              {locationButtonLabel(location.status)}
+            </button>
+          ) : null}
+        </div>
+      ) : null}
 
       {notice ? (
         <p

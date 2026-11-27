@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router'
 import { type GuardianChild, useMyChildren } from '@/entities/guardian/api'
 import { useGuardianChildShelters } from '@/entities/shelter/api'
@@ -60,11 +60,9 @@ function ChildPicker({
 /** 고른 아이 한 명의 동네 대피소. 아이를 바꾸면 key 로 새로 그려 고른 대피소와 펼침을 처음으로 돌린다. */
 function ChildShelters({
   child,
-  picker,
   location,
 }: {
   child: ListedChild
-  picker: ReactNode
   location: ReturnType<typeof useDeviceLocation>
 }) {
   const shelters = useGuardianChildShelters(child.id)
@@ -75,19 +73,9 @@ function ChildShelters({
     <ShelterFinder
       query={shelters}
       location={location}
-      title={m.heading(name)}
-      headingLevel="h1"
       tone="guardian"
       expandable
       emptyRetry={region !== null}
-      subheader={
-        <>
-          {region ? (
-            <p className="-mt-2 text-meta text-ink-muted">{region}</p>
-          ) : null}
-          {picker}
-        </>
-      }
       copy={{
         locationIdle: m.locationIdle,
         locationReady: m.locationReady,
@@ -120,17 +108,9 @@ export function GuardianShelterPage() {
     listed.find((child) => child.id === selectedId) ?? listed[0] ?? null
 
   let body
-  if (children.isPending) {
-    body = (
-      <>
-        <PageTitle />
-        <p aria-busy className="text-body-sm text-ink-muted">
-          {m.childrenLoading}
-        </p>
-      </>
-    )
-  } else if (children.isError) {
+  if (children.isError || (children.isPending && children.isPaused)) {
     const offline =
+      children.isPaused ||
       !online ||
       (isApiError(children.error) && children.error.kind === 'network')
     body = (
@@ -141,6 +121,15 @@ export function GuardianShelterPage() {
           retryLabel={m.childrenRetry}
           onRetry={() => void children.refetch()}
         />
+      </>
+    )
+  } else if (children.isPending) {
+    body = (
+      <>
+        <PageTitle />
+        <p aria-busy className="text-body-sm text-ink-muted">
+          {m.childrenLoading}
+        </p>
       </>
     )
   } else if (!selected) {
@@ -164,18 +153,22 @@ export function GuardianShelterPage() {
     )
   } else {
     body = (
-      <ChildShelters
-        key={selected.id}
-        child={selected}
-        location={location}
-        picker={
-          <ChildPicker
-            listed={listed}
-            selectedId={selected.id}
-            onSelect={setSelectedId}
-          />
-        }
-      />
+      <>
+        <h1 className="mt-3 font-display text-title-sm text-ink">
+          {m.heading(selected.name ?? '')}
+        </h1>
+        {selected.regionName ? (
+          <p className="-mt-2 text-meta text-ink-muted">
+            {selected.regionName}
+          </p>
+        ) : null}
+        <ChildPicker
+          listed={listed}
+          selectedId={selected.id}
+          onSelect={setSelectedId}
+        />
+        <ChildShelters key={selected.id} child={selected} location={location} />
+      </>
     )
   }
 
