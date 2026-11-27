@@ -88,6 +88,9 @@ function Harness() {
           <button type="button" onClick={() => press('HELP')}>
             도와줘요
           </button>
+          <button type="button" onClick={current.dismiss}>
+            다 봤어요
+          </button>
           {view.kind === 'error' && view.canRetry ? (
             <button type="button" onClick={retry}>
               다시 보내기
@@ -219,6 +222,49 @@ describe('useCurrentChildAlert: 지금 보여 줄 알림', () => {
     )
     await advance(60_000)
     expect(await heading('평상시')).toBeInTheDocument()
+  })
+
+  it('괜찮아요 뒤 dismiss 를 부르면 바로 평상시가 되고, 다시 열어도 유지되며 새 알림이 오면 다시 열린다', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    putMockAlert(rainAlert({ id: 9, issuedAt: Date.now() - 1_000 }))
+    const first = renderChild({ fakeTimers: true })
+    await heading('재난 알림')
+    await first.user.click(button('괜찮아요'))
+    expect(await replyKind('safe')).toBeInTheDocument()
+
+    await first.user.click(button('다 봤어요'))
+    expect(await heading('평상시')).toBeInTheDocument()
+    first.unmount()
+
+    renderChild({ fakeTimers: true })
+    expect(await heading('평상시')).toBeInTheDocument()
+
+    putMockAlert(
+      rainAlert({ id: 10, disasterType: '화재', issuedAt: Date.now() + 1_000 }),
+    )
+    await advance(ALERT_LIST_REFETCH_MS)
+    expect(await heading('재난 알림')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('화재')
+  })
+
+  it('미응답이나 도와줘요 상태에서는 dismiss 를 불러도 알림 화면을 닫지 않는다', async () => {
+    putMockAlert(rainAlert())
+    const { user } = renderChild()
+    await heading('재난 알림')
+
+    await user.click(button('다 봤어요'))
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
+      '재난 알림',
+    )
+
+    await user.click(button('도와줘요'))
+    await vi.waitFor(() =>
+      expect(mockReplyOf(CHILD.id, 9)?.status).toBe('HELP'),
+    )
+    await user.click(button('다 봤어요'))
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
+      '재난 알림',
+    )
   })
 
   it('타이머가 예정보다 조금 일찍 울려도 남은 시간 뒤에 다시 맞춰 평상시로 바뀐다', async () => {

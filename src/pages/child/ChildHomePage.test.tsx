@@ -168,6 +168,35 @@ describe('아이 메인의 재난 알림 흐름', () => {
     expect(
       screen.queryByRole('heading', { level: 2, name: '따라 해요' }),
     ).not.toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: '다 봤어요' }),
+    ).toBeInTheDocument()
+  })
+
+  it('K-04 에서 다 봤어요를 누르면 평상시 화면(K-01)으로 돌아간다', async () => {
+    const user = userEvent.setup()
+    renderHome()
+
+    expect(
+      await screen.findByRole('button', { name: '괜찮아요!' }, FIRST_SCREEN),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: '다 봤어요' }),
+    ).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: '괜찮아요!' }))
+    await screen.findByRole('heading', { level: 2, name: SAFE_TITLE })
+    expect(screen.queryByText(/^LV\.\d+/)).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: '다 봤어요' }))
+    expect(
+      await screen.findByRole('heading', {
+        name: '안녕! 나는 안전친구 또또야',
+      }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: '내 배지' })).toBeInTheDocument()
+    expect(screen.getByText(/^LV\.\d+/)).toBeInTheDocument()
+    expect(screen.getByRole('main')).toHaveFocus()
   })
 
   it('도와줘요를 누르면 K-03 을 보여 주고, 이제 괜찮아요로 바꿀 수 있다', async () => {
@@ -632,5 +661,54 @@ describe('K-04 가까운 대피소', () => {
     expect(await within(section).findByRole('alert')).toHaveTextContent(
       '인터넷이 안 돼서 대피소를 못 불러왔어요.',
     )
+  })
+})
+
+describe('평상시 홈 첫 방문 인사 모션', () => {
+  it('평상시(K-01)를 처음 볼 때만 퍼지는 원이 나오고, 다시 돌아오면 나오지 않는다', async () => {
+    server.use(...scenarios.empty)
+    const first = renderHome()
+    expect(
+      await screen.findByRole(
+        'heading',
+        { name: '안녕! 나는 안전친구 또또야' },
+        FIRST_SCREEN,
+      ),
+    ).toBeInTheDocument()
+    expect(first.container.querySelectorAll('[data-hero-ripple]')).toHaveLength(
+      1,
+    )
+    first.unmount()
+
+    const second = renderHome()
+    expect(
+      await screen.findByRole(
+        'heading',
+        { name: '안녕! 나는 안전친구 또또야' },
+        FIRST_SCREEN,
+      ),
+    ).toBeInTheDocument()
+    expect(
+      second.container.querySelectorAll('[data-hero-ripple]'),
+    ).toHaveLength(0)
+  })
+
+  it('재난 알림으로 먼저 들어왔다 나간 뒤 처음 평상시(K-01)를 보면 인사가 나온다', async () => {
+    const alertVisit = renderHome()
+    await screen.findByRole('button', { name: '괜찮아요!' }, FIRST_SCREEN)
+    alertVisit.unmount()
+
+    server.use(...scenarios.empty)
+    const firstIdle = renderHome()
+    expect(
+      await screen.findByRole(
+        'heading',
+        { name: '안녕! 나는 안전친구 또또야' },
+        FIRST_SCREEN,
+      ),
+    ).toBeInTheDocument()
+    expect(
+      firstIdle.container.querySelectorAll('[data-hero-ripple]'),
+    ).toHaveLength(1)
   })
 })

@@ -1,8 +1,13 @@
-import { useEffect, useRef, type MouseEvent } from 'react'
+import { useEffect, useRef, useState, type MouseEvent } from 'react'
 import { pushMessages } from '@/features/push/messages'
 import { usePushOptIn } from '@/features/push/use-push-opt-in'
 import { Button } from '@/shared/ui/Button'
 import { CardHeading } from '@/shared/ui/CardHeading'
+
+// 홈에서 알림을 켜면 결과 문장을 잠깐 보여 준 뒤 카드를 접어 없앤다.
+// COLLAPSE_MS 는 styles.css 의 --animate-collapse 길이와 같다.
+export const DONE_HOLD_MS = 2500
+const COLLAPSE_MS = 360
 
 type Props = {
   role: 'CHILD' | 'GUARDIAN'
@@ -11,7 +16,7 @@ type Props = {
 
 /** 재난 알림 받기. 이유를 먼저 보여 주고, 사용자가 버튼을 눌렀을 때만 알림 권한을 묻는다. */
 export function PushOptInCard({ role, placement }: Props) {
-  const { state, installed, enable, retry } = usePushOptIn()
+  const { state, installed, samsungBrowser, enable, retry } = usePushOptIn()
   const statusRef = useRef<HTMLParagraphElement>(null)
   const buttonFocused = useRef(false)
   const hasAction =
@@ -29,9 +34,21 @@ export function PushOptInCard({ role, placement }: Props) {
     if (active && active !== document.body) return
     statusRef.current?.focus()
   }, [hasAction])
+  const [phase, setPhase] = useState<'shown' | 'leaving' | 'gone'>('shown')
+  const collapses = placement === 'home' && state === 'done'
+  useEffect(() => {
+    if (!collapses) return
+    const leave = setTimeout(() => setPhase('leaving'), DONE_HOLD_MS)
+    const gone = setTimeout(() => setPhase('gone'), DONE_HOLD_MS + COLLAPSE_MS)
+    return () => {
+      clearTimeout(leave)
+      clearTimeout(gone)
+    }
+  }, [collapses])
   const child = role === 'CHILD'
   const copy = child ? pushMessages.child : pushMessages.guardian
 
+  if (phase === 'gone') return null
   if (state === 'granted' && placement === 'home') return null
 
   const headingId = `push-opt-in-${placement}`
@@ -40,7 +57,8 @@ export function PushOptInCard({ role, placement }: Props) {
   switch (state) {
     case 'prompt':
     case 'subscribing':
-      text = copy.prompt
+      // 삼성 인터넷은 누르기 전에 크롬 설치를 먼저 안내한다. 눌러 볼 수는 있다.
+      text = samsungBrowser ? copy.samsungBrowser : copy.prompt
       break
     case 'granted':
       text = copy.granted
@@ -65,7 +83,7 @@ export function PushOptInCard({ role, placement }: Props) {
       live = true
       break
     case 'error':
-      text = copy.error
+      text = samsungBrowser ? copy.samsungBrowser : copy.error
       live = true
       break
   }
@@ -118,33 +136,43 @@ export function PushOptInCard({ role, placement }: Props) {
   }
 
   return (
-    <section
-      aria-labelledby={headingId}
-      className={`flex flex-col gap-3 rounded-card p-4 ${
-        child ? 'bg-primary-subtle' : 'bg-guardian-soft'
+    // 접을 때 높이를 0 으로 줄이고, 부모 flex 의 gap-3(12px)도 음수 margin 으로 같이 줄여
+    // 카드가 사라지는 순간 아래 내용이 튀지 않게 한다.
+    <div
+      className={`grid grid-rows-[1fr] ${
+        phase === 'leaving' ? 'animate-collapse motion-reduce:animate-none' : ''
       }`}
     >
-      <CardHeading
-        id={headingId}
-        icon={off ? 'warning' : on ? 'check' : 'bell'}
-        title={pushMessages.title}
-        tone={off ? 'warning' : child ? 'child' : 'guardian'}
-      >
-        {!live && <p className={textClass}>{text}</p>}
-        {/* 상태 문장이 나타나는 순간 읽히도록 모든 상태에서 붙여 둔다. */}
-        <p
-          ref={statusRef}
-          role="status"
-          tabIndex={-1}
-          className={`${textClass} empty:sr-only focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink`}
+      <div className="min-h-0 overflow-hidden">
+        <section
+          aria-labelledby={headingId}
+          className={`flex flex-col gap-3 rounded-card p-4 ${
+            child ? 'bg-primary-subtle' : 'bg-guardian-soft'
+          }`}
         >
-          {live ? text : null}
-        </p>
-        {adultHint && (
-          <p className="mt-1 text-meta break-keep text-ink">{adultHint}</p>
-        )}
-      </CardHeading>
-      {action}
-    </section>
+          <CardHeading
+            id={headingId}
+            icon={off ? 'warning' : on ? 'check' : 'bell'}
+            title={pushMessages.title}
+            tone={off ? 'warning' : child ? 'child' : 'guardian'}
+          >
+            {!live && <p className={textClass}>{text}</p>}
+            {/* 상태 문장이 나타나는 순간 읽히도록 모든 상태에서 붙여 둔다. */}
+            <p
+              ref={statusRef}
+              role="status"
+              tabIndex={-1}
+              className={`${textClass} empty:sr-only focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink`}
+            >
+              {live ? text : null}
+            </p>
+            {adultHint && (
+              <p className="mt-1 text-meta break-keep text-ink">{adultHint}</p>
+            )}
+          </CardHeading>
+          {action}
+        </section>
+      </div>
+    </div>
   )
 }

@@ -28,10 +28,13 @@ export function StepCard({
   className,
 }: StepCardProps) {
   const [innerDone, setInnerDone] = useState(defaultDone)
+  // 눌러서 완료로 바꿨을 때만 체크가 톡 튀어나온다. 처음부터 완료(저장된 진행)면 움직이지 않는다.
+  const [popCheck, setPopCheck] = useState(false)
   const done = doneProp ?? innerDone
 
   function toggle() {
     const next = !done
+    setPopCheck(next)
     if (doneProp === undefined) setInnerDone(next)
     onDoneChange?.(next)
   }
@@ -54,11 +57,23 @@ export function StepCard({
       <span
         aria-hidden
         data-step-circle
-        className={`flex size-9.5 shrink-0 items-center justify-center rounded-full ${
+        className={`flex size-9.5 shrink-0 items-center justify-center rounded-full transition-colors ${
           done ? 'bg-primary text-surface' : 'bg-accent text-ink'
         }`}
       >
-        {done ? <Icon name="check" size={20} /> : step}
+        {done ? (
+          <Icon
+            name="check"
+            size={20}
+            className={
+              popCheck
+                ? 'animate-icon-pop [animation-delay:0ms] motion-reduce:animate-none'
+                : undefined
+            }
+          />
+        ) : (
+          step
+        )}
       </span>
       <span
         className={`min-w-0 flex-1 ${done ? 'text-ink-muted line-through' : 'text-ink'}`}

@@ -7,6 +7,7 @@ type RoleCopy = {
   deniedApp: string
   deniedBrowser: string
   iosBrowser: string
+  samsungBrowser: string
   unsupported: string
   unavailable: string
   error: string
@@ -27,6 +28,8 @@ export const pushMessages = {
       '알림이 꺼져 있어요. 어른에게 이 화면을 보여 주고 켜 달라고 해요.',
     iosBrowser: '홈 화면에 추가해야 알림이 와요. 어른과 함께 해요.',
     unsupported: '이 휴대폰에서는 알림이 오지 않아요. 어른에게 보여 줘요.',
+    samsungBrowser:
+      '삼성 인터넷에서는 알림이 안 올 수 있어요. 어른에게 크롬으로 설치해 달라고 해요.',
     unavailable: '지금은 알림을 켤 수 없어요. 잠시 뒤에 다시 해 봐요.',
     error: '지금은 알림을 켜지 못했어요. 조금 뒤에 다시 눌러 줘요.',
     // 아이가 휴대폰을 보여 주면 어른이 바로 따라 할 수 있게 카드 아래에 한 줄 더 둔다.
@@ -49,6 +52,8 @@ export const pushMessages = {
       '알림이 꺼져 있어요. 브라우저 주소창 옆 사이트 설정에서 알림을 허용해 주세요.',
     iosBrowser:
       '홈 화면에 추가하면 알림을 받을 수 있어요. 공유 버튼(네모에 위쪽 화살표 모양)을 누르고 홈 화면에 추가를 골라 주세요.',
+    samsungBrowser:
+      '삼성 인터넷에서는 알림이 안 올 수 있어요. 크롬에서 열고 메뉴의 앱 설치로 설치해 주세요.',
     unsupported:
       '이 브라우저에서는 알림을 받을 수 없어요. 크롬이나 사파리로 열어 주세요.',
     unavailable: '지금은 알림을 켤 수 없어요. 잠시 뒤에 다시 해 주세요.',

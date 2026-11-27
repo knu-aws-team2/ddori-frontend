@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import type { GuardianChildReply } from '@/entities/alert/api'
+import { REPLIED_ALERT_HOLD_MS } from '@/entities/alert/latest'
 import {
   cardKindOf,
   childStateOf,
   childStatusesOf,
   helpLocationsOf,
+  isSafeHolding,
   pickLatestGuardianAlert,
+  safeDismissSignature,
+  safeHoldEndsAt,
   type ChildState,
   type ChildStatus,
 } from '@/features/guardian-alerts/child-state'
@@ -115,6 +119,56 @@ describe('StatusCard 고르기', () => {
     expect(helpLocationsOf([safe(1), help(2)])).toEqual([
       { childId: 2, childName: '아이2', location: HERE, respondedAt: 't' },
     ])
+  })
+})
+
+describe('안전 화면 유지와 닫기 식별자', () => {
+  const NOW = Date.UTC(2026, 10, 25, 1, 0, 0)
+  const safeAt = (childId: number, respondedAt: string | null) =>
+    status(childId, { kind: 'safe', respondedAt })
+
+  it('모든 아이가 안전일 때 가장 늦은 응답 시각부터 정해진 시간 동안만 유지한다', () => {
+    const first = new Date(NOW).toISOString()
+    const second = new Date(NOW + 60_000).toISOString()
+    const endsAt = safeHoldEndsAt([safeAt(1, first), safeAt(2, second)])
+    expect(endsAt).toBe(NOW + 60_000 + REPLIED_ALERT_HOLD_MS)
+    expect(
+      isSafeHolding(endsAt, NOW + 60_000 + REPLIED_ALERT_HOLD_MS - 1),
+    ).toBe(true)
+    expect(isSafeHolding(endsAt, NOW + 60_000 + REPLIED_ALERT_HOLD_MS)).toBe(
+      false,
+    )
+  })
+
+  it('안전 상태가 아니거나 응답 시각을 읽지 못하면 자동 복귀 시각이 없다', () => {
+    expect(safeHoldEndsAt([])).toBeNull()
+    expect(safeHoldEndsAt([help(1)])).toBeNull()
+    expect(
+      safeHoldEndsAt([safeAt(1, '2026-11-25T01:00:00Z'), waiting(2)]),
+    ).toBeNull()
+    expect(safeHoldEndsAt([safeAt(1, '모름')])).toBeNull()
+    expect(isSafeHolding(null, NOW)).toBe(true)
+  })
+
+  it('안전 상태일 때만 닫기 식별자를 만들고, 알림 id 나 응답 시각이 바뀌면 달라진다', () => {
+    expect(safeDismissSignature(null, [safeAt(1, 't1')])).toBeNull()
+    expect(safeDismissSignature(5, [help(1)])).toBeNull()
+    expect(safeDismissSignature(5, [waiting(1)])).toBeNull()
+
+    const first = safeDismissSignature(5, [safeAt(1, 't1'), safeAt(2, 't2')])
+    const reordered = safeDismissSignature(5, [
+      safeAt(2, 't2'),
+      safeAt(1, 't1'),
+    ])
+    const updated = safeDismissSignature(5, [safeAt(1, 't1'), safeAt(2, 't3')])
+    const nextAlert = safeDismissSignature(6, [
+      safeAt(1, 't1'),
+      safeAt(2, 't2'),
+    ])
+    expect(first).toBe('5:1@t1,2@t2')
+    expect(reordered).toBe(first)
+    expect(updated).not.toBe(first)
+    expect(nextAlert).not.toBe(first)
   })
 })
 

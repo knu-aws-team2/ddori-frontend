@@ -23,6 +23,8 @@ export interface PushEnvironment {
   support(): PushSupport
   /** 홈 화면에 추가한 앱이면 standalone, 브라우저 탭이면 browser. */
   displayMode(): 'standalone' | 'browser'
+  /** 삼성 인터넷이면 true. 이 브라우저로 설치한 PWA 는 구독이 끝나지 않고 멈추는 기기가 있다. */
+  samsungBrowser(): boolean
   permission(): NotificationPermission
   requestPermission(): Promise<NotificationPermission>
   getRegistration(): Promise<PushRegistrationLike | null>
@@ -77,6 +79,9 @@ const browserEnvironment: PushEnvironment = {
       hasPushManager: typeof PushManager !== 'undefined',
       hasNotification: typeof Notification !== 'undefined',
     })
+  },
+  samsungBrowser() {
+    return /SamsungBrowser/i.test(navigator.userAgent)
   },
   permission() {
     return Notification.permission

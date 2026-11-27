@@ -3,6 +3,7 @@ import type {
   GuardianChildReply,
   ReplyLocation,
 } from '@/entities/alert/api'
+import { REPLIED_ALERT_HOLD_MS } from '@/entities/alert/latest'
 import { parseUtc } from '@/shared/lib/format-seoul-time'
 
 /**
@@ -127,4 +128,50 @@ export function helpLocationsOf(
         ]
       : [],
   )
+}
+
+/**
+ * 안전(P-03) 화면을 그만 보여 줄 시각(밀리초).
+ * 모든 아이가 괜찮아요로 답한 상태에서만 계산하며, 가장 늦은 응답 시각부터 REPLIED_ALERT_HOLD_MS 뒤다.
+ * 안전 상태가 아니거나 응답 시각을 읽지 못하면 null(계속 보여 줌)이다.
+ */
+export function safeHoldEndsAt(
+  statuses: readonly ChildStatus[],
+): number | null {
+  if (cardKindOf(statuses) !== 'safe') return null
+  let latest = -Infinity
+  for (const { state } of statuses) {
+    if (state.kind !== 'safe') return null
+    const respondedAt = parseUtc(state.respondedAt)
+    if (!Number.isFinite(respondedAt)) return null
+    if (respondedAt > latest) latest = respondedAt
+  }
+  return Number.isFinite(latest) ? latest + REPLIED_ALERT_HOLD_MS : null
+}
+
+/** holdEndsAt(safeHoldEndsAt 결과) 기준으로 지금 안전 화면을 보여 줄지. */
+export function isSafeHolding(
+  holdEndsAt: number | null,
+  now: number = Date.now(),
+): boolean {
+  return holdEndsAt === null || now < holdEndsAt
+}
+
+/**
+ * 안전(P-03) 화면을 "확인했어요"로 닫을 때 저장하는 식별자.
+ * 안전 상태가 아니면(응답대기, 긴급, 대기) 닫을 수 없으므로 null 이다.
+ * 알림 id 와 아이별 응답 시각을 함께 넣어, 새 알림이 오거나 아이가 도와줘요 뒤 다시 괜찮아요로 바꾸면 다시 열린다.
+ */
+export function safeDismissSignature(
+  alertId: number | null,
+  statuses: readonly ChildStatus[],
+): string | null {
+  if (alertId === null || cardKindOf(statuses) !== 'safe') return null
+  const parts = [...statuses]
+    .sort((a, b) => a.childId - b.childId)
+    .map(
+      ({ childId, state }) =>
+        `${childId}@${state.kind === 'safe' ? (state.respondedAt ?? '') : ''}`,
+    )
+  return `${alertId}:${parts.join(',')}`
 }

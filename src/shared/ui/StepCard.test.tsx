@@ -95,4 +95,24 @@ describe('StepCard', () => {
     await userEvent.keyboard(' ')
     expect(card).toHaveAttribute('aria-pressed', 'true')
   })
+
+  it('눌러서 완료로 바꿀 때만 체크가 튀어나온다', async () => {
+    const { container, unmount } = render(
+      <StepCard step={1} defaultDone>
+        책상 아래로 숨어요
+      </StepCard>,
+    )
+    // 처음부터 완료면 움직이지 않는다
+    expect(container.querySelector('[data-icon="check"]')).not.toHaveClass(
+      'animate-icon-pop',
+    )
+    unmount()
+
+    const view = render(<StepCard step={2}>머리를 감싸요</StepCard>)
+    await userEvent.click(screen.getByRole('button', { name: '머리를 감싸요' }))
+    expect(view.container.querySelector('[data-icon="check"]')).toHaveClass(
+      'animate-icon-pop',
+      'motion-reduce:animate-none',
+    )
+  })
 })
