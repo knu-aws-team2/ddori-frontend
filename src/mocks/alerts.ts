@@ -300,6 +300,14 @@ function findReceivedAlert(
   return alert
 }
 
+/** 아이가 받은 알림인지만 본다. readAlertFor 와 달리 PENDING 변환 진행을 줄이지 않는다. */
+export function hasReceivedAlert(
+  child: { regionName: string | null },
+  alertId: number,
+): boolean {
+  return findReceivedAlert(child.regionName, alertId) !== undefined
+}
+
 function toReplyResponse(
   alertId: number,
   reply: MockReply,

@@ -13,6 +13,11 @@ export const alertMessages = {
     '더 쉬운 말은 아직 준비 중이에요. 조금 뒤에 다시 열어 보세요.',
   converted: '더 쉬운 말로 바뀌었어요.',
 
+  voiceListen: '소리로 듣기',
+  voiceReplay: '다시 듣기',
+  voicePlaying: '읽고 있어요',
+  voicePreparing: '소리를 준비하고 있어요',
+
   replySafe: '괜찮아요',
   replyHelp: '도와줘요',
   emergencyTip: '많이 위험하면 옆에 있는 어른에게 말하고 119에 전화해요.',

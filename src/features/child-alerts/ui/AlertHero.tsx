@@ -1,6 +1,7 @@
 import type { ChildAlert } from '@/entities/alert/api'
 import { disasterTypeOf } from '@/entities/alert/disaster-type'
 import { alertMessages } from '@/features/child-alerts/messages'
+import { AlertVoiceButton } from '@/features/child-alerts/ui/AlertVoiceButton'
 import { HeroCard } from '@/shared/ui/HeroCard'
 import type { IconName } from '@/shared/ui/Icon'
 
@@ -33,6 +34,11 @@ export function AlertHero({ alert }: { alert: ChildAlert }) {
       title={title}
       motion="alert"
       badge={{ icon: disasterIcon(label), label }}
+      corner={
+        alert.id === undefined ? undefined : (
+          <AlertVoiceButton alertId={alert.id} text={title} />
+        )
+      }
     />
   )
 }
