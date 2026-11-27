@@ -53,13 +53,15 @@ export function accuracyCircleData(
   const lngDelta = latDelta / cosLat
 
   const ring: [number, number][] = []
-  for (let i = 0; i <= CIRCLE_STEPS; i += 1) {
+  for (let i = 0; i < CIRCLE_STEPS; i += 1) {
     const angle = (i / CIRCLE_STEPS) * Math.PI * 2
     ring.push([
       longitude + lngDelta * Math.cos(angle),
       latitude + latDelta * Math.sin(angle),
     ])
   }
+
+  ring.push(ring[0]!)
 
   return {
     type: 'FeatureCollection',

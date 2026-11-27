@@ -119,16 +119,31 @@ export function HelpLocationMap({
 
     let ready = false
     let tileLoaded = false
-    let tileFailed = false
+    let tileRequested = false
+    map.on('dataloading', (event) => {
+      if (
+        event.dataType === 'source' &&
+        event.sourceId !== ACCURACY_SOURCE_ID &&
+        'tile' in event &&
+        event.tile
+      ) {
+        tileRequested = true
+      }
+    })
     map.on('data', (event) => {
-      if (event.dataType === 'source' && 'tile' in event && event.tile) {
+      if (
+        event.dataType === 'source' &&
+        event.sourceId !== ACCURACY_SOURCE_ID &&
+        'tile' in event &&
+        event.tile
+      ) {
         tileLoaded = true
       }
     })
     map.on('idle', () => {
       if (ready) return
       // 타일을 한 장도 못 받았으면(타일 서버가 막힘) 빈 지도 대신 지도 자리 그림을 둔다.
-      if (tileFailed && !tileLoaded) {
+      if (tileRequested && !tileLoaded) {
         callbacksRef.current.onFail()
         return
       }
@@ -139,7 +154,6 @@ export function HelpLocationMap({
     map.on('error', (event) => {
       if (ready) return
       if ('tile' in event && event.tile) {
-        tileFailed = true
         return
       }
       callbacksRef.current.onFail()

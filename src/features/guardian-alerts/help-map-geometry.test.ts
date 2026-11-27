@@ -36,7 +36,7 @@ describe('help-map-geometry', () => {
   })
 
   it('양수 오차 반경이면 아이 좌표를 감싸는 닫힌 원(Polygon)을 만든다', () => {
-    const data = accuracyCircleData(35.8858, 128.5828, 100) as {
+    const data = accuracyCircleData(0, 128.5828, 100) as {
       type: 'FeatureCollection'
       features: Array<{
         geometry: { type: string; coordinates: [number, number][][] }
@@ -47,11 +47,10 @@ describe('help-map-geometry', () => {
     const ring = data.features[0]!.geometry.coordinates[0]!
     expect(ring.length).toBeGreaterThanOrEqual(32)
     // 닫힌 다각형: 첫 점과 끝 점이 같다.
-    expect(ring[0]![0]).toBeCloseTo(ring.at(-1)![0], 10)
-    expect(ring[0]![1]).toBeCloseTo(ring.at(-1)![1], 10)
+    expect(ring.at(-1)).toEqual(ring[0])
     // 동쪽 점(angle=0)은 중심보다 경도가 크고 위도는 같다.
     expect(ring[0]![0]).toBeGreaterThan(128.5828)
-    expect(ring[0]![1]).toBeCloseTo(35.8858, 10)
+    expect(ring[0]![1]).toBe(0)
   })
 
   it('오차 원 레이어는 CSS 위험 토큰(--color-danger) 색을 읽어 채움과 테두리를 만든다', () => {

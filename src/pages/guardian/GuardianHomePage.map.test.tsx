@@ -394,30 +394,44 @@ describe('P-04 보호자 긴급 아이 위치 실제 지도', () => {
     expect(map.remove).not.toHaveBeenCalled()
   })
 
-  it('첫 화면 전에 타일을 한 장도 못 받으면 지도 자리 그림으로 돌아간다', async () => {
-    stubWebGL2()
-    renderWithProviders(routes, { initialEntries: ['/guardian'] })
-    await screen.findByRole('heading', { level: 2, name: '김아이 도와줘요!' })
-    await waitFor(() => expect(fake.maps).toHaveLength(1))
-    const map = fake.maps[0]!
+  it.each([true, false])(
+    '배경 타일을 못 받으면 오차 원이 로드되어도 자리 그림을 유지한다 (타일 오류 이벤트 %s)',
+    async (emitError) => {
+      stubWebGL2()
+      renderWithProviders(routes, { initialEntries: ['/guardian'] })
+      await screen.findByRole('heading', { level: 2, name: '김아이 도와줘요!' })
+      await waitFor(() => expect(fake.maps).toHaveLength(1))
+      const map = fake.maps[0]!
 
-    act(() => {
-      map.fire('load')
-      map.fire('error', {
-        error: new Error('blocked'),
-        sourceId: 'osm',
-        tile: {},
+      act(() => {
+        map.fire('load')
+        map.fire('dataloading', {
+          dataType: 'source',
+          sourceId: 'osm',
+          tile: {},
+        })
+        if (emitError)
+          map.fire('error', {
+            error: new Error('blocked'),
+            sourceId: 'osm',
+            tile: {},
+          })
+        map.fire('data', {
+          dataType: 'source',
+          sourceId: 'help-accuracy',
+          tile: {},
+        })
+        map.fire('idle')
       })
-      map.fire('idle')
-    })
 
-    expect(
-      screen
-        .getByRole('region', { name: '김아이 위치' })
-        .querySelector('[data-map-placeholder]'),
-    ).toBeInTheDocument()
-    expect(map.remove).toHaveBeenCalled()
-  })
+      expect(
+        screen
+          .getByRole('region', { name: '김아이 위치' })
+          .querySelector('[data-map-placeholder]'),
+      ).toBeInTheDocument()
+      expect(map.remove).toHaveBeenCalled()
+    },
+  )
 
   it('WebGL 이 끊기면 지도 자리 그림으로 돌아간다', async () => {
     stubWebGL2()
