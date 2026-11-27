@@ -378,15 +378,6 @@
     }
   }
 
-  @keyframes thinking-dot {
-    from,
-    to {
-      opacity: 0.3;
-    }
-    50% {
-      opacity: 1;
-    }
-  }
   @keyframes hero-ripple-soft {
     from {
       transform: scale(1);
@@ -395,6 +386,16 @@
     to {
       transform: scale(1.25);
       opacity: 0;
+    }
+  }
+
+  @keyframes thinking-dot {
+    from,
+    to {
+      opacity: 0.3;
+    }
+    50% {
+      opacity: 1;
     }
   }
 }

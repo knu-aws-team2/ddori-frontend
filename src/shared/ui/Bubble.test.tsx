@@ -18,6 +18,7 @@ describe('Bubble', () => {
     )
     expect(screen.getByText('근거: 국민행동요령')).toBeInTheDocument()
   })
+
   it('bodyClassName 은 말풍선 몸통에만 붙고 또또 그림에는 붙지 않는다', () => {
     render(<Bubble bodyClassName="origin-bottom-left">안녕!</Bubble>)
     expect(screen.getByText('안녕!').parentElement).toHaveClass(
@@ -27,5 +28,15 @@ describe('Bubble', () => {
     expect(screen.getByRole('img', { name: '또또' })).not.toHaveClass(
       'origin-bottom-left',
     )
+  })
+
+  it('bodyKey 가 바뀌면 또또 그림은 유지하고 말풍선 몸통만 다시 마운트한다', () => {
+    const { rerender } = render(<Bubble bodyKey="first">생각 중</Bubble>)
+    const toto = screen.getByRole('img', { name: '또또' })
+    const firstBody = screen.getByText('생각 중').parentElement
+
+    rerender(<Bubble bodyKey="second">답이에요!</Bubble>)
+    expect(screen.getByRole('img', { name: '또또' })).toBe(toto)
+    expect(screen.getByText('답이에요!').parentElement).not.toBe(firstBody)
   })
 })

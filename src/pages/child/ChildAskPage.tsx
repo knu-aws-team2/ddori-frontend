@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useState, type FormEvent, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { type QaResponse, type QaSource, useAskToto } from '@/features/ask/api'
 import { ErrorCode, isApiError } from '@/shared/api/api-error'
@@ -12,7 +12,7 @@ const FALLBACK_ANSWER =
 
 /*
  * 말풍선은 꼬리 쪽에서 짧게 커지며 나타난다(#128). @starting-style 은 처음 마운트될 때만 돌아서
- * 쓰는 곳에서 질문마다, 답 상태마다 key 를 바꿔 다시 마운트한다.
+ * 질문은 key, 또또 답은 상태마다 bodyKey 를 바꿔 또또 그림은 두고 말풍선 몸통만 다시 마운트한다.
  * 움직임을 줄이는 설정에서는 scale 을 빼고 opacity 만 남긴다.
  */
 const BUBBLE_IN =
@@ -163,6 +163,22 @@ export function ChildAskPage() {
     })
   }
 
+  const response: {
+    key: string
+    content: ReactNode
+    footer?: ReactNode
+  } | null = ask.isPending
+    ? { key: `pending-${turn}`, content: <ThinkingDots /> }
+    : ask.isError
+      ? { key: `error-${turn}`, content: askErrorMessage(ask.error) }
+      : ask.data
+        ? {
+            key: `answer-${turn}`,
+            content: ask.data.answer?.trim() || FALLBACK_ANSWER,
+            footer: <AskSourcesFooter data={ask.data} />,
+          }
+        : null
+
   return (
     <main className="pt-7.5">
       <div className="flex h-20 items-center gap-3">
@@ -204,21 +220,13 @@ export function ChildAskPage() {
             {asked}
           </p>
         ) : null}
-        {ask.isPending ? (
-          <Bubble key={`pending-${turn}`} bodyClassName={ANSWER_IN}>
-            <ThinkingDots />
-          </Bubble>
-        ) : ask.isError ? (
-          <Bubble key={`error-${turn}`} bodyClassName={ANSWER_IN}>
-            {askErrorMessage(ask.error)}
-          </Bubble>
-        ) : ask.data ? (
+        {response ? (
           <Bubble
-            key={`answer-${turn}`}
+            bodyKey={response.key}
             bodyClassName={ANSWER_IN}
-            footer={<AskSourcesFooter data={ask.data} />}
+            footer={response.footer}
           >
-            {ask.data.answer?.trim() || FALLBACK_ANSWER}
+            {response.content}
           </Bubble>
         ) : null}
       </div>

@@ -146,28 +146,66 @@ describe('또또에게 묻기', () => {
     renderWithProviders(routes, { initialEntries: ['/child/learn/ask'] })
     const input = screen.getByRole('textbox', { name: '또또에게 물어볼 말' })
 
+    // 상단 인사 말풍선에는 등장 전환을 붙이지 않는다
+    const greetingBody = screen
+      .getByText('궁금한 걸 물어봐!')
+      .closest('.bg-primary-soft')
+    expect(greetingBody).not.toHaveClass(
+      'origin-bottom-left',
+      'starting:opacity-0',
+    )
+
     await user.type(input, '계단 써?')
     await user.click(screen.getByRole('button', { name: '물어보기' }))
     const firstQuestion = screen.getByText('계단 써?')
-    expect(firstQuestion).toHaveClass('origin-bottom-right')
+    expect(firstQuestion).toHaveClass(
+      'origin-bottom-right',
+      'duration-200',
+      'transition-[opacity,scale]',
+      'ease-snappy',
+      'starting:opacity-0',
+      'motion-safe:starting:scale-96',
+    )
     // 스크린 리더는 문장을 읽고, 점은 읽지 않는다
     const waiting = screen.getByText('행동요령을 찾아보고 있어요.')
     expect(waiting).toHaveClass('sr-only')
     const dots = waiting.nextElementSibling
     expect(dots).toHaveAttribute('aria-hidden', 'true')
-    expect(dots?.children).toHaveLength(3)
+    const dotItems = Array.from(dots?.children ?? []) as HTMLElement[]
+    expect(dotItems).toHaveLength(3)
+    dotItems.forEach((dot, index) => {
+      expect(dot).toHaveClass(
+        'animate-thinking-dot',
+        'motion-reduce:animate-none',
+      )
+      expect(dot.style.animationDelay).toBe(`${index * 160}ms`)
+    })
     const pendingBody = waiting.closest('.bg-primary-soft')
-    expect(pendingBody).toHaveClass('origin-bottom-left')
-    // 또또 그림은 움직이지 않는다
-    expect(screen.getAllByRole('img', { name: '또또' }).at(-1)).not.toHaveClass(
+    expect(pendingBody).toHaveClass(
       'origin-bottom-left',
+      'duration-240',
+      'transition-[opacity,scale]',
+      'ease-snappy',
+      'starting:opacity-0',
+      'motion-safe:starting:scale-96',
     )
+    // 또또 그림은 움직이지 않고 상태가 바뀌어도 재마운트되지 않는다
+    const responseToto = screen.getAllByRole('img', { name: '또또' }).at(-1)
+    expect(responseToto).not.toHaveClass('origin-bottom-left')
 
     release()
     const firstAnswer = await screen.findByText('계단 써? 답이에요.')
     const answerBody = firstAnswer.closest('.bg-primary-soft')
-    expect(answerBody).toHaveClass('origin-bottom-left')
+    expect(answerBody).toHaveClass(
+      'origin-bottom-left',
+      'duration-240',
+      'starting:opacity-0',
+      'motion-safe:starting:scale-96',
+    )
     expect(answerBody).not.toBe(pendingBody)
+    expect(screen.getAllByRole('img', { name: '또또' }).at(-1)).toBe(
+      responseToto,
+    )
     expect(
       screen.queryByText('행동요령을 찾아보고 있어요.'),
     ).not.toBeInTheDocument()
@@ -177,6 +215,9 @@ describe('또또에게 묻기', () => {
     await user.click(screen.getByRole('button', { name: '물어보기' }))
     expect(screen.getByText('계단 써?')).not.toBe(firstQuestion)
     expect(screen.getByText('행동요령을 찾아보고 있어요.')).toBeInTheDocument()
+    expect(screen.getAllByRole('img', { name: '또또' }).at(-1)).toBe(
+      responseToto,
+    )
     release()
     expect(
       (await screen.findByText('계단 써? 답이에요.')).closest(
@@ -184,6 +225,50 @@ describe('또또에게 묻기', () => {
       ),
     ).not.toBe(answerBody)
   })
+
+  it('오류 말풍선도 또또 그림을 유지한 채 몸통만 새로 나타난다', async () => {
+    let release = () => {}
+    server.use(
+      http.post(QA_URL, async () => {
+        await new Promise<void>((resolve) => {
+          release = resolve
+        })
+        return HttpResponse.json({ code: 'QA_UNAVAILABLE' }, { status: 503 })
+      }),
+    )
+    const user = userEvent.setup()
+    renderWithProviders(routes, { initialEntries: ['/child/learn/ask'] })
+
+    await user.type(
+      screen.getByRole('textbox', { name: '또또에게 물어볼 말' }),
+      '불 나면 어떡해?',
+    )
+    await user.click(screen.getByRole('button', { name: '물어보기' }))
+
+    const pendingBody = screen
+      .getByText('행동요령을 찾아보고 있어요.')
+      .closest('.bg-primary-soft')
+    const responseToto = screen.getAllByRole('img', { name: '또또' }).at(-1)
+
+    release()
+    const errorMessage = await screen.findByText(
+      '지금은 또또가 쉬고 있어요. 조금 뒤에 다시 물어봐요.',
+    )
+    const errorBody = errorMessage.closest('.bg-primary-soft')
+    expect(errorBody).toHaveClass(
+      'origin-bottom-left',
+      'duration-240',
+      'transition-[opacity,scale]',
+      'ease-snappy',
+      'starting:opacity-0',
+      'motion-safe:starting:scale-96',
+    )
+    expect(errorBody).not.toBe(pendingBody)
+    expect(screen.getAllByRole('img', { name: '또또' }).at(-1)).toBe(
+      responseToto,
+    )
+  })
+
   it('근거가 없으면 고정 안내와 근거 없음을 보여 준다', async () => {
     const user = userEvent.setup()
     renderWithProviders(routes, { initialEntries: ['/child/learn/ask'] })
