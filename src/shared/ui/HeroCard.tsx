@@ -46,8 +46,8 @@ type HeroCardProps = HeroCardBaseProps &
   (
     | {
         /**
-         * 그림 칸을 작게(약 0.62배) 그린다. 재난 알림(K-02, K-03)에서 괜찮아요, 도와줘요 버튼이
-         * 첫 화면에 들어오도록 쓴다. 그림 안의 위치와 크기는 그대로 두고 칸 전체를 줄인다.
+         * 그림 칸을 작게(약 0.62배, 높이 700px 이하 화면에서는 약 0.36배) 그린다. 재난 알림(K-02, K-03)에서
+         * 괜찮아요, 도와줘요 버튼이 첫 화면에 들어오도록 쓴다. 그림 안의 위치와 크기는 그대로 두고 칸 전체를 줄인다.
          */
         compact: true
         /**
@@ -157,10 +157,11 @@ export function HeroCard({
       {/* 퍼지는 원은 그림 칸 밖에 둬서 칸(266×277)이 아니라 카드의 둥근 테두리에서 잘린다 */}
       {/* compact 는 zoom 으로 칸의 레이아웃 크기까지 줄인다(transform scale 은 자리를 그대로 차지한다) */}
       {/* figureAction 은 zoom 밖에 둬서 그림 칸과 함께 줄지 않는다 */}
+      {/* 높이 700px 이하에서는 더 줄여 응답 버튼이 탭바 위에 들어오게 한다(#154) */}
       <div className="relative shrink-0">
         <div
           data-hero-figure
-          className={`relative h-69.25 w-66.5 shrink-0 ${compact ? '[zoom:0.62]' : ''}`}
+          className={`relative h-69.25 w-66.5 shrink-0 ${compact ? '[zoom:0.62] [@media(max-height:700px)]:[zoom:0.36]' : ''}`}
         >
           {ripple?.delays.map((delay, index) => (
             <span

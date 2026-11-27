@@ -62,12 +62,6 @@ export function AlertView({
   return (
     <>
       <AlertHero alert={alert} />
-      {alert.originalMessage && (
-        <OriginalMessageCard
-          message={alert.originalMessage}
-          terms={alert.terms ?? []}
-        />
-      )}
 
       {screen === 'alert' ? (
         <div className="flex flex-col gap-3">
@@ -99,8 +93,16 @@ export function AlertView({
         </>
       )}
 
+      {/* 원래 문자 카드는 응답 영역 뒤에 둔다. 앞에 두면 낮은 화면에서 응답 버튼이 탭바에 가린다(#154) */}
+      {alert.originalMessage && (
+        <OriginalMessageCard
+          message={alert.originalMessage}
+          terms={alert.terms ?? []}
+        />
+      )}
+
       {/*
-       * 쉬운 말 변환 안내. 히어로 바로 아래에 두면 응답 버튼이 한 줄 밀려서 버튼 다음으로 옮겼다.
+       * 쉬운 말 변환 안내. 응답 버튼보다 앞에 두면 버튼이 한 줄 밀려서 원래 문자 카드 다음에 둔다.
        * 스크린 리더가 바뀐 문장을 읽도록 늘 그려 두고, 글이 없을 때는 sr-only 로 자리(gap)를 차지하지 않는다.
        */}
       <p
