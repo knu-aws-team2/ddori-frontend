@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type MouseEvent } from 'react'
 import { pushMessages } from '@/features/push/messages'
 import { usePushOptIn } from '@/features/push/use-push-opt-in'
 import { Button } from '@/shared/ui/Button'
-import { Icon } from '@/shared/ui/Icon'
+import { CardHeading } from '@/shared/ui/CardHeading'
 
 // 홈에서 알림을 켜면 결과 문장을 잠깐 보여 준 뒤 카드를 접어 없앤다.
 // COLLAPSE_MS 는 styles.css 의 --animate-collapse 길이와 같다.
@@ -16,7 +16,7 @@ type Props = {
 
 /** 재난 알림 받기. 이유를 먼저 보여 주고, 사용자가 버튼을 눌렀을 때만 알림 권한을 묻는다. */
 export function PushOptInCard({ role, placement }: Props) {
-  const { state, samsungBrowser, enable, retry } = usePushOptIn()
+  const { state, installed, samsungBrowser, enable, retry } = usePushOptIn()
   const statusRef = useRef<HTMLParagraphElement>(null)
   const buttonFocused = useRef(false)
   const hasAction =
@@ -50,7 +50,6 @@ export function PushOptInCard({ role, placement }: Props) {
 
   if (phase === 'gone') return null
   if (state === 'granted' && placement === 'home') return null
-  if (state === 'unsupported' && child) return null
 
   const headingId = `push-opt-in-${placement}`
   let text: string
@@ -72,7 +71,7 @@ export function PushOptInCard({ role, placement }: Props) {
       live = true
       break
     case 'denied':
-      text = copy.denied
+      text = installed ? copy.deniedApp : copy.deniedBrowser
       live = true
       break
     case 'ios-browser':
@@ -89,23 +88,31 @@ export function PushOptInCard({ role, placement }: Props) {
       break
   }
 
+  // 아이 카드에서 알림이 오지 않는 상태면 어른이 할 일을 한 줄 더 보여 준다.
+  let adultHint: string | null = null
+  if (child) {
+    const adult = pushMessages.child.adult
+    if (state === 'denied')
+      adultHint = installed ? adult.deniedApp : adult.deniedBrowser
+    else if (state === 'ios-browser') adultHint = adult.iosBrowser
+    else if (state === 'unsupported') adultHint = adult.unsupported
+  }
+
   const press =
     (handler: () => void) => (event: MouseEvent<HTMLButtonElement>) => {
       buttonFocused.current = document.activeElement === event.currentTarget
       handler()
     }
+  // 아이는 어디서든 text-body-sm. 보호자는 설정에서만 text-meta 로 줄인다.
   const textClass =
-    placement === 'settings'
-      ? 'text-meta text-ink' // ink-muted 는 분홍 배경에서 4.38:1 이라 본문 기준 미달
-      : 'text-body-sm text-ink'
+    placement === 'settings' && !child
+      ? 'text-meta break-keep text-ink' // ink-muted 는 분홍 배경에서 4.38:1 이라 본문 기준 미달
+      : 'text-body-sm break-keep text-ink'
   const color = child ? 'green' : 'pink'
   // 모양만 봐도 알림이 오는지 알 수 있게 상태마다 아이콘을 바꾼다.
   // 켬은 역할 색의 체크, 알림이 오지 않으면 응답 대기와 같은 노란 경고. 빨강은 긴급에만 쓴다.
   const on = state === 'done' || state === 'granted'
   const off = !on && state !== 'prompt' && state !== 'subscribing'
-  const roleTile = child
-    ? 'bg-primary-soft text-primary-strong'
-    : 'bg-guardian-muted text-guardian-strong'
   let action = null
   if (state === 'prompt' || state === 'subscribing') {
     const busy = state === 'subscribing'
@@ -143,33 +150,26 @@ export function PushOptInCard({ role, placement }: Props) {
             child ? 'bg-primary-subtle' : 'bg-guardian-soft'
           }`}
         >
-          <div className="flex items-center gap-3">
-            <span
-              className={`flex size-11 shrink-0 items-center justify-center rounded-sm ${
-                off ? 'bg-warning-soft text-ink' : roleTile
-              }`}
+          <CardHeading
+            id={headingId}
+            icon={off ? 'warning' : on ? 'check' : 'bell'}
+            title={pushMessages.title}
+            tone={off ? 'warning' : child ? 'child' : 'guardian'}
+          >
+            {!live && <p className={textClass}>{text}</p>}
+            {/* 상태 문장이 나타나는 순간 읽히도록 모든 상태에서 붙여 둔다. */}
+            <p
+              ref={statusRef}
+              role="status"
+              tabIndex={-1}
+              className={`${textClass} empty:sr-only focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink`}
             >
-              <Icon name={off ? 'warning' : on ? 'check' : 'bell'} />
-            </span>
-            <div className="flex min-w-0 flex-col">
-              <h2
-                id={headingId}
-                className="font-display text-card-title text-ink"
-              >
-                {pushMessages.title}
-              </h2>
-              {!live && <p className={textClass}>{text}</p>}
-              {/* 상태 문장이 나타나는 순간 읽히도록 모든 상태에서 붙여 둔다. */}
-              <p
-                ref={statusRef}
-                role="status"
-                tabIndex={-1}
-                className={`${textClass} empty:sr-only focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink`}
-              >
-                {live ? text : null}
-              </p>
-            </div>
-          </div>
+              {live ? text : null}
+            </p>
+            {adultHint && (
+              <p className="mt-1 text-meta break-keep text-ink">{adultHint}</p>
+            )}
+          </CardHeading>
           {action}
         </section>
       </div>

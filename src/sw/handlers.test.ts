@@ -56,6 +56,30 @@ describe('handlePush', () => {
     }
   })
 
+  async function tagFor(raw: unknown) {
+    const showNotification = vi.fn().mockResolvedValue(undefined)
+    await handlePush(raw, { showNotification, matchAll: async () => [] })
+    return showNotification.mock.calls[0][1].tag
+  }
+
+  it('childId 가 있으면 tag 에 아이 id 를 넣는다', async () => {
+    expect(
+      await tagFor({ ...payload, type: 'reply-changed', childId: 7 }),
+    ).toBe('reply-changed-12-7')
+  })
+
+  it('childId 가 없으면 tag 는 그대로다', async () => {
+    expect(await tagFor(payload)).toBe('alert-received-12')
+  })
+
+  it('같은 아이는 같은 tag, 다른 아이는 다른 tag 다', async () => {
+    const a = await tagFor({ ...payload, childId: 7 })
+    const again = await tagFor({ ...payload, childId: 7 })
+    const b = await tagFor({ ...payload, childId: 8 })
+    expect(again).toBe(a)
+    expect(b).not.toBe(a)
+  })
+
   it('본문이 틀리면 대신하는 알림을 띄우고 창에는 보내지 않는다', async () => {
     const a = fakeClient('https://app.test/child')
     const showNotification = vi.fn().mockResolvedValue(undefined)

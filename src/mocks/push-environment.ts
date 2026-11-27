@@ -32,6 +32,7 @@ export function createFakePushEnvironment(
   options: {
     support?: PushSupport
     permission?: NotificationPermission
+    displayMode?: 'standalone' | 'browser'
     requestResult?: NotificationPermission
     subscribed?: boolean
     registration?: boolean
@@ -44,6 +45,7 @@ export function createFakePushEnvironment(
 ): FakePushEnvironment {
   const {
     support = 'supported',
+    displayMode = 'browser',
     requestResult = 'granted',
     subscribed = false,
     registration = true,
@@ -98,6 +100,7 @@ export function createFakePushEnvironment(
     unsubscribeCalls: 0,
     subscribeCalls: 0,
     support: () => support,
+    displayMode: () => displayMode,
     samsungBrowser: () => samsungBrowser,
     permission: () => permission,
     async requestPermission() {
@@ -137,6 +140,12 @@ export function pushEnvironmentFor(scenario: string): FakePushEnvironment {
       })
     case 'push-denied':
       return createFakePushEnvironment({ permission: 'denied' })
+    // 홈 화면에 추가한 앱에서 거절한 경우. 브라우저 탭 거절은 push-denied.
+    case 'push-denied-app':
+      return createFakePushEnvironment({
+        permission: 'denied',
+        displayMode: 'standalone',
+      })
     case 'push-ios-browser':
       return createFakePushEnvironment({ support: 'ios-browser' })
     case 'push-unsupported':

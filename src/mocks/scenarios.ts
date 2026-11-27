@@ -186,6 +186,7 @@ export const scenarios = {
   // 브라우저 환경(권한, iOS 브라우저, 미지원)은 가짜 환경이 정한다.
   'push-granted': [...noAlertHandlers, ...handlers],
   'push-denied': [...noAlertHandlers, ...handlers],
+  'push-denied-app': [...noAlertHandlers, ...handlers],
   'push-ios-browser': [...noAlertHandlers, ...handlers],
   'push-unsupported': [...noAlertHandlers, ...handlers],
   'push-samsung': [...noAlertHandlers, ...handlers],

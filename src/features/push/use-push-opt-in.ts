@@ -46,6 +46,8 @@ function initialState(env: PushEnvironment): PushOptInState {
  */
 export function usePushOptIn(): {
   state: PushOptInState
+  /** 홈 화면에 추가한 앱인지. 마운트 때 한 번 읽는다. */
+  installed: boolean
   /** 삼성 인터넷이면 크롬으로 설치하라고 안내한다. */
   samsungBrowser: boolean
   enable(): void
@@ -54,6 +56,7 @@ export function usePushOptIn(): {
   const env = getPushEnvironment()
   const queryClient = useQueryClient()
   const [initial] = useState(() => initialState(env))
+  const [installed] = useState(() => env.displayMode() === 'standalone')
   const [override, setOverride] = useState<PushOptInState | null>(null)
   const key = useQuery({
     ...pushPublicKeyQuery(),
@@ -119,5 +122,11 @@ export function usePushOptIn(): {
     } else if (state === 'error') enable()
   }
 
-  return { state, samsungBrowser: env.samsungBrowser(), enable, retry }
+  return {
+    state,
+    installed,
+    samsungBrowser: env.samsungBrowser(),
+    enable,
+    retry,
+  }
 }

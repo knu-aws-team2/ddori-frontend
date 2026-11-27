@@ -47,6 +47,13 @@ describe('usePushOptIn', () => {
     expect(result.current.state).toBe(expected)
   })
 
+  it('installed 는 홈 화면 앱일 때만 true 다', () => {
+    expect(setup().result.current.installed).toBe(false)
+    expect(setup({ displayMode: 'standalone' }).result.current.installed).toBe(
+      true,
+    )
+  })
+
   it('공개키가 있어도 클릭 안에서 권한부터 한 번 묻고 저장한 뒤 done 이 된다', async () => {
     const { env, queryClient, result } = setup()
     const ask = vi.spyOn(env, 'requestPermission')

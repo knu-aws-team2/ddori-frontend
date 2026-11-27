@@ -112,26 +112,53 @@ describe('PushOptInCard', () => {
     await user.click(screen.getByRole('button', { name: '알림 켜기' }))
     await waitFor(() =>
       expect(screen.getByRole('status')).toHaveTextContent(
-        '알림이 꺼져 있어요. 어른에게 설정에서 켜 달라고 해요.',
+        '알림이 꺼져 있어요. 어른에게 이 화면을 보여 주고 켜 달라고 해요.',
       ),
     )
     expect(screen.queryByRole('button')).not.toBeInTheDocument()
     expect(mockPushSubscriptions().size).toBe(0)
   })
 
-  it('이미 거절된 보호자에게는 휴대폰 설정을 안내한다', () => {
-    renderCard('GUARDIAN', 'settings', { permission: 'denied' })
+  it('홈 화면 앱에서 거절한 보호자에게는 휴대폰 설정을 안내한다', () => {
+    renderCard('GUARDIAN', 'settings', {
+      permission: 'denied',
+      displayMode: 'standalone',
+    })
     expect(screen.getByRole('status')).toHaveTextContent(
       '알림이 꺼져 있어요. 휴대폰 설정에서 또리 알림을 켜 주세요.',
+    )
+  })
+
+  it('브라우저 탭에서 거절한 보호자에게는 사이트 설정을 안내한다', () => {
+    renderCard('GUARDIAN', 'settings', { permission: 'denied' })
+    expect(screen.getByRole('status')).toHaveTextContent(
+      '알림이 꺼져 있어요. 브라우저 주소창 옆 사이트 설정에서 알림을 허용해 주세요.',
+    )
+  })
+
+  it('거절한 아이는 앱이든 탭이든 같은 문장으로 어른에게 보여 주라고 한다', () => {
+    renderCard('CHILD', 'settings', {
+      permission: 'denied',
+      displayMode: 'standalone',
+    })
+    expect(screen.getByRole('status')).toHaveTextContent(
+      '알림이 꺼져 있어요. 어른에게 이 화면을 보여 주고 켜 달라고 해요.',
     )
   })
 
   it('iOS 브라우저면 홈 화면에 추가하라고 안내하고 버튼이 없다', () => {
     renderCard('CHILD', 'home', { support: 'ios-browser' })
     expect(screen.getByRole('status')).toHaveTextContent(
-      '홈 화면에 추가하면 알림을 받을 수 있어요. 공유 버튼을 누르고 홈 화면에 추가를 골라요.',
+      '홈 화면에 추가해야 알림이 와요. 어른과 함께 해요.',
     )
     expect(screen.queryByRole('button')).not.toBeInTheDocument()
+  })
+
+  it('iOS 브라우저의 보호자에게는 공유 버튼 모양까지 알려 준다', () => {
+    renderCard('GUARDIAN', 'home', { support: 'ios-browser' })
+    expect(screen.getByRole('status')).toHaveTextContent(
+      '홈 화면에 추가하면 알림을 받을 수 있어요. 공유 버튼(네모에 위쪽 화살표 모양)을 누르고 홈 화면에 추가를 골라 주세요.',
+    )
   })
 
   it('공개키가 503 이면 지금은 알림을 켤 수 없어요 와 다시 해 보기를 보여 준다', async () => {
@@ -149,13 +176,24 @@ describe('PushOptInCard', () => {
     ).toBeVisible()
   })
 
+  it('아이도 등록이 실패하면 같은 중립 문장을 해요체로 본다', async () => {
+    server.use(...scenarios['push-error'])
+    const { user } = renderCard('CHILD', 'home')
+    await user.click(screen.getByRole('button', { name: '알림 켜기' }))
+    await waitFor(() =>
+      expect(screen.getByRole('status')).toHaveTextContent(
+        '지금은 알림을 켜지 못했어요. 조금 뒤에 다시 눌러 줘요.',
+      ),
+    )
+  })
+
   it('등록이 500 이면 다시 해 보기로 다시 시도할 수 있다', async () => {
     server.use(...scenarios['push-error'])
     const { user } = renderCard('GUARDIAN', 'home')
     await user.click(screen.getByRole('button', { name: '알림 켜기' }))
     await waitFor(() =>
       expect(screen.getByRole('status')).toHaveTextContent(
-        '알림을 켜지 못했어요. 인터넷을 확인하고 다시 눌러 주세요.',
+        '지금은 알림을 켜지 못했어요. 조금 뒤에 다시 눌러 주세요.',
       ),
     )
     server.resetHandlers()
@@ -166,12 +204,18 @@ describe('PushOptInCard', () => {
     expect(mockPushSubscriptions().size).toBe(1)
   })
 
-  it('홈은 granted 면 카드를 숨기고 아이의 unsupported 도 숨긴다', () => {
-    const granted = renderCard('CHILD', 'home', { permission: 'granted' })
+  it('홈은 granted 면 카드를 숨긴다', () => {
+    renderCard('CHILD', 'home', { permission: 'granted' })
     expect(screen.queryByRole('region')).not.toBeInTheDocument()
-    granted.unmount()
+  })
+
+  it('알림을 지원하지 않는 휴대폰의 아이에게는 어른에게 보여 주라는 경고 카드를 보여 주고 버튼은 없다', () => {
     renderCard('CHILD', 'home', { support: 'unsupported' })
-    expect(screen.queryByRole('region')).not.toBeInTheDocument()
+    expect(region()).toHaveTextContent(
+      '이 휴대폰에서는 알림이 오지 않아요. 어른에게 보여 줘요.',
+    )
+    expect(cardIcon()).toHaveAttribute('data-icon', 'warning')
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
   })
 
   it('보호자는 unsupported 안내를 본다', () => {
@@ -181,6 +225,56 @@ describe('PushOptInCard', () => {
         '이 브라우저에서는 알림을 받을 수 없어요. 크롬이나 사파리로 열어 주세요.',
       ),
     ).toBeVisible()
+  })
+
+  it('아이는 홈이든 설정이든 text-body-sm, 보호자 설정은 text-meta 로 쓴다', () => {
+    const text = '앱을 닫아도 재난 알림이 오면 바로 알려 줘요.'
+    const home = renderCard('CHILD', 'home')
+    expect(screen.getByText(text)).toHaveClass('text-body-sm')
+    home.unmount()
+    const settings = renderCard('CHILD', 'settings')
+    expect(screen.getByText(text)).toHaveClass('text-body-sm')
+    settings.unmount()
+    renderCard('GUARDIAN', 'settings')
+    expect(
+      screen.getByText(
+        '앱을 닫아도 아이에게 재난 알림이 가거나 아이가 응답하면 알려 드려요.',
+      ),
+    ).toHaveClass('text-meta')
+  })
+
+  it.each([
+    [
+      '브라우저 탭에서 거절',
+      { permission: 'denied' as const },
+      '어른께: 브라우저 주소창 옆 사이트 설정에서 알림을 허용해 주세요.',
+    ],
+    [
+      '홈 화면 앱에서 거절',
+      { permission: 'denied' as const, displayMode: 'standalone' as const },
+      '어른께: 휴대폰 설정에서 또리 알림을 켜 주세요.',
+    ],
+    [
+      'iOS 브라우저',
+      { support: 'ios-browser' as const },
+      '어른께: 공유 버튼(네모에 위쪽 화살표 모양)을 누르고 홈 화면에 추가를 골라 주세요.',
+    ],
+    [
+      '알림 미지원',
+      { support: 'unsupported' as const },
+      '어른께: 휴대폰을 최신 버전으로 업데이트하거나 크롬이나 사파리로 열어 주세요.',
+    ],
+  ])(
+    '아이 카드는 %s 일 때 어른이 할 일을 한 줄 더 알려 준다',
+    (_, options, hint) => {
+      renderCard('CHILD', 'settings', options)
+      expect(region()).toHaveTextContent(hint)
+    },
+  )
+
+  it('보호자 카드에는 어른께 안내를 따로 두지 않는다', () => {
+    renderCard('GUARDIAN', 'settings', { permission: 'denied' })
+    expect(region()).not.toHaveTextContent('어른께')
   })
 
   it('설정은 이미 켠 상태를 알림을 받고 있어요 로 보여 준다', () => {
