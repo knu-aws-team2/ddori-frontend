@@ -189,6 +189,7 @@ describe('GuardianHomePage', () => {
 
     await user.click(screen.getByRole('button', { name: '확인했어요' }))
     expect(await heroTitle('안녕! 나는 안전친구 리리야')).toBeVisible()
+    expect(screen.getByRole('main')).toHaveFocus()
     expect(
       screen.queryByRole('button', { name: '확인했어요' }),
     ).not.toBeInTheDocument()

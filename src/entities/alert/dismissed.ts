@@ -5,10 +5,13 @@ import { useSyncExternalStore } from 'react'
 
 export type DismissedAlertScope = 'child' | 'guardian'
 
-const STORAGE_KEYS: Record<DismissedAlertScope, string> = {
-  child: 'ddori.dismissedChildAlert',
-  guardian: 'ddori.dismissedGuardianAlert',
-}
+export const DISMISSED_ALERT_STORAGE_KEYS: Record<DismissedAlertScope, string> =
+  {
+    child: 'ddori.dismissedChildAlert',
+    guardian: 'ddori.dismissedGuardianAlert',
+  }
+
+const STORAGE_KEYS = DISMISSED_ALERT_STORAGE_KEYS
 
 // localStorage 에 쓰지 못했을 때만 쓰는 값. 쓰기에 성공하면 null 로 비운다.
 const fallbacks: Record<DismissedAlertScope, string | null> = {
@@ -70,7 +73,10 @@ export function subscribeDismissedAlert(
 ): () => void {
   const key = STORAGE_KEYS[scope]
   const onStorage = (event: StorageEvent) => {
-    if (event.key === key || event.key === null) listener()
+    if (event.key === key || event.key === null) {
+      fallbacks[scope] = null
+      listener()
+    }
   }
   listeners[scope].add(listener)
   window.addEventListener('storage', onStorage)

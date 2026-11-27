@@ -156,12 +156,17 @@ describe('안전 화면 유지와 닫기 식별자', () => {
     expect(safeDismissSignature(5, [waiting(1)])).toBeNull()
 
     const first = safeDismissSignature(5, [safeAt(1, 't1'), safeAt(2, 't2')])
+    const reordered = safeDismissSignature(5, [
+      safeAt(2, 't2'),
+      safeAt(1, 't1'),
+    ])
     const updated = safeDismissSignature(5, [safeAt(1, 't1'), safeAt(2, 't3')])
     const nextAlert = safeDismissSignature(6, [
       safeAt(1, 't1'),
       safeAt(2, 't2'),
     ])
     expect(first).toBe('5:1@t1,2@t2')
+    expect(reordered).toBe(first)
     expect(updated).not.toBe(first)
     expect(nextAlert).not.toBe(first)
   })

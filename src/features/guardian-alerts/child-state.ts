@@ -167,9 +167,11 @@ export function safeDismissSignature(
   statuses: readonly ChildStatus[],
 ): string | null {
   if (alertId === null || cardKindOf(statuses) !== 'safe') return null
-  const parts = statuses.map(
-    ({ childId, state }) =>
-      `${childId}@${state.kind === 'safe' ? (state.respondedAt ?? '') : ''}`,
-  )
+  const parts = [...statuses]
+    .sort((a, b) => a.childId - b.childId)
+    .map(
+      ({ childId, state }) =>
+        `${childId}@${state.kind === 'safe' ? (state.respondedAt ?? '') : ''}`,
+    )
   return `${alertId}:${parts.join(',')}`
 }
