@@ -95,7 +95,7 @@ function BadgeItem({ badge }: { badge: ChildBadge }) {
           className={`aspect-square w-full object-contain ${faded}`}
         />
       ) : (
-        // 그림이 없는 배지(더위 지킴이)는 학습 탭처럼 점선 원과 배지 아이콘, 이름으로 보여 준다.
+        // 그림이 없는 배지(새로 추가된 배지)는 학습 탭처럼 점선 원과 배지 아이콘, 이름으로 보여 준다.
         <span
           aria-hidden
           className={`flex aspect-square w-full flex-col items-center justify-center gap-1 ${faded}`}

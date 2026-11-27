@@ -8,7 +8,7 @@ type BadgeArtProps = {
   size: 92 | 64
 }
 
-/** 섹션 배지 그림. 받기 전에는 흐린 회색이고, 그림이 없는 배지(더위, 새 섹션)는 점선 원 + 아이콘이다. */
+/** 섹션 배지 그림. 받기 전에는 흐린 회색이고, 그림이 없는 배지(새 섹션)는 점선 원 + 아이콘이다. */
 export function BadgeArt({ code, earned, size }: BadgeArtProps) {
   const meta = getSectionMeta(code)
   const box = size === 92 ? 'size-23' : 'size-16'
