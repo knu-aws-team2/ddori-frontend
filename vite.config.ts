@@ -68,13 +68,15 @@ const pwa = VitePWA({
     // 매니페스트는 플러그인이 따로 넣으므로 여기서 빼서 두 번 들어가지 않게 한다.
     globPatterns: ['**/*.{js,css,html,png,svg}'],
     // 해시 이름이라 HTTP 캐시가 1년 간다. 이미지와 관리자 화면은 precache 에서 빼서 SW 활성화를 빠르게 한다.
-    // 대피소 지도(maplibre-gl, ShelterMap 청크와 CSS)도 뺀다. 보호자 기기까지 받을 필요가 없고,
-    // 워커(.mjs)와 타일이 없으면 오프라인에서 어차피 그리지 못한다(#86).
+    // 지도(maplibre-gl, ShelterMap, HelpLocationMap 청크와 CSS)도 뺀다.
+    // 워커(.mjs)와 타일이 없으면 오프라인에서 어차피 그리지 못한다(#86, #163).
     globIgnores: [
       'mockServiceWorker.js',
       'assets/*.png',
       'assets/Admin*.js',
       'assets/ShelterMap*',
+      'assets/HelpLocationMap*',
+      'assets/maplibre-gl*',
     ],
   },
 })

@@ -3,6 +3,7 @@ import type { Shelter } from '@/entities/shelter/api'
 import type { Coords } from '@/features/shelters/distance'
 import type { RouteLine } from '@/features/shelters/route-guide'
 import type { MapShelter } from '@/features/shelters/ui/ShelterMap'
+import { supportsWebGL2 } from '@/shared/lib/map-style'
 import { retryableImport } from '@/shared/lib/retryable-import'
 
 // maplibre-gl 과 그 CSS 는 대피소 탭에서만 쓰므로 따로 나눠 늦게 불러온다.
@@ -12,18 +13,6 @@ const loadShelterMap = retryableImport(() =>
     default: m.ShelterMap,
   })),
 )
-
-/** maplibre-gl 은 WebGL2 로만 그린다. 없으면 지도 코드를 받지 않고 지도 자리 그림을 그대로 둔다. */
-function supportsWebGL2(): boolean {
-  if (typeof window === 'undefined' || !('WebGL2RenderingContext' in window)) {
-    return false
-  }
-  try {
-    return document.createElement('canvas').getContext('webgl2') !== null
-  } catch {
-    return false
-  }
-}
 
 class MapErrorBoundary extends Component<
   { onError: () => void; children: ReactNode },
