@@ -409,13 +409,17 @@ describe('GuardianHomePage', () => {
   it('대기 화면에 들어와도 긴급용 리리 그림을 미리 받기 시작한다 (#155)', async () => {
     // React 는 <img> 의 src 를 setAttribute 로 넣으므로, 이 setter 에는 new Image().src 로 넣은 값만 잡힌다.
     const spy = vi.spyOn(HTMLImageElement.prototype, 'src', 'set')
-    server.use(...scenarios.empty)
-    renderGuardianHome()
-    await heroTitle('안녕! 나는 안전친구 리리야')
-    expect(spy.mock.calls.map(([src]) => String(src))).toContainEqual(
-      expect.stringContaining('riri-urgent'),
-    )
-    spy.mockRestore()
+    // 단언이 실패해도 spy 를 풀어 뒤 테스트로 새지 않게 한다
+    try {
+      server.use(...scenarios.empty)
+      renderGuardianHome()
+      await heroTitle('안녕! 나는 안전친구 리리야')
+      expect(spy.mock.calls.map(([src]) => String(src))).toContainEqual(
+        expect.stringContaining('riri-urgent'),
+      )
+    } finally {
+      spy.mockRestore()
+    }
   })
 
   describe('상태가 바뀐 순간의 움직임 (#125)', () => {
