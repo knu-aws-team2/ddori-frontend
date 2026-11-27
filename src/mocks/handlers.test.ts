@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { mockGuardian, mockSeedLinkCode } from '@/mocks/db'
+import { mockGuardian, mockSeedLinkCode, resetMockDb } from '@/mocks/db'
 import {
   listGuardianAlertsFor,
   prepareLiveScenario,
@@ -344,5 +344,52 @@ describe('MSW 보호자 아이 상태', () => {
       remindCount: 1,
       reply: { status: 'HELP' },
     })
+  })
+})
+
+describe('MSW 알림 음성', () => {
+  const VOICE = '/api/children/me/alerts/3/voice'
+
+  it('기본은 503 VOICE_UNAVAILABLE 이다', async () => {
+    const response = await call('GET', VOICE, { token: childToken(10) })
+    expect(response.status).toBe(503)
+    expect(await codeOf(response)).toBe('VOICE_UNAVAILABLE')
+  })
+
+  it('받지 않은 알림이면 404 ALERT_NOT_FOUND 다', async () => {
+    const response = await call('GET', '/api/children/me/alerts/1/voice', {
+      token: childToken(10),
+    })
+    expect(response.status).toBe(404)
+    expect(await codeOf(response)).toBe('ALERT_NOT_FOUND')
+  })
+
+  it('보호자 토큰이면 403 FORBIDDEN 이다', async () => {
+    const response = await call('GET', VOICE, { token: guardianToken() })
+    expect(response.status).toBe(403)
+    expect(await codeOf(response)).toBe('FORBIDDEN')
+  })
+
+  it('변환 중(PENDING) 알림의 음성을 불러도 상세의 변환 진행이 줄지 않는다', async () => {
+    const detail = () =>
+      call('GET', '/api/children/me/alerts/5', { token: childToken(10) })
+    const statusAfter = async (voiceCalls: number) => {
+      resetMockDb()
+      for (let i = 0; i < voiceCalls; i += 1) {
+        await call('GET', '/api/children/me/alerts/5/voice', {
+          token: childToken(10),
+        })
+      }
+      const body = (await (await detail()).json()) as {
+        conversionStatus: string
+      }
+      const second = (await (await detail()).json()) as {
+        conversionStatus: string
+      }
+      return [body.conversionStatus, second.conversionStatus]
+    }
+
+    expect(await statusAfter(3)).toEqual(await statusAfter(0))
+    expect(await statusAfter(0)).toEqual(['PENDING', 'PENDING'])
   })
 })
