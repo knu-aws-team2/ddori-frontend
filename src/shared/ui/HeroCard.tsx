@@ -155,7 +155,10 @@ export function HeroCard({
             alt=""
             data-character={character}
             data-loaded={loaded}
-            onLoad={() => setLoadedSrc(c.src)}
+            // 캐릭터가 바뀐 직후 앞 그림의 load 가 늦게 와도 새 그림으로 치지 않도록, 이벤트가 난 그림의 src 를 쓴다.
+            onLoad={(event) =>
+              setLoadedSrc(event.currentTarget.getAttribute('src'))
+            }
             className={`absolute max-w-none object-contain ${c.className} ${
               loaded ? 'opacity-100' : 'opacity-0'
             } transition-opacity duration-300 ease-[ease] motion-reduce:transition-none ${
