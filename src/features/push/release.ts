@@ -1,4 +1,5 @@
 import { deletePushSubscription } from '@/entities/push/api'
+import { getAccessToken } from '@/shared/api/access-token'
 import { getPushEnvironment } from './environment'
 
 /**
@@ -18,7 +19,8 @@ export async function releasePushSubscription(
     try {
       await deletePushSubscription(subscription.endpoint, token)
     } catch {
-      await subscription.unsubscribe()
+      // 그 사이 다시 로그인했으면 새 세션이 등록한 구독이라 끊지 않는다.
+      if (getAccessToken() === null) await subscription.unsubscribe()
     }
   } catch {
     // 로그아웃을 막지 않는다.
