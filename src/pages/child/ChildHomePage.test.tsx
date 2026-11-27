@@ -806,14 +806,32 @@ describe('K-02 소리로 듣기 버튼', () => {
     expect(fake.calls).toContainEqual({ kind: 'stop' })
   })
 
-  it('브라우저 음성도 없으면 버튼을 보여 주지 않는다', async () => {
+  it('음성 응답이 실패했는데 브라우저 음성도 없으면 버튼이 사라진다', async () => {
     setVoiceEnvironment(createFakeVoiceEnvironment({ speechSupported: false }))
-    renderHome()
+    let voiceResponded = false
+    const onResponse = ({ request }: { request: Request }) => {
+      if (new URL(request.url).pathname.endsWith('/voice')) {
+        voiceResponded = true
+      }
+    }
+    server.events.on('response:mocked', onResponse)
+    try {
+      renderHome()
 
-    await screen.findByRole('button', { name: '괜찮아요!' }, FIRST_SCREEN)
-    await new Promise((resolve) => setTimeout(resolve, 300))
-    expect(
-      screen.queryByRole('button', { name: /소리로 듣기|다시 듣기/ }),
-    ).not.toBeInTheDocument()
+      // 응답이 오기 전에는 아직 읽어 줄 수 있어 보여서 버튼이 있다.
+      const button = await screen.findByRole(
+        'button',
+        { name: '소리로 듣기' },
+        FIRST_SCREEN,
+      )
+      await waitFor(() => expect(voiceResponded).toBe(true))
+      // 응답(503)이 오고 읽을 방법이 없다고 정해지면 사라진다.
+      await waitFor(() => expect(button).not.toBeInTheDocument())
+      expect(
+        screen.queryByRole('button', { name: /소리로 듣기|다시 듣기/ }),
+      ).not.toBeInTheDocument()
+    } finally {
+      server.events.removeListener('response:mocked', onResponse)
+    }
   })
 })
