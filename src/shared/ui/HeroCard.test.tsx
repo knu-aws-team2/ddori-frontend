@@ -263,7 +263,7 @@ describe('HeroCard', () => {
       />,
     )
     const button = screen.getByRole('button', { name: '소리로 듣기' })
-    expect(button.parentElement).toHaveClass('absolute', 'top-11', 'left-0')
+    expect(button.parentElement).toHaveClass('absolute', 'top-11', 'left-0', 'z-10')
   })
 
   it('corner 가 없으면 왼쪽 위 자리를 그리지 않는다', () => {

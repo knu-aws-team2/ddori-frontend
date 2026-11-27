@@ -115,7 +115,7 @@ export function HeroCard({
         .filter(Boolean)
         .join(' ')}
     >
-      {corner && <div className="absolute top-11 left-0">{corner}</div>}
+      {corner && <div className="absolute top-11 left-0 z-10">{corner}</div>}
       {/* 퍼지는 원은 그림 칸 밖에 둬서 칸(266×277)이 아니라 카드의 둥근 테두리에서 잘린다 */}
       <div className="relative h-69.25 w-66.5 shrink-0">
         {ripple?.delays.map((delay, index) => (
