@@ -44,7 +44,7 @@ export function SectionCard({ section, progress }: SectionCardProps) {
     // isolate 로 카드 안에 쌓임 맥락을 가둬, 내부 버튼의 z-10 이 탭바 등 페이지 레이어로 새지 않게 한다.
     // 카드도 누를 수 있다는 걸 보이려고 아래에 턱을 두고, 카드(버튼 말고)를 누르면 턱만큼 내려간다.
     <li
-      className={`relative isolate flex h-58 flex-col items-center rounded-card px-2.5 py-4 text-center transition-[translate,box-shadow] duration-100 ease-snappy has-[[data-card-link]:active]:translate-y-1 ${
+      className={`relative isolate flex h-58 flex-col items-center rounded-card px-2.5 py-4 text-center motion-safe:transition-[translate,box-shadow] motion-safe:duration-100 motion-safe:ease-snappy motion-safe:has-[[data-card-link]:active]:translate-y-1 ${
         highlighted
           ? 'bg-accent-soft shadow-ledge-accent ring-3 ring-accent ring-inset has-[[data-card-link]:active]:shadow-ledge-accent-pressed'
           : 'bg-surface shadow-ledge-card ring-2 ring-line ring-inset has-[[data-card-link]:active]:shadow-ledge-card-pressed'
