@@ -59,7 +59,16 @@ function ShelterLoadError({
   )
 }
 
-function locationNotice(status: DeviceLocationStatus): string | null {
+function locationNotice(
+  status: DeviceLocationStatus,
+  hasShelters: boolean,
+): string | null {
+  // 위치를 찾기 전에는 이름 순서 앞 5곳이라 가까운 곳이 아닐 수 있다. 버튼을 누르게 알려 준다.
+  if (status === 'idle') {
+    return hasShelters
+      ? '내 위치로 찾기를 누르면 가까운 곳부터 보여 줘요.'
+      : null
+  }
   if (status === 'denied') {
     return '위치 권한이 꺼져 있어요. 설정에서 켜면 가까운 순으로 볼 수 있어요.'
   }
@@ -102,8 +111,8 @@ export function ChildShelterPage() {
     visibleItems[0] ??
     null
   const selectedShelter = selectedItem?.shelter ?? null
-  const notice = locationNotice(location.status)
   const hasShelters = !isPending && !isError && sorted.length > 0
+  const notice = locationNotice(location.status, hasShelters)
 
   return (
     <main className="flex flex-col gap-3 pt-7.5 pb-4">

@@ -63,6 +63,10 @@ describe('K-08 대피소 탭 (/child/shelter)', () => {
         name: '산격초등학교, 운동장, 대구광역시 북구 산격로10길 14',
       }),
     ).toBeInTheDocument()
+    // 위치를 찾기 전에는 이름 순서라, 가까운 순이 아니라는 것을 알려 준다.
+    expect(screen.getByRole('status')).toHaveTextContent(
+      '내 위치로 찾기를 누르면 가까운 곳부터 보여 줘요.',
+    )
 
     // 아이 위치 권한은 미리 묻지 않는다.
     expect(getCurrentPosition).not.toHaveBeenCalled()
@@ -132,6 +136,7 @@ describe('K-08 대피소 탭 (/child/shelter)', () => {
     expect(
       screen.getByRole('img', { name: '산격초등학교 위치 지도' }),
     ).toBeInTheDocument()
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
   })
 
   it('위치 권한이 거부돼도 목록은 유지하고 안내 문구를 보여 준다', async () => {
@@ -228,6 +233,8 @@ describe('K-08 대피소 탭 (/child/shelter)', () => {
     expect(
       await screen.findByText('우리 동네 대피소가 아직 없어요'),
     ).toBeInTheDocument()
+    // 찾을 대피소가 없으면 위치 안내도 띄우지 않는다.
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
     unmount()
 
     server.use(
