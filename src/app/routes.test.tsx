@@ -172,7 +172,8 @@ describe('화면 경로', () => {
       expect(
         await screen.findByRole('heading', {
           level: 1,
-          name: '1번째 레슨 집에서 흔들릴 때',
+          // 재난 이름(지진)은 섹션 목록을 받은 뒤 앞에 붙는다
+          name: /1번째 레슨 집에서 흔들릴 때/,
         }),
       ).toBeInTheDocument()
       expect(screen.queryByRole('navigation', { name: '아이 메뉴' })).toBeNull()

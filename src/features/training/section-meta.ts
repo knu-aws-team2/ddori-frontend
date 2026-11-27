@@ -5,6 +5,10 @@ export type KnownSectionCode = 'EARTHQUAKE' | 'WATER' | 'FIRE' | 'HEAT'
 
 export type SectionMeta = {
   icon: IconName
+  /** 레슨 이름표와 인트로 바탕(TRAIN-02). Tailwind 가 찾을 수 있게 클래스 이름을 통째로 적는다 */
+  tint: string
+  /** 흰 원 위 재난 아이콘 색 */
+  ink: string
   /** 섹션 레슨 3개를 마치면 받는 배지(TRAIN-03). 그림이 없으면 null */
   badge: { name: string; image: string | null }
 }
@@ -12,6 +16,8 @@ export type SectionMeta = {
 export const sectionMeta: Record<KnownSectionCode, SectionMeta> = {
   EARTHQUAKE: {
     icon: 'earthquake',
+    tint: 'bg-earthquake-soft',
+    ink: 'text-earthquake',
     badge: {
       name: '튼튼 거북이',
       image: badgeImageByCode.EARTHQUAKE_MASTER ?? null,
@@ -19,6 +25,8 @@ export const sectionMeta: Record<KnownSectionCode, SectionMeta> = {
   },
   WATER: {
     icon: 'heavy-rain',
+    tint: 'bg-water-soft',
+    ink: 'text-water',
     badge: {
       name: '우산 지킴이',
       image: badgeImageByCode.WATER_MASTER ?? null,
@@ -26,6 +34,8 @@ export const sectionMeta: Record<KnownSectionCode, SectionMeta> = {
   },
   FIRE: {
     icon: 'fire',
+    tint: 'bg-fire-soft',
+    ink: 'text-fire',
     badge: {
       name: '불조심 소방관',
       image: badgeImageByCode.FIRE_MASTER ?? null,
@@ -33,6 +43,8 @@ export const sectionMeta: Record<KnownSectionCode, SectionMeta> = {
   },
   HEAT: {
     icon: 'sun',
+    tint: 'bg-heat-soft',
+    ink: 'text-heat',
     badge: {
       name: '더위 지킴이',
       image: badgeImageByCode.HEAT_MASTER ?? null,
@@ -53,6 +65,8 @@ export function getSectionMeta(
   }
   return {
     icon: 'badge',
+    tint: 'bg-surface-muted',
+    ink: 'text-ink-muted',
     badge: { name: fallbackTitle ?? code, image: null },
   }
 }
