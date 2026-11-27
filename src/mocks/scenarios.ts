@@ -43,6 +43,20 @@ const doneAlert = (
   pendingReadsLeft: null,
 })
 
+// 아이와 보호자의 알림 목록만 비운다. 두 홈이 평상시가 된다.
+const noAlertHandlers: RequestHandler[] = [
+  http.get('/api/children/me/alerts', ({ request }) => {
+    const auth = authenticateChild(request)
+    if ('error' in auth) return auth.error
+    return HttpResponse.json([])
+  }),
+  http.get('/api/guardians/me/alerts', ({ request }) => {
+    const auth = authenticateGuardian(request)
+    if ('error' in auth) return auth.error
+    return HttpResponse.json([])
+  }),
+]
+
 export const scenarios = {
   default: handlers,
   // 모든 /api 요청이 끝나지 않는다.
@@ -168,11 +182,12 @@ export const scenarios = {
     }),
     ...handlers,
   ],
-  // 푸시 화면 시나리오. 아래 네 개는 default 와 같고, 브라우저 환경(권한, iOS 브라우저, 미지원)은 가짜 환경이 정한다.
-  'push-granted': handlers,
-  'push-denied': handlers,
-  'push-ios-browser': handlers,
-  'push-unsupported': handlers,
+  // 푸시 화면 시나리오. 카드는 평상시 홈에만 있으므로 알림 목록만 비우고 나머지는 default 와 같다.
+  // 브라우저 환경(권한, iOS 브라우저, 미지원)은 가짜 환경이 정한다.
+  'push-granted': [...noAlertHandlers, ...handlers],
+  'push-denied': [...noAlertHandlers, ...handlers],
+  'push-ios-browser': [...noAlertHandlers, ...handlers],
+  'push-unsupported': [...noAlertHandlers, ...handlers],
   // 푸시 공개키가 503(PUSH_UNAVAILABLE)이다. 서버에 VAPID 키가 없는 상태다.
   'push-unavailable': [
     http.get('/api/push/public-key', ({ request }) => {
@@ -184,6 +199,7 @@ export const scenarios = {
         '지금은 알림을 켤 수 없어요. 잠시 후 다시 시도해 주세요.',
       )
     }),
+    ...noAlertHandlers,
     ...handlers,
   ],
   // 푸시 구독 저장이 500(INTERNAL_ERROR)이다.
@@ -193,6 +209,7 @@ export const scenarios = {
       if ('error' in auth) return auth.error
       return problem(500, 'INTERNAL_ERROR', '잠시 후 다시 시도해 주세요.')
     }),
+    ...noAlertHandlers,
     ...handlers,
   ],
   // 모든 /api 요청이 500(INTERNAL_ERROR)이다. 모양은 backend 의 ProblemDetail + code 와 같다.
