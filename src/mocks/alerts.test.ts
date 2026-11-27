@@ -237,6 +237,32 @@ describe('MSW 행동 카드 묶음', () => {
     },
   )
 
+  // 원문(backend data/action-guides/earthquake.md) 순서: 흔들릴 때, 건물 밖으로 나갈 때, 건물 밖으로 나왔을 때, 대피 장소를 찾을 때(#156)
+  it('지진 카드 4장은 국민행동요령 순서이고, 머리를 감싸는 카드는 밖에 나온 뒤의 일이다', async () => {
+    const cards = await cardsOf(42, '지진')
+    expect(cards).toEqual([
+      { step: 1, text: '책상 밑으로 들어가 다리를 잡아요' },
+      { step: 2, text: '흔들림이 멈추면 계단으로 나가요' },
+      { step: 3, text: '밖에 나오면 가방으로 머리를 감싸요' },
+      { step: 4, text: '운동장처럼 넓은 곳으로 가요' },
+    ])
+  })
+
+  it('변환 전 지진 알림은 backend 기본 문장(FallbackSentences)과 같은 문장을 준다', async () => {
+    putMockAlert({
+      ...alertOf(43, '지진'),
+      conversionStatus: 'PENDING',
+      converted: { easyMessage: '', terms: [] },
+      pendingReadsLeft: 5,
+    })
+    const detail = await json<Detail>(
+      await call('GET', '/api/children/me/alerts/43'),
+    )
+    expect(detail.easyMessage).toBe(
+      '땅이 흔들리는 지진 알림이 왔어요. 가까운 어른과 함께 안내를 확인해요.',
+    )
+  })
+
   it('묶음이 없는 재난 종류(미세먼지)는 카드가 없다', async () => {
     await expect(cardsOf(41, '미세먼지')).resolves.toEqual([])
   })
