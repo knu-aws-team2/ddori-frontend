@@ -7,7 +7,7 @@ frontend 레포에서 작업할 때 따르는 규칙이다.
 ## 레포 구성
 
 - 기술 스택은 [ADR 0008](https://github.com/knu-aws-team2/docs/blob/main/decisions/0008-frontend-stack.md)을 따른다. 바꿀 때는 docs에 새 ADR을 먼저 만든다.
-- 개발 환경은 [README.md](README.md#개발-환경)에 있다. 바꿀 때는 README도 같이 고친다.
+- 개발 환경은 [개발 가이드](DEVELOPMENT.md#개발-환경)에 있다. 바꿀 때는 개발 가이드도 같이 고친다.
 
 ## API
 
@@ -31,7 +31,7 @@ frontend 레포에서 작업할 때 따르는 규칙이다.
 ## 의존성
 
 - ADR 0008 목록 밖의 런타임 의존성은 팀 확인 뒤에 추가한다.
-- 버전은 정확히 고정한다. 주요 라이브러리 버전을 바꾸면 README 표도 고친다.
+- 버전은 정확히 고정한다. 주요 라이브러리 버전을 바꾸면 개발 가이드 표도 고친다.
 
 ## 서버 상태와 화면 상태
 
